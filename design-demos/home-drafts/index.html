@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>PocketCCD · 首页四方向</title>
+<style>
+:root{--bg:#0B0C0A;--fg:#F1F0E9;--mut:#8A8D85;--line:#2A2C25;--amber:#F0AD3D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+ font:15px/1.7 -apple-system,"SF Pro Text","PingFang SC",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:64px 32px 120px}
+h1{font:700 38px/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:-.02em;margin:0 0 14px}
+.lede{color:var(--mut);font-size:17px;margin:0 0 8px}
+.note{color:#5F6259;font-size:13px}
+h2{font:700 20px/1.3 ui-monospace,"SF Mono",Menlo,monospace;margin:56px 0 14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:0 0 10px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500}
+.card{display:grid;grid-template-columns:280px 1fr;gap:34px;border-top:1px solid var(--line);padding:36px 0}
+.card img{width:280px;border:1px solid var(--line)}
+.k{font:700 13px ui-monospace,monospace;letter-spacing:.18em;color:var(--amber)}
+h3{font-size:23px;margin:8px 0 4px}
+.from{color:var(--mut);font-size:13px;margin:0 0 16px}
+dl{display:grid;grid-template-columns:88px 1fr;gap:9px 16px;margin:0;font-size:14px}
+dt{color:var(--mut)}dd{margin:0}
+footer{margin-top:56px;border-top:1px solid var(--line);padding-top:20px;color:#5F6259;font-size:13px}
+</style>
+<div class="wrap">
+<h1>POCKETCCD · 首页四方向</h1>
+<p class="lede" style="color:#F0AD3D">已选定 <b>A · INSTRUMENT</b>。定稿的七个状态与规格在 <a href="A-states/index.html" style="color:#F0AD3D">A-states/</a>。</p>
+<p class="lede">把 <code>refinement-v3</code> 的相机页拆成四个可落地的方向：同一块 393×852 pt 画布、同一套品牌色，只在“控件密度”和“拟物程度”上分岔。</p>
+<p class="note">照片为仓库现有 Night Roll 样片；状态栏、日期戳、机芯名都是真实组件，不是占位符。</p>
+
+<h2>美区八款 App 的相机页长什么样</h2>
+<table>
+<thead><tr><th>产品</th><th>首屏信息</th><th>控件位置</th><th>机身/界面关系</th></tr></thead>
+<tbody>
+<tr><td>ProCCD</td><td>取景窗 + 5 个实体键 + 金属快门</td><td>全在屏幕下缘一排</td><td>整屏就是机身，屏幕只是取景窗</td></tr>
+<tr><td>CCD CAM</td><td>取景窗 + 日期戳 + 4 键 + 快门 + 双缩略图</td><td>下缘两排</td><td>银白机身皮肤，按键左右对称</td></tr>
+<tr><td>OldRoll</td><td>取景窗 + 场景模式</td><td>上缘机型标签，下缘模式条</td><td>机身取景框包住界面</td></tr>
+<tr><td>LoFi</td><td>屏幕 + 4 个绿色线性图标</td><td>屏幕下缘一条</td><td>悬浮机身，屏幕即界面</td></tr>
+<tr><td>0.3MP</td><td>像素化取景 + Gallery/Capture/Options</td><td>最底一行系统条</td><td>几乎无装饰，靠状态栏造旧</td></tr>
+<tr><td>Kapi</td><td>实时预览 + look 条 + 快门</td><td>上缘工具，下缘 look 条</td><td>现代扁平，无机身</td></tr>
+<tr><td>ism</td><td>大片 + 滤镜胶片条</td><td>最底一排：胶片条 + 快门行</td><td>无机身，商店式陈列</td></tr>
+<tr><td>Dazz</td><td>画面 + 底部三件套</td><td>缩略图 · 快门 · 闪光</td><td>无机身，极简</td></tr>
+</tbody></table>
+<p class="lede" style="font-size:15px">两种血统很清楚：<b>拟物硬件派</b>（ProCCD / CCD CAM / OldRoll / LoFi / 0.3MP）用机身、按键、日期戳证明“这是相机”；<b>现代极简派</b>（Kapi / ism / Dazz）用满幅画面和一条底栏争取“不打断拍照”。PocketCCD 现在的位置在两者之间，四个方向就是往两边各走一步。</p>
+
+<h2>四个方向</h2>
+
+<div class="card"><img src="A-instrument.png" alt="">
+<div><div class="k">A · INSTRUMENT</div><h3>仪表式：一条读数、一个快门</h3>
+<p class="from">最接近现有 prototype，但把读数、工具、look chip 全部压到 16 pt 边距内。</p>
+<dl><dt>控件</dt><dd>顶部读数框 + 闪光/设置两枚 44 pt 圆钮；底部模式条 + 快门 + 缩略图 + 镜头读数。</dd>
+<dt>适合</dt><dd>“相机不是编辑器”——首屏只有拍摄动作，没有滤镜陈列。</dd>
+<dt>风险</dt><dd>读数是等宽小字，缩略图里几乎看不见；靠照片本身撑场面。</dd></dl></div></div>
+
+<div class="card"><img src="B-consumer.png" alt="">
+<div><div class="k">B · CONSUMER</div><h3>消费式：三个机芯一眼可选</h3>
+<p class="from">借 ism 的胶片条与 Kapi 的 look 条，把“机芯”做成可点的三张卡。</p>
+<dl><dt>控件</dt><dd>顶部 look 胶囊 + 闪光/定时；中部三张机芯卡（当前项琥珀描边）；底部琥珀实心快门。</dd>
+<dt>适合</dt><dd>让“三个机芯”成为首屏卖点，降低“滤镜在哪”的寻找成本。</dd>
+<dt>风险</dt><dd>三张卡会占掉 112 pt 高度，取景画面被压缩到 448 pt，构图变小。</dd></dl></div></div>
+
+<div class="card"><img src="C-flash.png" alt="">
+<div><div class="k">C · FLASH</div><h3>闪光优先：一个大开关 + 一根 EV 轴</h3>
+<p class="from">把“直闪”做成首屏最重的控件，EV 用右侧竖条，画面 3:4 居中留黑边。</p>
+<dl><dt>控件</dt><dd>顶部 FLASH AUTO 胶囊；右侧 EV 竖条（+ / 刻度 / 旋钮 / −）；底部快门 + 镜头 + 自拍。</dd>
+<dt>适合</dt><dd>夜里单手拍——闪光与曝光是唯二要用拇指调的东西。</dd>
+<dt>风险</dt><dd>3:4 留黑边会让首屏显小；EV 竖条压在画面右缘，可能挡住主体。</dd></dl></div></div>
+
+<div class="card"><img src="D-body.png" alt="">
+<div><div class="k">D · BODY</div><h3>机身式：取景窗 + 一排硬件键</h3>
+<p class="from">借 ProCCD / CCD CAM 的机身逻辑，但用品牌的黑、琥珀、等宽字，不用金属渐变。</p>
+<dl><dt>控件</dt><dd>顶部机芯拨档（A7/C1/N2）+ 字标；取景窗带四角与日期戳；四枚胶囊键；圆形快门 + 图库 + 比例。</dd>
+<dt>适合</dt><dd>把“CCD 相机”讲得最直白，用户不用学。</dd>
+<dt>风险</dt><dd>按键占两排、屏幕缩到 428 pt；拟物感一旦做糙就像贴图。</dd></dl></div></div>
+
+<h2>怎么选</h2>
+<p class="lede" style="max-width:900px">要“最快开拍”选 <b>A</b>；要“三个机芯说得清”选 <b>B</b>；要“直闪记忆”选 <b>C</b>；要“这就是一台 CCD”选 <b>D</b>。四者可以合成一套：<b>C 的取景 + A 的底部条</b>作为默认，<b>B 的机芯卡</b>收进下拉，<b>D 的机身</b>留给首次打开或“机身模式”开关。</p>
+
+<footer>1290×2556 渲染（1179×2556 像素，393×852 pt @3x）· 品牌色 #0B0C0A / #F0AD3D / #ECE8DD · SF Mono 读数 · 照片 ../assets/night-friends.png</footer>
+</div></html>

@@ -1,0 +1,52 @@
+<!doctype html><html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+.screen{position:relative;width:393px;height:852px;overflow:hidden;transform:scale(3);transform-origin:top left;
+ background:#0B0C0A;color:#F1F0E9;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13.5px;font-weight:700;z-index:60}
+.status.dark{color:#121310}
+.sbicons{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px}.bars i{width:3px;background:currentColor;border-radius:1px;display:block}
+.batt{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:currentColor;border-radius:1px}
+.batt i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:70%;background:currentColor;border-radius:1.5px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#ffffff8c;transform:translateX(-50%);z-index:70}
+.home.dark{background:#12131055}
+.xbtn{width:36px;height:36px;border:1px solid #ffffff33;display:grid;place-items:center;color:#C9CCC2}
+.xbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+.hair{height:1px;background:#33362F}
+
+.roll{background:#131412}
+.roll .hd{position:absolute;left:12px;right:12px;top:60px;display:flex;align-items:flex-start;justify-content:space-between}
+.roll h1{font-size:27px;letter-spacing:-.02em;font-weight:700}
+.roll .cnt{font:700 11px ui-monospace,monospace;letter-spacing:.1em;color:#F0AD3D;margin-top:6px}
+.roll .sub{position:absolute;left:12px;top:104px;font:700 8px ui-monospace,monospace;letter-spacing:.16em;color:#7C7F76}
+.roll .grid{position:absolute;left:12px;right:12px;top:132px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.roll .cell{height:268px;background-image:url('../../refinement-v3/night-roll-contact-sheet.png');background-size:300% 200%;border:1px solid #ffffff14}
+.roll .empty{border:1px dashed #ffffff2b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+ background:none}
+.roll .empty b{font:700 16px ui-monospace,monospace;color:#5E6159}
+.roll .empty span{font:600 7px ui-monospace,monospace;letter-spacing:.12em;color:#5E6159}
+.roll .foot{position:absolute;left:12px;right:12px;top:692px;display:flex;align-items:center;justify-content:space-between}
+.roll .foot span{font:600 8px ui-monospace,monospace;letter-spacing:.14em;color:#7C7F76}
+.roll .exp{height:36px;padding:0 14px;border:1px solid #F0AD3D;color:#F0AD3D;display:grid;place-items:center;
+ font:700 8.5px ui-monospace,monospace;letter-spacing:.14em}
+.roll .note{position:absolute;left:12px;right:12px;top:742px;font-size:10.5px;color:#8A8D85}
+</style><body><div class="screen roll"><div class="status"><span>9:41</span><span class="sbicons">
+<span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+<svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0M4 7.2a5.6 5.6 0 0 1 8 0M6.8 9.8a2.2 2.2 0 0 1 2.4 0"/></svg>
+<span class="batt"><i></i></span></span></div>
+<div class="hd"><h1>Pocket Roll</h1><div class="cnt">05 / 12</div></div>
+<div class="sub">14 NOV 2026 · AFTER RAIN · SHANGHAI</div>
+<div class="grid">
+  <div class="cell" style="background-position:0% 0%"></div>
+  <div class="cell" style="background-position:50% 0%"></div>
+  <div class="cell" style="background-position:100% 0%"></div>
+  <div class="cell" style="background-position:0% 100%"></div>
+  <div class="cell" style="background-position:50% 100%"></div>
+  <div class="empty"><b>+</b><span>7 MORE</span></div>
+</div>
+<div class="foot"><span>5 FRAMES · ONE EVENING</span><div class="exp">EXPORT 9:16</div></div>
+<div class="note">Every frame keeps its own stamp — nothing is re-graded.</div>
+<div class="home"></div></div></body></html>

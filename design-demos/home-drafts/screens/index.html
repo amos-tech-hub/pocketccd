@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>PocketCCD · A 方向其他界面</title>
+<style>
+:root{--bg:#0B0C0A;--fg:#F1F0E9;--mut:#8A8D85;--line:#2A2C25;--amber:#F0AD3D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"SF Pro Text","PingFang SC",sans-serif}
+.wrap{max-width:1140px;margin:0 auto;padding:60px 32px 110px}
+h1{font:700 34px/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:-.02em;margin:0 0 12px}
+.lede{color:var(--mut);font-size:16px;margin:0 0 6px}
+.note{color:#5F6259;font-size:13px;margin-bottom:36px}
+h2{font:700 19px ui-monospace,"SF Mono",Menlo,monospace;margin:52px 0 16px}
+.card{display:grid;grid-template-columns:300px 1fr;gap:32px;border-top:1px solid var(--line);padding:34px 0}
+.card img{width:300px;border:1px solid var(--line)}
+.k{font:700 12px ui-monospace,monospace;letter-spacing:.18em;color:var(--amber)}
+h3{font-size:22px;margin:8px 0 4px}
+.from{color:var(--mut);font-size:13px;margin:0 0 14px}
+dl{display:grid;grid-template-columns:84px 1fr;gap:8px 14px;margin:0;font-size:14px}
+dt{color:var(--mut)}dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500}
+footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:#5F6259;font-size:13px}
+</style>
+<div class="wrap">
+<h1>OTHER SCREENS · A</h1>
+<p class="lede">首页定稿后，其余四个界面沿用同一套语言：12 pt 边距、36 pt 方块控件、8.5 pt 等宽小字、1 pt 分隔线、琥珀只给「当前状态」。</p>
+<p class="note">393 × 852 pt @3x · 照片与 Roll 均为仓库现有 Night Roll 样片</p>
+
+<div class="card"><img src="S1-shooting-mode.png" alt="">
+<div><div class="k">S1 · SHEET</div><h3>Shooting Mode</h3>
+<p class="from">对应 Swift 的 <code>CaptureModePicker</code>，500 pt detent。</p>
+<dl><dt>结构</dt><dd>抓杆 + `SHOOTING MODE` 标题 + 关闭；定时 OFF/3s/10s 三等分；模式卡两列，Moment 通栏。</dd>
+<dt>一致点</dt><dd>卡片圆角 0（与首页方块一致）、选中只有琥珀描边、说明用等宽 7.5 pt。</dd>
+<dt>风险</dt><dd>五个模式的信息量已接近 500 pt 上限，再加模式要改横滑。</dd></dl></div></div>
+
+<div class="card"><img src="S2-result.png" alt="">
+<div><div class="k">S2 · RESULT</div><h3>KEEP THIS ONE.</h3>
+<p class="from">拍完的成片页，整页换成纸色，形成「相机是暗的，成片是亮的」的对比。</p>
+<dl><dt>结构</dt><dd>顶栏 `IMG 0017 · 23:18` + 关闭；标题 + 一句说明；白边相纸 + 日期戳；参数行；重拍 / 保存；分享三件套。</dd>
+<dt>一致点</dt><dd>日期戳与首页同字号同位置；参数行用等宽 8 pt；主按钮与首页快门一样是「实心深色」。</dd>
+<dt>风险</dt><dd>纸色页与暗色首页切换要控制动画时长，否则像换了个 App。</dd></dl></div></div>
+
+<div class="card"><img src="S3-pocket-roll.png" alt="">
+<div><div class="k">S3 · ROLL</div><h3>Pocket Roll</h3>
+<p class="from">五张照片成卷，对应 Swift 的 Roll 页与 9:16 导出。</p>
+<dl><dt>结构</dt><dd>标题 + 计数 `05 / 12`；日期与主题行；三列胶片格（原生竖构图，不裁）；空格位 `+ 7 MORE`；导出按钮。</dd>
+<dt>一致点</dt><dd>格子只用 1 pt 描边，不做圆角；计数用琥珀；导出按钮 36 pt。</dd>
+<dt>风险</dt><dd>三列格子在 4.7 寸机上偏小，需要真机对比缩略识别度。</dd></dl></div></div>
+
+<div class="card"><img src="S4-camera-setup.png" alt="">
+<div><div class="k">S4 · SETTINGS</div><h3>Camera Setup</h3>
+<p class="from">对应 `Camera Setup`：取景器、拍摄、Pocket Lab、存储四段。</p>
+<dl><dt>结构</dt><dd>50 pt 行高、双行文案（主 12.5 / 副 9）、右侧三态（开关 / 值 + 箭头 / 纯箭头）。</dd>
+<dt>一致点</dt><dd>分段标签 8 pt 等宽；开关用琥珀；所有值用等宽右对齐。</dd>
+<dt>风险</dt><dd>Pocket Lab 是专业功能，放在消费级设置里要靠分区标题压住。</dd></dl></div></div>
+
+<h2>与首页共同遵守的规则</h2>
+<table>
+<tr><th>规则</th><th>取值</th></tr>
+<tr><td>画布 / 边距</td><td>393 × 852 pt；左右 12 pt（结果页 20 pt，因为内容更少）</td></tr>
+<tr><td>控件高度</td><td>36 pt 方块；列表行 50 pt；主按钮 48 pt</td></tr>
+<tr><td>字号</td><td>标题 22–31 pt；正文 12.5–13 pt；等宽小字 7–9 pt</td></tr>
+<tr><td>颜色</td><td>底 #0B0C0A / 面板 #11120F / 线 #33362F / 墨 #F1F0E9 / 琥珀 #F0AD3D / 纸 #ECE8DD</td></tr>
+<tr><td>圆角</td><td>相机侧 0（方块体系）；结果页纸色卡 1 pt 描边；sheet 顶部 18 pt</td></tr>
+<tr><td>琥珀的使用</td><td>只表示「当前状态」或主操作，不做装饰</td></tr>
+</table>
+
+<footer>文件：S1–S4 PNG 与 HTML 源同目录 · 首页七状态见 ../A-states/</footer>
+</div></html>

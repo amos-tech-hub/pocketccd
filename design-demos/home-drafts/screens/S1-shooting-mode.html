@@ -1,0 +1,57 @@
+<!doctype html><html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+.screen{position:relative;width:393px;height:852px;overflow:hidden;transform:scale(3);transform-origin:top left;
+ background:#0B0C0A;color:#F1F0E9;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13.5px;font-weight:700;z-index:60}
+.status.dark{color:#121310}
+.sbicons{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px}.bars i{width:3px;background:currentColor;border-radius:1px;display:block}
+.batt{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:currentColor;border-radius:1px}
+.batt i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:70%;background:currentColor;border-radius:1.5px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#ffffff8c;transform:translateX(-50%);z-index:70}
+.home.dark{background:#12131055}
+.xbtn{width:36px;height:36px;border:1px solid #ffffff33;display:grid;place-items:center;color:#C9CCC2}
+.xbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+.hair{height:1px;background:#33362F}
+
+.sheetbg{position:absolute;inset:0;background-image:url('../A-states/A1-default.png');background-size:cover;background-position:50% 50%}
+.sheetbg:after{content:"";position:absolute;inset:0;background:#000000b0}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:500px;background:#11120F;border-top:1px solid #33362F;border-radius:18px 18px 0 0;z-index:10;padding:12px 12px 0}
+.grab{width:38px;height:4px;border-radius:2px;background:#ffffff2e;margin:0 auto 10px}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:0 2px 12px}
+.shead b{font:700 9px ui-monospace,monospace;letter-spacing:.2em;color:#E9EAE2}
+.timers{display:flex;gap:6px;margin-bottom:12px}
+.timers div{flex:1;height:34px;border:1px solid #ffffff22;display:grid;place-items:center;
+ font:700 8.5px ui-monospace,monospace;letter-spacing:.12em;color:#8A8D85}
+.timers .on{background:#F0AD3D;border-color:#F0AD3D;color:#121310}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{border:1px solid #ffffff1f;background:#0a0b09;padding:10px 10px 9px;min-height:94px}
+.mode svg{width:16px;height:16px;stroke:#B9BCB2;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mode b{display:block;margin-top:8px;font:700 10px ui-monospace,monospace;letter-spacing:.1em;color:#E9EAE2}
+.mode span{display:block;margin-top:4px;font:600 7.5px ui-monospace,monospace;letter-spacing:.04em;line-height:1.5;color:#7C7F76}
+.mode.on{border-color:#F0AD3D}
+.mode.on svg{stroke:#F0AD3D}
+.mode.on b{color:#F0AD3D}
+.mode.wide{grid-column:1/3;min-height:84px}
+.sfoot{margin-top:8px;text-align:center;font:600 7px ui-monospace,monospace;letter-spacing:.16em;color:#5E6159}
+</style><body><div class="screen "><div class="status"><span>9:41</span><span class="sbicons">
+<span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+<svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0M4 7.2a5.6 5.6 0 0 1 8 0M6.8 9.8a2.2 2.2 0 0 1 2.4 0"/></svg>
+<span class="batt"><i></i></span></span></div>
+<div class="sheetbg"></div>
+<div class="sheet"><div class="grab"></div>
+  <div class="shead"><b>SHOOTING MODE</b><div class="xbtn"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div></div>
+  <div class="timers"><div>OFF</div><div class="on">3s</div><div>10s</div></div>
+  <div class="modes">
+    <div class="mode on"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg><b>STANDARD</b><span>One finished photo with the active camera.</span></div>
+    <div class="mode"><svg viewBox="0 0 24 24"><circle cx="8" cy="10" r="2.6"/><circle cx="16" cy="9" r="2.2"/><path d="M3 19c1.5-3 3-4 5-4s3.5 1 5 4M13 19c1-2 2.5-3 4-3s3 1 4 3"/></svg><b>FLASH PARTY</b><span>Short flash burst, best frame picked.</span></div>
+    <div class="mode"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="8" height="13"/><rect x="13" y="6" width="8" height="13"/></svg><b>FLASH PAIR</b><span>Ambient and direct flash of one moment.</span></div>
+    <div class="mode"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="14" height="10"/><path d="M7 6h14v10"/></svg><b>FLASH SEQUENCE</b><span>Ambient, flash, reaction — three beats.</span></div>
+    <div class="mode wide"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5l5 3-5 3z"/></svg><b>POCKET MOMENT</b><span>Two seconds, still and Live Photo.</span></div>
+  </div>
+  <div class="sfoot">TAP A MODE · TIMER APPLIES TO ALL</div>
+</div>
+<div class="home"></div></div></body></html>

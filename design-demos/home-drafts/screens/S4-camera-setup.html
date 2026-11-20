@@ -1,0 +1,54 @@
+<!doctype html><html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+.screen{position:relative;width:393px;height:852px;overflow:hidden;transform:scale(3);transform-origin:top left;
+ background:#0B0C0A;color:#F1F0E9;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13.5px;font-weight:700;z-index:60}
+.status.dark{color:#121310}
+.sbicons{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px}.bars i{width:3px;background:currentColor;border-radius:1px;display:block}
+.batt{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:currentColor;border-radius:1px}
+.batt i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:70%;background:currentColor;border-radius:1.5px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#ffffff8c;transform:translateX(-50%);z-index:70}
+.home.dark{background:#12131055}
+.xbtn{width:36px;height:36px;border:1px solid #ffffff33;display:grid;place-items:center;color:#C9CCC2}
+.xbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+.hair{height:1px;background:#33362F}
+
+.set{background:#0B0C0A}
+.set .hd{position:absolute;left:12px;right:12px;top:60px;display:flex;align-items:flex-start;justify-content:space-between}
+.set h1{font-size:24px;letter-spacing:-.02em;font-weight:700}
+.set .sec{position:absolute;left:12px;font:700 8px ui-monospace,monospace;letter-spacing:.2em;color:#6F7269}
+.set .row{position:absolute;left:12px;right:12px;height:50px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #23251f}
+.set .lbl{font-size:12.5px;color:#E9EAE2}
+.set .lbl i{display:block;font-style:normal;font-size:9px;color:#7C7F76;margin-top:2px}
+.set .val{font:700 9px ui-monospace,monospace;letter-spacing:.12em;color:#8A8D85}
+.set .val.on{color:#F0AD3D}
+.set .tg{width:40px;height:24px;border-radius:12px;background:#2A2C25;position:relative}
+.set .tg.on{background:#F0AD3D}
+.set .tg:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#0B0C0A}
+.set .tg.on:after{left:19px;background:#121310}
+.set .ver{position:absolute;left:12px;bottom:30px;font:600 8px ui-monospace,monospace;letter-spacing:.16em;color:#5E6159}
+</style><body><div class="screen set"><div class="status"><span>9:41</span><span class="sbicons">
+<span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+<svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0M4 7.2a5.6 5.6 0 0 1 8 0M6.8 9.8a2.2 2.2 0 0 1 2.4 0"/></svg>
+<span class="batt"><i></i></span></span></div>
+<div class="hd"><h1>Camera Setup</h1><div class="xbtn"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div></div>
+<div class="sec" style="top:120px">VIEWFINDER</div>
+<div class="row" style="top:134px"><span class="lbl">Composition grid<i>Thirds, on demand</i></span><span class="tg on"></span></div>
+<div class="row" style="top:184px"><span class="lbl">Date stamp<i>Burn 14 11 ’26 into the file</i></span><span class="tg on"></span></div>
+<div class="row" style="top:234px"><span class="lbl">Ratio<i>4:3 · 1:1 · 16:9</i></span><span class="val">4:3 ›</span></div>
+<div class="sec" style="top:308px">CAPTURE</div>
+<div class="row" style="top:322px"><span class="lbl">Flash<i>Auto · off, per shot</i></span><span class="val on">AUTO ›</span></div>
+<div class="row" style="top:372px"><span class="lbl">Timer<i>Applies to every mode</i></span><span class="val">OFF ›</span></div>
+<div class="row" style="top:422px"><span class="lbl">Lens<i>Physical cameras</i></span><span class="val">1× ›</span></div>
+<div class="sec" style="top:496px">POCKET LAB</div>
+<div class="row" style="top:510px"><span class="lbl">Imaging benchmark<i>Eight scenes · three runs each</i></span><span class="val">3/8 ›</span></div>
+<div class="row" style="top:560px"><span class="lbl">Export CSV<i>PocketCCD captures only</i></span><span class="val">›</span></div>
+<div class="sec" style="top:634px">STORAGE</div>
+<div class="row" style="top:648px"><span class="lbl">Auto-save<i>Add-only photo access</i></span><span class="tg on"></span></div>
+<div class="row" style="top:698px"><span class="lbl">iCloud backup<i>Merge-safe roll backup</i></span><span class="tg"></span></div>
+<div class="ver">POCKETCCD 1.0 · 393 × 852</div>
+<div class="home"></div></div></body></html>

@@ -1,0 +1,85 @@
+<!doctype html><html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+.screen{position:relative;width:393px;height:852px;overflow:hidden;transform:scale(3);
+ transform-origin:top left;background:#0B0C0A;color:#F1F0E9;
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;
+ justify-content:space-between;padding:0 26px;font-size:13.5px;font-weight:700;letter-spacing:-.01em;z-index:40}
+.sbicons{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px}
+.bars i{width:3px;background:currentColor;border-radius:1px;display:block}
+.batt{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:currentColor;border-radius:1px}
+.batt i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:70%;background:currentColor;border-radius:1.5px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#ffffff8c;transform:translateX(-50%);z-index:50}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff3b;background:#0a0b09d9;
+ display:grid;place-items:center;color:#F1F0E9}
+.iconbtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.corners:after{content:"";position:absolute;inset:0;
+ background:
+  linear-gradient(currentColor,currentColor) 0 0/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 0/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/1.5px 20px no-repeat;
+ opacity:.85}
+
+
+.b{background:#0E0F0B}
+.b .topbar{position:absolute;left:0;right:0;top:54px;height:44px;display:flex;align-items:center;
+ justify-content:space-between;padding:0 16px;z-index:30}
+.b .lookpill{height:38px;padding:0 14px 0 12px;border-radius:19px;border:1px solid #ffffff33;background:#15160f;
+ display:flex;align-items:center;gap:8px;font:700 10px ui-monospace,monospace;letter-spacing:.08em}
+.b .lookpill .sw{width:14px;height:14px;border-radius:50%;background:#F0AD3D}
+.b .lookpill svg{width:12px;height:12px;stroke:#9EA198;fill:none;stroke-width:2}
+.b .tools{display:flex;gap:8px}
+.b .photo{position:absolute;left:12px;right:12px;top:112px;height:448px;border-radius:20px;overflow:hidden;
+ background-image:url('../assets/night-friends.png');background-size:cover;background-position:50% 30%}
+.b .photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0B0C0A33,#0B0C0A00 30%,#0B0C0A00 70%,#0B0C0Add)}
+.b .corners{position:absolute;left:30px;right:30px;top:130px;height:400px;color:#F1F0E9;z-index:12}
+.b .stamp{position:absolute;right:28px;top:500px;z-index:14;font:700 10.5px ui-monospace,monospace;color:#F0AD3D;letter-spacing:.14em}
+.b .eval{position:absolute;right:24px;top:560px;z-index:14;font:650 8.5px ui-monospace,monospace;color:#9EA198;letter-spacing:.1em}
+.b .looks{position:absolute;left:0;right:0;top:580px;display:flex;justify-content:center;gap:10px}
+.b .look{width:84px;height:112px;border-radius:12px;border:1.5px solid #ffffff22;background:#15160f;position:relative;overflow:hidden}
+.b .look .im{position:absolute;inset:6px 6px 26px;border-radius:7px;background-image:url('../assets/night-friends.png');background-size:cover}
+.b .look .im.c1{filter:brightness(1.32) saturate(.62) contrast(.9)}
+.b .look .im.n2{filter:brightness(.78) saturate(1.28) contrast(1.18) sepia(.18)}
+.b .look b{position:absolute;left:0;right:0;bottom:7px;text-align:center;font:700 8.5px ui-monospace,monospace;letter-spacing:.08em;color:#B9BCB2}
+.b .look.on{border-color:#F0AD3D}
+.b .look.on b{color:#F0AD3D}
+.b .cap{position:absolute;left:0;right:0;top:706px;height:120px;display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;padding:0 24px}
+.b .thumb{width:42px;height:42px;border-radius:9px;border:1px solid #ffffff33;background-image:url('../assets/night-friends.png');background-size:cover;background-position:60% 20%}
+.b .shut{width:70px;height:70px;border:0;border-radius:50%;background:#F0AD3D;justify-self:center;box-shadow:0 0 0 6px #F0AD3D12, inset 0 0 0 2px #ffffff26}
+.b .shut span{display:none}
+.b .right{justify-self:end;display:flex;flex-direction:column;align-items:center;gap:6px}
+.b .right span{font:650 8.5px ui-monospace,monospace;color:#898C84}
+</style><body><div class="screen b">
+<div class="status"><span>9:41</span>
+ <span class="sbicons">
+  <span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0M4 7.2a5.6 5.6 0 0 1 8 0M6.8 9.8a2.2 2.2 0 0 1 2.4 0"/></svg>
+  <span class="batt"><i></i></span>
+ </span></div>
+<div class="topbar">
+  <div class="lookpill"><span class="sw"></span>POCKET A7
+    <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  <div class="tools"><button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button class="iconbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button></div>
+</div>
+<div class="photo"></div>
+<div class="corners"></div>
+<div class="stamp">14 11 ’26</div>
+<div class="eval">EV +0.3</div>
+<div class="looks">
+  <div class="look on"><div class="im" style="background-position:50% 28%"></div><b>A7</b></div>
+  <div class="look"><div class="im c1" style="background-position:22% 60%"></div><b>C1</b></div>
+  <div class="look"><div class="im n2" style="background-position:82% 26%"></div><b>N2</b></div>
+</div>
+<div class="cap"><div class="thumb"></div>
+  <button class="shut"><span></span></button>
+  <div class="right"><button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M4 8a8 8 0 0 1 13-2M20 16a8 8 0 0 1-13 2"/><path d="M17 3v4h-4M7 21v-4h4"/></svg></button><span>1× · 35MM</span></div></div>
+<div class="home"></div></div></body></html>

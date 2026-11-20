@@ -1,0 +1,72 @@
+<!doctype html><html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+.screen{position:relative;width:393px;height:852px;overflow:hidden;transform:scale(3);
+ transform-origin:top left;background:#0B0C0A;color:#F1F0E9;
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;
+ justify-content:space-between;padding:0 26px;font-size:13.5px;font-weight:700;letter-spacing:-.01em;z-index:40}
+.sbicons{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px}
+.bars i{width:3px;background:currentColor;border-radius:1px;display:block}
+.batt{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:currentColor;border-radius:1px}
+.batt i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:70%;background:currentColor;border-radius:1.5px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#ffffff8c;transform:translateX(-50%);z-index:50}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff3b;background:#0a0b09d9;
+ display:grid;place-items:center;color:#F1F0E9}
+.iconbtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.corners:after{content:"";position:absolute;inset:0;
+ background:
+  linear-gradient(currentColor,currentColor) 0 0/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 0/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/1.5px 20px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/20px 1.5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/1.5px 20px no-repeat;
+ opacity:.85}
+
+
+.a .photo{position:absolute;inset:0 0 200px 0;background-image:url('../assets/night-friends.png');background-size:cover;background-position:50% 32%}
+.a .photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0B0C0A55 0%,#0B0C0A00 22%,#0B0C0A00 62%,#0B0C0A99 100%)}
+.a .readout{position:absolute;left:16px;top:56px;height:32px;padding:0 10px;display:flex;align-items:center;gap:8px;
+ border:1px solid #ffffff30;background:#0a0b09cc;font:700 9px ui-monospace,monospace;letter-spacing:.09em;z-index:20}
+.a .readout i{width:6px;height:6px;border-radius:50%;background:#EF5A46;display:block}
+.a .tools{position:absolute;right:16px;top:52px;display:flex;gap:8px;z-index:20}
+.a .corners{position:absolute;left:18px;right:18px;top:74px;bottom:230px;color:#F1F0E9;z-index:10}
+.a .look{position:absolute;left:16px;top:540px;z-index:20;border-left:3px solid #F0AD3D;padding:8px 10px 7px;background:#0a0b09d9}
+.a .look b{font:700 10.5px ui-monospace,monospace;letter-spacing:.05em}
+.a .look span{display:block;margin-top:3px;font-size:9px;color:#9EA198}
+.a .stamp{position:absolute;right:18px;top:574px;z-index:20;font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:#F0AD3D;text-shadow:0 1px 8px #000a}
+.a .deck{position:absolute;left:0;right:0;top:652px;bottom:0;background:#11120F;border-top:1px solid #33362F}
+.a .modes{height:34px;display:flex;align-items:center;justify-content:center;gap:24px;font:700 9.5px ui-monospace,monospace;letter-spacing:.12em;color:#74776F}
+.a .modes .on{color:#F0AD3D}
+.a .cap{height:96px;display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;padding:0 22px}
+.a .thumb{width:44px;height:44px;border:1px solid #8A8D85;border-radius:4px;background-image:url('../assets/night-friends.png');background-size:cover;background-position:60% 20%}
+.a .shut{width:74px;height:74px;border-radius:50%;border:2px solid #F1F0E9;padding:6px;justify-self:center}
+.a .shut span{display:block;width:100%;height:100%;border-radius:50%;background:#F1F0E9}
+.a .zoom{justify-self:end;text-align:center}
+.a .zoom b{font:750 14px ui-monospace,monospace}
+.a .zoom span{display:block;margin-top:4px;font:650 8.5px ui-monospace,monospace;color:#898C84}
+</style><body><div class="screen a">
+<div class="status"><span>9:41</span>
+ <span class="sbicons">
+  <span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0M4 7.2a5.6 5.6 0 0 1 8 0M6.8 9.8a2.2 2.2 0 0 1 2.4 0"/></svg>
+  <span class="batt"><i></i></span>
+ </span></div>
+<div class="photo"></div>
+<div class="readout"><i></i>POCKET A7 · 4:3</div>
+<div class="tools"><button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M4 6h9M18 6h2M4 12h3M11 12h9M4 18h7M16 18h4"/><circle cx="15.5" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="14" cy="18" r="2.2"/></svg></button></div>
+<div class="corners"></div>
+<div class="look"><b>POCKET A7</b><span>WARM FLASH · SOFT BLOOM</span></div>
+<div class="stamp">14 11 ’26</div>
+<div class="deck">
+  <div class="modes"><span>VIDEO</span><span class="on">PHOTO</span><span>ROLL 05</span></div>
+  <div class="cap"><div class="thumb"></div><button class="shut"><span></span></button>
+   <div class="zoom"><b>1×</b><span>35 MM</span></div></div>
+</div>
+<div class="home"></div></div></body></html>

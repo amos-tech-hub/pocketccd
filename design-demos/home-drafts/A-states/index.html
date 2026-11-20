@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>PocketCCD · A 方向定稿</title>
+<style>
+:root{--bg:#0B0C0A;--fg:#F1F0E9;--mut:#8A8D85;--line:#2A2C25;--amber:#F0AD3D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"SF Pro Text","PingFang SC",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:60px 32px 110px}
+h1{font:700 36px/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:-.02em;margin:0 0 12px}
+.lede{color:var(--mut);font-size:17px;margin:0 0 6px}
+.note{color:#5F6259;font-size:13px;margin-bottom:34px}
+h2{font:700 20px ui-monospace,"SF Mono",Menlo,monospace;margin:52px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+figure{margin:0}
+figure img{width:100%;border:1px solid var(--line);display:block}
+figcaption{margin-top:10px;font:700 12px ui-monospace,monospace;color:var(--amber);letter-spacing:.08em}
+figcaption span{display:block;margin-top:4px;font:400 13px -apple-system;color:var(--mut);letter-spacing:0}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500}
+code{font:12.5px ui-monospace,monospace;color:#C9CCC2}
+footer{margin-top:60px;border-top:1px solid var(--line);padding-top:20px;color:#5F6259;font-size:13px}
+</style>
+<div class="wrap">
+<h1>A · INSTRUMENT</h1>
+<p class="lede">已选方向。仪表式首页：一条读数、一个快门、三个机芯，控件压在 36 pt 高度以内；机芯条只做选择，不做预览。</p>
+<p class="note">393 × 852 pt @3x · 品牌色 #0B0C0A / #F0AD3D · 照片为 Night Roll 样片</p>
+
+<h2>六个状态</h2>
+<div class="grid">
+  <figure><img src="A1-default.png" alt=""><figcaption>A1 · DEFAULT<span>闪光 AUTO，定时关，A7</span></figcaption></figure>
+  <figure><img src="A2-flash-timer.png" alt=""><figcaption>A2 · FLASH + TIMER<span>闪光 ON，定时 3s 写进模式胶囊</span></figcaption></figure>
+  <figure><img src="A3-ev-open.png" alt=""><figcaption>A3 · EV OPEN<span>曝光展开到 +0.3，轨道 + 旋钮</span></figcaption></figure>
+  <figure><img src="A4-look-c1.png" alt=""><figcaption>A4 · LOOK C1<span>机芯切换，取景画面同步变</span></figcaption></figure>
+  <figure><img src="A5-saved.png" alt=""><figcaption>A5 · SAVED<span>快门按下，闪光掠过取景器，落袋</span></figcaption></figure>
+  <figure><img src="A6-look-n2-ev.png" alt=""><figcaption>A6 · N2 + EV<span>夜间组合：N2、+0.3、闪光 ON</span></figcaption></figure>
+
+</div>
+
+<h2>关键数值</h2>
+<table>
+<tr><th>区块</th><th>位置</th><th>规格</th></tr>
+<tr><td>顶部工具行</td><td>y 56，h 36</td><td>闪光 78×36 · 模式 132×36 · 三个 36×36 方块</td></tr>
+<tr><td>读数</td><td>x 14，y 116</td><td>9 pt mono，琥珀点 5 pt</td></tr>
+<tr><td>取景器</td><td>0–676</td><td>四角 22 pt 臂长、1 pt；日期戳右 16 / y 612</td></tr>
+<tr><td>控制面板</td><td>676–852</td><td><code>#11120F</code>，顶部 1 pt 分隔线</td></tr>
+<tr><td>机芯条</td><td>面板 y 8，h 38</td><td>三等分，圆点 + 名称 + 描述，选中 1 pt 琥珀边</td></tr>
+<tr><td>EV</td><td>面板 y 52，h 24</td><td>收起是胶囊，展开是 2 pt 轨道 + 12 pt 旋钮</td></tr>
+<tr><td>快门行</td><td>面板 y 76，h 88</td><td>相册 44 · 快门 72 · 镜头 68×36</td></tr>
+</table>
+
+<p class="lede" style="margin-top:22px;font-size:15px">与现有 Swift 的逐一映射、以及必须守住的点击区/对比度/日期戳约束，写在 <a href="spec.md" style="color:#F0AD3D">spec.md</a> 里。</p>
+
+<p class="lede" style="margin-top:18px;font-size:15px">其余四个界面（Shooting Mode / Result / Pocket Roll / Camera Setup）见 <a href="../screens/index.html" style="color:#F0AD3D">screens/</a>。</p>
+<footer>下一步：把 <code>CameraChrome</code> 的 TopControls / LookSelector / CompactExposureControl 按上表改成 36 pt 方块体系，视觉 36、命中区 44。</footer>
+</div></html>

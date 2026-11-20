@@ -1,0 +1,66 @@
+<!doctype html><html><head><meta charset="utf-8"><title>07-03mp-declaration</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:1290px;height:2796px;overflow:hidden;background:#0B0C0A;color:#F1F0E9;
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+ -webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.frame{position:relative;width:1290px;height:2796px;overflow:hidden}
+.light{background:#ECE8DD;color:#121310}
+.dark{background:#0B0C0A}
+h1{margin:0;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;
+ letter-spacing:-.035em;line-height:.94}
+.dek{margin:0;font-size:31px;line-height:1.45;font-weight:400}
+.muted{color:#8A8D85}
+.corners{position:absolute;inset:0;pointer-events:none;
+ background:
+  linear-gradient(currentColor,currentColor) 0 0/46px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 0/2px 46px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/46px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/2px 46px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/46px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/2px 46px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/46px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/2px 46px no-repeat;
+ opacity:.9}
+.stamp{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:26px;font-weight:700;
+ letter-spacing:.14em;color:#F0AD3D}
+.chip{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.dot{width:14px;height:14px;border-radius:50%;background:#EF5A46;display:inline-block}
+.wm{display:flex;align-items:center;gap:16px}
+.wm .mk{position:relative;width:44px;height:44px;border:3px solid currentColor}
+.wm .mk:before{content:"";position:absolute;inset:8px;border:5px solid #F0AD3D;border-radius:50%}
+.wm b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:38px;font-weight:600;letter-spacing:.03em}
+.wm b i{font-style:normal;color:#F0AD3D}
+
+.cell{background-image:url('../refinement-v3/night-roll-contact-sheet.png');background-size:300% 200%;border:1px solid #3A3D34}
+.cell:nth-child(1){background-position:0% 0%}
+.cell:nth-child(2){background-position:50% 0%}
+.cell:nth-child(3){background-position:100% 0%}
+.cell:nth-child(4){background-position:0% 100%}
+.cell:nth-child(5){background-position:50% 100%}
+.cell:nth-child(6){background-position:100% 100%}
+</style></head><body>
+<div class="frame dark">
+  <div class="chip" style="position:absolute;left:96px;top:130px;font-size:24px;letter-spacing:.24em;color:#8A8D85">
+    POCKETCCD · IPHONE
+  </div>
+  <h1 style="position:absolute;left:92px;top:640px;font-size:126px;line-height:1.02">
+    <span style="color:#7A7E73">IT’S NOT</span><br>
+    <span style="color:#7A7E73">A FILTER.</span><br>
+    <span style="color:#F1F0E9">IT’S A</span><br>
+    <span style="color:#F0AD3D">CAMERA.</span></h1>
+  <p class="dek" style="position:absolute;left:96px;top:1560px;width:1000px;color:#9A9D95">
+    Direct flash, sensor grain and a burned-in date stamp, rendered while you shoot.
+    One shutter, three CCD mechanisms, no catalogue to scroll.</p>
+  <div style="position:absolute;left:96px;top:1880px;width:430px;height:572px;background:#0B0C0A;
+       border:1px solid #3A3D34;overflow:hidden">
+    <div style="position:absolute;inset:0;background-image:url('../assets/night-friends.png');background-size:cover;
+         background-position:42% 34%;filter:saturate(1.25) contrast(1.1)"></div>
+    <div class="corners" style="color:#F0AD3D;inset:22px;opacity:.75"></div>
+  </div>
+  <div class="chip" style="position:absolute;left:96px;bottom:150px;font-size:24px;color:#8A8D85;letter-spacing:.18em">
+    14 11 ’26 · 23:18 · FLASH ON</div>
+  <div class="stamp" style="position:absolute;right:96px;bottom:150px;font-size:24px;color:#F0AD3D">$9.99</div>
+</div></body></html>
