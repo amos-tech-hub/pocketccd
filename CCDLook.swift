@@ -168,11 +168,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// How hard the red-highlight guard bites. Flash looks get the full
     /// correction; N2 gets half, because on a sodium street the red it would
     /// remove is the light itself, not skin.
-    private var redGuardStrength: Float? {
+    private func redGuardStrength(flashed: Bool) -> Float {
         switch self {
-        case .amber: 1.0
-        // A8's flash already warms the skin; the full guard was reading green.
-        case .party: 0.85
+        // Ambient skin needs a gentler correction across lit and shaded areas.
+        // Keep the stronger correction for flash-lit highlights.
+        case .amber: flashed ? 1.0 : 0.75
+        case .party: flashed ? 0.85 : 0.55
         // C1 is already the cool body; a full guard took indoor skin down to
         // R/G 1.08, which reads grey rather than pale.
         case .chrome: 0.35
@@ -204,8 +205,6 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 for redIndex in 0..<dimension {
                     let red = Float(redIndex) / Float(dimension - 1)
                     var guardedRed = red
-                    var guardedGreen = green
-                    var guardedBlue = blue
                     if red > green, red > blue {
                         let closest = max(green, blue) * 1.05
                         let excess = max(0, red - closest)
@@ -237,8 +236,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                         guardedRed = red - pull
                     }
                     values.append(guardedRed)
-                    values.append(guardedGreen)
-                    values.append(guardedBlue)
+                    values.append(green)
+                    values.append(blue)
                     values.append(1)
                 }
             }
@@ -593,8 +592,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         colorAnchor: CaptureColorAnchor? = nil,
         consistencyStrength: CGFloat = 0
     ) -> CIImage {
-        // Preview and export intentionally share the exact same recipe. The
-        // preview pipeline reduces frame rate/resolution, never effect strength.
+        // N2's synthetic grain reads coarser on the smaller live image.
+        // Keep a light grain cue in the viewfinder and the full texture in captures.
         //
         // Both capture-only inputs are passed in: the flash falloff and the
         // roll colour anchor. Leaving them out made a night-flash frame look
@@ -619,7 +618,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             Self.storeCache(gain, for: self)
         }
         let preview = lensCharacter(
-            processed(stabilized, sensorSeed: sensor.seed, balanceGain: gain),
+            processed(
+                stabilized,
+                sensorSeed: sensor.seed,
+                flashed: flashStrength > 0.5,
+                balanceGain: gain,
+                grainStrength: self == .night ? 0.20 : 1
+            ),
             flashed: flashStrength > 0.5,
             flashStrength: flashStrength
         )
@@ -659,7 +664,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
         let croppedInput = input.cropped(to: crop)
         let stabilizedInput = colorAnchor?.stabilizing(croppedInput, strength: consistencyStrength) ?? croppedInput
-        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed)
+        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed, flashed: flash > 0.5)
         adjusted = lensCharacter(adjusted, flashed: flash > 0.5, flashStrength: flash)
         // lensCharacter runs after the look's own clamp; guard once more so its
         // chromatic channels cannot push a highlight back to pure white.
@@ -756,7 +761,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return (Double(pixel[0]) / 255, Double(pixel[1]) / 255, Double(pixel[2]) / 255)
     }
 
-    private func processed(_ input: CIImage, sensorSeed: UInt64, balanceGain: Double? = nil) -> CIImage {
+    private func processed(
+        _ input: CIImage,
+        sensorSeed: UInt64,
+        flashed: Bool = false,
+        balanceGain: Double? = nil,
+        grainStrength: CGFloat = 1
+    ) -> CIImage {
         let extent = input.extent
         // Preview frames arrive at ~1280 px while exports are ~3024–4032 px.
         // Bloom radius and stripe width are pixel-space effects, so without this
@@ -774,13 +785,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 kCIInputEVKey: exposureEV
             ])
             .applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: saturation,
+                kCIInputSaturationKey: self == .amber && flashed ? 1.18 : saturation,
                 kCIInputContrastKey: contrast,
                 kCIInputBrightnessKey: brightness
             ])
             .applyingFilter("CITemperatureAndTint", parameters: [
                 "inputNeutral": CIVector(x: 6500, y: 0),
-                "inputTargetNeutral": CIVector(x: temperature, y: tint)
+                "inputTargetNeutral": CIVector(x: temperature(flashed: flashed), y: tint)
             ])
             .applyingFilter("CIToneCurve", parameters: toneCurveParameters)
         colorAdjusted = Self.lumaContrasted(colorAdjusted, strength: lumaContrast)
@@ -790,12 +801,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 "inputCubeData": Self.skyTealCube()
             ])
         }
-        if let guardStrength = redGuardStrength {
-            colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
-                "inputCubeDimension": 32,
-                "inputCubeData": Self.redGuardCube(strength: guardStrength)
-            ])
-        }
+        colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+            "inputCubeDimension": 32,
+            "inputCubeData": Self.redGuardCube(strength: redGuardStrength(flashed: flashed))
+        ])
         let colorGraded = colorAdjusted
             .applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: blackClamp, y: blackClamp, z: blackClamp, w: 0),
@@ -850,7 +859,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
         let offsetX = CGFloat(sensorSeed & 0x3FF)
         let offsetY = CGFloat((sensorSeed >> 10) & 0x3FF)
-        let noiseAmount = grain
+        let noiseAmount = grain * grainStrength
         // Per-pixel noise reads ~3× coarser in a 1280 px preview than in a
         // 4032 px export. Scale the noise pattern so its relative grain size is
         // the same at every resolution.
@@ -1013,7 +1022,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     private var sharpening: Double {
-        switch self { case .amber: 0.20; case .party: 0.22; case .chrome: 0.26; case .night: 0.17 }
+        switch self { case .amber: 0.20; case .party: 0.22; case .chrome: 0.23; case .night: 0.17 }
     }
 
     private var noiseReduction: Double {
@@ -1070,26 +1079,26 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // separately. Per-channel contrast multiplies the red channel away from
         // green and blue, so a warm indoor face comes back sunburnt — that is
         // what happened on A7 (1.10), C1 (1.18) and N2 (1.24).
-        case .night: 1.10
+        case .night: 1.04
         case .chrome: 1.22
         }
     }
 
     private var brightness: Double {
-        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.0; case .night: -0.06 }
+        // Keep the night look dark without subtracting as much from the
+        // low midtones where eyes and the shaded side of a face sit.
+        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.0; case .night: -0.025 }
     }
 
-    /// A7 was calibrated on night flash frames. At 4700/+18 that cast measured
-    /// R/B 2.0–3.1 on daylight captures (native camera: 1.08) — blue cut by 41%,
-    /// so skin clipped in red before luminance did. 5250/+6 lands at R/B ~1.5:
-    /// still warmer than the sensor, but skin keeps its modelling.
-    ///
-    /// A8 starts from the flash tube's own ~5000 K and only warms slightly. On a
-    /// 2026-11-15 night pair the flash-lit cheek read R/G 6.9 against the same
-    /// room's 2.7; most of that came from contrast, but the extra warmth did not
-    /// help, so 5150/+5 keeps a little amber without pushing red further.
-    private var temperature: CGFloat {
-        switch self { case .amber: 5700; case .party: 5150; case .chrome: 6800; case .night: 6600 }
+    /// The rear-flash portraits already had hard falloff but skin ran orange.
+    /// Move the flash target closer to neutral while keeping A8 warmer than A7.
+    private func temperature(flashed: Bool) -> CGFloat {
+        switch self {
+        case .amber: flashed ? 6200 : 6000
+        case .party: flashed ? 5850 : 5600
+        case .chrome: 6800
+        case .night: 6600
+        }
     }
 
     private var tint: CGFloat {

@@ -251,7 +251,7 @@ final class CameraController: NSObject {
         guard await isSessionRunning() else { throw CameraIssue.captureFailed }
 
         let settings = AVCapturePhotoSettings()
-        if let device = activeInput?.device, device.hasFlash {
+        if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
             settings.flashMode = overrideFlashMode ?? flashMode
         }
         settings.photoQualityPrioritization = .balanced
@@ -293,7 +293,7 @@ final class CameraController: NSObject {
 
         let settings: [AVCapturePhotoSettings] = flashModes.map { mode in
             let setting = AVCapturePhotoSettings()
-            if let device = activeInput?.device, device.hasFlash, let mode {
+            if cameraPosition == .back, let device = activeInput?.device, device.hasFlash, let mode {
                 setting.flashMode = mode
             }
             // Quality is the product: keep HDR/Deep Fusion even for a burst.

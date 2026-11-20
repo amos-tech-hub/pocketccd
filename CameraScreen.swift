@@ -31,6 +31,7 @@ struct CameraScreen: View {
     @AppStorage("delayedRollEnabled") private var delayedRollEnabled = false
     @AppStorage("sensorFingerprintEnabled") private var sensorFingerprintEnabled = true
     @AppStorage("shutterSoundEnabled") private var shutterSoundEnabled = true
+    @AppStorage("selfieFillLightEnabled") private var selfieFillLightEnabled = false
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
     @State private var captureResult: CaptureResult?
     @State private var resultIsTrial = false
@@ -47,6 +48,7 @@ struct CameraScreen: View {
     @State private var showResult = false
     @State private var focusPoint: CGPoint?
     @State private var shutterFlash = false
+    @State private var selfieFillLight: (screen: UIScreen, brightness: CGFloat)?
     @State private var timerMode = CaptureTimer.off
     @State private var countdown: Int?
     @State private var countdownTask: Task<Void, Never>?
@@ -90,8 +92,8 @@ struct CameraScreen: View {
                     timerMode: $timerMode,
                     captureMode: $captureMode,
                     pickedItem: $pickedItem,
-                    flashMode: camera.flashMode,
-                    isFlashAvailable: camera.isFlashAvailable,
+                    flashMode: displayedFlashMode,
+                    isFlashAvailable: camera.cameraPosition == .front ? captureMode == .standard : camera.isFlashAvailable,
                     availableLenses: camera.availableLenses,
                     selectedLens: camera.selectedLens,
                     exposureBias: camera.exposureBias,
@@ -144,7 +146,7 @@ struct CameraScreen: View {
             }
 
             Color.white
-                .opacity(shutterFlash ? 0.82 : 0)
+                .opacity(selfieFillLight != nil ? 1 : (shutterFlash ? 0.82 : 0))
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
@@ -255,6 +257,7 @@ struct CameraScreen: View {
                     Task { await camera.start() }
                 }
             case .inactive, .background:
+                endSelfieFillLight()
                 // A timer running while the app is not visible would fire a
                 // stale shutter the moment the user comes back.
                 cancelCountdown()
@@ -263,6 +266,7 @@ struct CameraScreen: View {
             }
         }
         .onDisappear {
+            endSelfieFillLight()
             countdownTask?.cancel()
             camera.stop()
         }
@@ -348,7 +352,7 @@ struct CameraScreen: View {
             pipeline: camera.previewPipeline,
             look: selectedLook,
             aspectRatio: aspectRatio,
-            flashMode: camera.isFlashAvailable ? camera.flashMode : .off,
+            flashMode: camera.cameraPosition == .back && camera.isFlashAvailable ? camera.flashMode : .off,
             colorAnchor: rollStore.peekColorAnchor(for: selectedLook),
             consistencyStrength: captureMode.consistencyStrength,
             gridEnabled: gridEnabled,
@@ -366,8 +370,35 @@ struct CameraScreen: View {
         )
     }
 
+    private var displayedFlashMode: AVCaptureDevice.FlashMode {
+        if camera.cameraPosition == .front {
+            return captureMode == .standard && selfieFillLightEnabled ? .on : .off
+        }
+        return camera.isFlashAvailable ? camera.flashMode : .off
+    }
+
     private func toggleFlash() {
-        camera.flashMode = camera.flashMode == .off ? .auto : .off
+        if camera.cameraPosition == .front {
+            selfieFillLightEnabled.toggle()
+        } else {
+            camera.flashMode = camera.flashMode == .off ? .auto : .off
+        }
+    }
+
+    private func beginSelfieFillLight() -> Bool {
+        guard let screen = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive && $0.keyWindow != nil })?.screen
+        else { return false }
+        selfieFillLight = (screen, screen.brightness)
+        screen.brightness = 1
+        return true
+    }
+
+    private func endSelfieFillLight() {
+        guard let fillLight = selfieFillLight else { return }
+        fillLight.screen.brightness = fillLight.brightness
+        selfieFillLight = nil
     }
 
     /// Restores the body, flash state and lens from the last session once the
@@ -636,10 +667,19 @@ struct CameraScreen: View {
         // ambient/flash/reaction frames were separated by JPEG decode, CCD
         // render and Vision scoring (0.5–1.5 s apart, not one moment).
         let capturedData: [(offset: Int, photo: CapturedPhoto)]
+        let hasHardwareFlash = camera.cameraPosition == .back && camera.isFlashAvailable
         if plan.count > 1 {
             capturedData = try await camera.captureSequence(flashModes: plan.map(\.1))
         } else {
-            capturedData = [(0, photo: try await camera.capture(flashMode: plan.first?.1 ?? nil))]
+            if camera.cameraPosition == .front && displayedFlashMode == .on && beginSelfieFillLight() {
+                defer { endSelfieFillLight() }
+                // Let the display illuminate the subject before requesting the exposure.
+                try await Task.sleep(for: .milliseconds(250))
+                guard selfieFillLight != nil else { throw CameraIssue.captureFailed }
+                capturedData = [(0, photo: try await camera.capture(flashMode: .off))]
+            } else {
+                capturedData = [(0, photo: try await camera.capture(flashMode: plan.first?.1 ?? nil))]
+            }
         }
         if capturedData.count < plan.count {
             showToast("Captured \(capturedData.count) of \(plan.count) frames")
@@ -661,7 +701,10 @@ struct CameraScreen: View {
             let ratio = aspectRatio
             let sensor = activeSensor
             let stamp = dateStampEnabled
-            let didFlash = step.1 == .on || Self.flashFired(in: capturedPhoto.originalData)
+            // Screen fill already lights the subject during capture. The
+            // hard-flash grade is reserved for the hardware flash.
+            let didFlash = hasHardwareFlash
+                && (step.1 == .on || Self.flashFired(in: capturedPhoto.originalData))
             // A standard shot must use the same unanchored colour recipe as
             // live preview. Stabilization is only useful across a frame set.
             let strength = captureMode.consistencyStrength
@@ -1554,7 +1597,12 @@ private struct TopControls: View {
     private var flashLabel: String {
         guard isFlashAvailable else { return String(localized: "N/A") }
         return switch captureMode {
-        case .standard: flashMode == .off ? String(localized: "OFF") : String(localized: "AUTO")
+        case .standard:
+            switch flashMode {
+            case .on: String(localized: "FLASH")
+            case .auto: String(localized: "AUTO")
+            default: String(localized: "OFF")
+            }
         case .flashParty: String(localized: "FLASH")
         case .flashPair, .flashSequence: String(localized: "MIX")
         case .moment: String(localized: "VIDEO")
