@@ -67,6 +67,7 @@ struct CapturedFrame: Identifiable {
     let sharpness: Double
     let hasFaces: Bool
     let rescue: RescueDiagnosis
+    let metadata: PhotoFrameMetadata?
 
     init(
         image: UIImage,
@@ -75,7 +76,8 @@ struct CapturedFrame: Identifiable {
         eyeOpenness: Double = 0.5,
         sharpness: Double = 0.5,
         hasFaces: Bool = false,
-        rescue: RescueDiagnosis = .none
+        rescue: RescueDiagnosis = .none,
+        metadata: PhotoFrameMetadata? = nil
     ) {
         self.image = image
         self.role = role
@@ -84,9 +86,10 @@ struct CapturedFrame: Identifiable {
         self.sharpness = sharpness
         self.hasFaces = hasFaces
         self.rescue = rescue
+        self.metadata = metadata
     }
 
-    init(image: UIImage, role: FrameRole, assessment: FrameAssessment) {
+    init(image: UIImage, role: FrameRole, assessment: FrameAssessment, metadata: PhotoFrameMetadata? = nil) {
         self.init(
             image: image,
             role: role,
@@ -94,7 +97,8 @@ struct CapturedFrame: Identifiable {
             eyeOpenness: assessment.eyeOpenness,
             sharpness: assessment.sharpness,
             hasFaces: assessment.hasFaces,
-            rescue: assessment.rescue
+            rescue: assessment.rescue,
+            metadata: metadata
         )
     }
 

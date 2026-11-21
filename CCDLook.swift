@@ -1,6 +1,94 @@
 import CoreImage
 import UIKit
 
+/// One colour contract for preview, processing and exported stills. Keep
+/// intermediate calculations in linear half-float; quantize only for display.
+enum ImagingColorPipeline {
+    static let output = CGColorSpace(name: CGColorSpace.sRGB)!
+    static let working = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+    private static let exportContext = makeContext()
+
+    static func makeContext() -> CIContext {
+        CIContext(options: [.workingColorSpace: working,
+                            .workingFormat: CIFormat.RGBAh.rawValue,
+                            .cacheIntermediates: false])
+    }
+
+    static func displayImage(_ image: CIImage, using context: CIContext) -> CGImage? {
+        context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: output)
+    }
+
+    static func exportImage(_ image: UIImage) -> UIImage? {
+        let upright = image.withOrientationBakedIn()
+        guard let cg = upright.cgImage else { return nil }
+        if cg.colorSpace?.name == output.name, cg.bitsPerComponent == 8 { return upright }
+        guard let converted = displayImage(CIImage(cgImage: cg), using: exportContext) else { return nil }
+        return UIImage(cgImage: converted, scale: upright.scale, orientation: .up)
+    }
+}
+
+/// Actual capture metadata drives texture; missing metadata retains the recipe.
+struct CaptureImagingConditions: Sendable {
+    let iso: Double?
+    let allowsSceneWhiteBalance: Bool
+
+    init(iso: Double? = nil, allowsSceneWhiteBalance: Bool = true) {
+        self.iso = iso.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        self.allowsSceneWhiteBalance = allowsSceneWhiteBalance
+    }
+
+    private var noiseLevel: Double? {
+        iso.map { min(max(log2(max($0, 50) / 50) / 5, 0), 1) }
+    }
+    var grainScale: CGFloat { noiseLevel.map { CGFloat(0.45 + 0.55 * $0) } ?? 1 }
+    var denoiseScale: Double { noiseLevel.map { 0.65 + 0.70 * $0 } ?? 1 }
+    var sharpeningScale: Double { noiseLevel.map { 1 - 0.45 * $0 } ?? 1 }
+}
+
+/// Owned by one preview stream, never shared across cameras or test renders.
+struct PreviewWhiteBalanceState {
+    private(set) var value: Double?
+    private var lastTime: CFTimeInterval?
+
+    mutating func update(target: Double, at time: CFTimeInterval) -> Double {
+        guard target.isFinite, time.isFinite else { return value ?? 1 }
+        let target = min(max(target, 0.92), 1.08)
+        if let value, let lastTime, time > lastTime {
+            let weight = 1 - exp(-(time - lastTime) / 0.2)
+            self.value = value + (target - value) * weight
+        } else {
+            value = target
+        }
+        lastTime = time
+        return value ?? 1
+    }
+}
+
+struct SceneMetering: Sendable {
+    let luminance: Double
+    let highlightFraction: Double
+    let flashExpected: Bool
+}
+
+/// Conservative feedback: ignore small light sources, never brighten beyond
+/// AE's baseline, and release protection on entering a dark scene.
+struct HighlightExposureState {
+    private(set) var bias: Float = 0
+
+    mutating func update(_ scene: SceneMetering) -> Float {
+        guard scene.luminance.isFinite, scene.highlightFraction.isFinite else { return bias }
+        if scene.flashExpected || scene.luminance < 0.22 {
+            bias = 0
+        } else if scene.luminance > 0.42 && scene.highlightFraction > 0.03 {
+            bias = max(-0.35, bias - 0.07)
+        } else if scene.highlightFraction < 0.005 {
+            // A slow release prevents AE and this controller from fighting.
+            bias = min(0, bias + 0.015)
+        }
+        return bias
+    }
+}
+
 struct CaptureColorAnchor: Codable, Sendable {
     let red: CGFloat
     let green: CGFloat
@@ -15,10 +103,7 @@ struct CaptureColorAnchor: Codable, Sendable {
         )
     }
 
-    static let sharedRenderContext = CIContext(options: [
-        .useSoftwareRenderer: false,
-        .cacheIntermediates: false
-    ])
+    static let sharedRenderContext = ImagingColorPipeline.makeContext()
 
     static func measure(_ image: UIImage, aspectRatio: CaptureAspectRatio) -> CaptureColorAnchor? {
         // Measure on a small proxy: the anchor only needs average colour, and a
@@ -29,7 +114,9 @@ struct CaptureColorAnchor: Codable, Sendable {
         let scale = longest > maxEdge ? maxEdge / longest : 1
         let target = CGSize(width: max(1, image.size.width * scale),
                             height: max(1, image.size.height * scale))
-        let proxy = UIGraphicsImageRenderer(size: target).image { _ in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let proxy = UIGraphicsImageRenderer(size: target, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: target))
         }
         guard let input = CIImage(image: proxy) else { return nil }
@@ -42,19 +129,19 @@ struct CaptureColorAnchor: Codable, Sendable {
             ]
         )?.outputImage else { return nil }
 
-        var pixel = [UInt8](repeating: 0, count: 4)
+        var pixel = [Float](repeating: 0, count: 4)
         sharedRenderContext.render(
             average,
             toBitmap: &pixel,
-            rowBytes: 4,
+            rowBytes: MemoryLayout<Float>.size * 4,
             bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-            format: .RGBA8,
-            colorSpace: CGColorSpaceCreateDeviceRGB()
+            format: .RGBAf,
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!
         )
         return CaptureColorAnchor(
-            red: max(CGFloat(pixel[0]) / 255, 0.01),
-            green: max(CGFloat(pixel[1]) / 255, 0.01),
-            blue: max(CGFloat(pixel[2]) / 255, 0.01)
+            red: max(CGFloat(pixel[0]), 0.01),
+            green: max(CGFloat(pixel[1]), 0.01),
+            blue: max(CGFloat(pixel[2]), 0.01)
         )
     }
 
@@ -84,19 +171,19 @@ struct CaptureColorAnchor: Codable, Sendable {
             ]
         )?.outputImage else { return nil }
 
-        var pixel = [UInt8](repeating: 0, count: 4)
+        var pixel = [Float](repeating: 0, count: 4)
         sharedRenderContext.render(
             average,
             toBitmap: &pixel,
-            rowBytes: 4,
+            rowBytes: MemoryLayout<Float>.size * 4,
             bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-            format: .RGBA8,
-            colorSpace: CGColorSpaceCreateDeviceRGB()
+            format: .RGBAf,
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!
         )
         return CaptureColorAnchor(
-            red: max(CGFloat(pixel[0]) / 255, 0.01),
-            green: max(CGFloat(pixel[1]) / 255, 0.01),
-            blue: max(CGFloat(pixel[2]) / 255, 0.01)
+            red: max(CGFloat(pixel[0]), 0.01),
+            green: max(CGFloat(pixel[1]), 0.01),
+            blue: max(CGFloat(pixel[2]), 0.01)
         )
     }
 }
@@ -190,12 +277,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// Cube for one strength. Night gets a weaker guard so sodium light keeps
     /// its colour, while flash portraits keep the full correction.
-    private static func redGuardCube(strength: Float) -> Data {
+    static let redGuardDimension = 64
+
+    static func redGuardCube(strength: Float) -> Data {
         redGuardLock.lock()
         defer { redGuardLock.unlock() }
         if let cached = redGuardCubes[strength] { return cached }
 
-        let dimension = 32
+        let dimension = redGuardDimension
         var values = [Float]()
         values.reserveCapacity(dimension * dimension * dimension * 4)
         for blueIndex in 0..<dimension {
@@ -205,6 +294,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 for redIndex in 0..<dimension {
                     let red = Float(redIndex) / Float(dimension - 1)
                     var guardedRed = red
+                    var guardedBlue = blue
                     if red > green, red > blue {
                         let closest = max(green, blue) * 1.05
                         let excess = max(0, red - closest)
@@ -228,16 +318,18 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                                 * skinGate,
                             redGuardLimit
                         )
-                        // Keep the pull small: adding the removed red back
-                        // into green (an earlier attempt at holding luminance)
-                        // printed green patches over faces, because the pull
-                        // follows each pixel's red excess. Brightness is
-                        // recovered neutrally by the shadow lift instead.
                         guardedRed = red - pull
+                        // Compress chroma around green instead of subtracting
+                        // red alone. Holding (R-G)/(G-B) preserves the warm hue;
+                        // red-only removal rotated orange skin towards yellow.
+                        if green > blue {
+                            let chromaScale = (guardedRed - green) / max(red - green, 0.0001)
+                            guardedBlue = green - (green - blue) * max(chromaScale, 0)
+                        }
                     }
                     values.append(guardedRed)
                     values.append(green)
-                    values.append(blue)
+                    values.append(guardedBlue)
                     values.append(1)
                 }
             }
@@ -252,6 +344,40 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return t * t * (3 - 2 * t)
     }
 
+    /// A7/A8's global saturation amplified already-warm skin into orange in
+    /// the 1121 shop originals. Limit the extra saturation in warm midtones,
+    /// while blue clothing, foliage and blue-free warm lights keep the recipe.
+    private static let warmSaturationMask: Data = {
+        let dimension = 32
+        var values = [Float]()
+        values.reserveCapacity(dimension * dimension * dimension * 4)
+        for b in 0..<dimension { for g in 0..<dimension { for r in 0..<dimension {
+            let red = Float(r) / Float(dimension - 1)
+            let green = Float(g) / Float(dimension - 1)
+            let blue = Float(b) / Float(dimension - 1)
+            let ratio = red / max(green, 0.02)
+            let blueRatio = blue / max(green, 0.02)
+            let warm = smoothstep(1.20, 1.65, ratio)
+                * smoothstep(0.20, 0.45, blueRatio)
+                * (1 - smoothstep(0.85, 1, blueRatio))
+                * smoothstep(0.025, 0.10, red)
+            values.append(contentsOf: [warm, warm, warm, 1])
+        } } }
+        return values.withUnsafeBytes { Data($0) }
+    }()
+
+    static func warmSafeSaturation(_ image: CIImage, amount: Double) -> CIImage {
+        let enriched = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: amount])
+        guard amount > 1.04 else { return enriched }
+        let restrained = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.04])
+        let mask = image.applyingFilter("CIColorCube", parameters: [
+            "inputCubeDimension": 32, "inputCubeData": warmSaturationMask
+        ])
+        return restrained.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: enriched, kCIInputMaskImageKey: mask
+        ]).cropped(to: image.extent)
+    }
+
     /// One 33³ table for the whole pointwise tone stage. It is baked from the
     /// same CI filters the pipeline used to run on every frame — exposure,
     /// saturation/contrast/brightness, temperature, the tone curve, the
@@ -263,8 +389,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// reduction, sharpening and grain. Those are spatial or seeded, and a
     /// pointwise table cannot represent them.
     private static var halationScale: Double {
-        let raw = UserDefaults.standard.integer(forKey: "halationLevel")
-        return (HalationLevel(rawValue: raw) ?? .standard).scale
+        let raw = UserDefaults.standard.object(forKey: "halationLevel") as? Int
+        return (raw.flatMap(HalationLevel.init(rawValue:)) ?? .standard).scale
     }
 
     /// Daylight skies measured G/B 0.63 against the 0.72–0.85 a film sky
@@ -502,10 +628,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return data
     }
 
-    private static let renderContext = CIContext(options: [
-        .useSoftwareRenderer: false,
-        .cacheIntermediates: false
-    ])
+    private static let renderContext = ImagingColorPipeline.makeContext()
 
     var id: Self { self }
 
@@ -590,11 +713,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         sensor: SensorIdentity,
         flashStrength: Double = 0,
         colorAnchor: CaptureColorAnchor? = nil,
-        consistencyStrength: CGFloat = 0
+        consistencyStrength: CGFloat = 0,
+        balanceGain: Double? = nil,
+        conditions: CaptureImagingConditions = .init()
     ) -> CIImage {
-        // N2's synthetic grain reads coarser on the smaller live image.
-        // Keep a light grain cue in the viewfinder and the full texture in captures.
-        //
         // Both capture-only inputs are passed in: the flash falloff and the
         // roll colour anchor. Leaving them out made a night-flash frame look
         // like an ambient one in the viewfinder and then change after the
@@ -608,22 +730,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         } else {
             stabilized = input
         }
-        // One measurement per preview frame, cached for half a second: at 24 fps
-        // a GPU readback per frame is the difference between smooth and stuttery.
-        let gain: Double
-        if let cached = Self.cachedGain(for: self) {
-            gain = cached
-        } else {
-            gain = Self.averageColor(stabilized).map { Self.blueGain(red: $0.0, blue: $0.2) } ?? 1
-            Self.storeCache(gain, for: self)
-        }
         let preview = lensCharacter(
             processed(
                 stabilized,
                 sensorSeed: sensor.seed,
                 flashed: flashStrength > 0.5,
-                balanceGain: gain,
-                grainStrength: self == .night ? 0.20 : 1
+                balanceGain: balanceGain,
+                conditions: conditions
             ),
             flashed: flashStrength > 0.5,
             flashStrength: flashStrength
@@ -634,8 +747,22 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         ])
     }
 
-    func videoFrame(_ input: CIImage, sensor: SensorIdentity) -> CIImage {
-        processed(input, sensorSeed: sensor.seed).cropped(to: input.extent)
+    func videoFrame(_ input: CIImage, sensor: SensorIdentity,
+                    conditions: CaptureImagingConditions = .init()) -> CIImage {
+        processed(input, sensorSeed: sensor.seed, conditions: conditions).cropped(to: input.extent)
+    }
+
+    /// Stage controls for calibration; defaults match the normal camera path.
+    struct RenderEffects: OptionSet, Sendable {
+        let rawValue: Int
+        static let redGuard = Self(rawValue: 1 << 0)
+        static let bloom = Self(rawValue: 1 << 1)
+        static let halation = Self(rawValue: 1 << 2)
+        static let diffusion = Self(rawValue: 1 << 3)
+        static let shoulder = Self(rawValue: 1 << 4)
+        static let temperature = Self(rawValue: 1 << 5)
+        static let saturation = Self(rawValue: 1 << 6)
+        static let all: Self = [.redGuard, .bloom, .halation, .diffusion, .shoulder, .temperature, .saturation]
     }
 
     func render(
@@ -648,23 +775,19 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         stampDate: Date = .now,
         flash: Double = 0,
         focalCrop: CGFloat = 1,
-        dateStampFormat: DateStampFormat = .dayMonthYear
+        dateStampFormat: DateStampFormat = .dayMonthYear,
+        effects: RenderEffects = .all,
+        conditions: CaptureImagingConditions = .init()
     ) -> UIImage? {
         guard let input = CIImage(image: image) else { return nil }
 
         // The 50 mm setting is a centre crop of the 35 mm frame, not a lens
         // change: the CCD stays one camera with one lens, and the crop keeps
         // the same look pipeline.
-        var crop = aspectRatio.cropRect(in: input.extent)
-        if focalCrop > 1.001 {
-            let width = crop.width / focalCrop
-            let height = crop.height / focalCrop
-            crop = CGRect(x: crop.midX - width / 2, y: crop.midY - height / 2,
-                          width: width, height: height)
-        }
+        let crop = aspectRatio.cropRect(in: input.extent, focalCrop: focalCrop)
         let croppedInput = input.cropped(to: crop)
         let stabilizedInput = colorAnchor?.stabilizing(croppedInput, strength: consistencyStrength) ?? croppedInput
-        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed, flashed: flash > 0.5)
+        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed, flashed: flash > 0.5, effects: effects, conditions: conditions)
         adjusted = lensCharacter(adjusted, flashed: flash > 0.5, flashStrength: flash)
         // lensCharacter runs after the look's own clamp; guard once more so its
         // chromatic channels cannot push a highlight back to pure white.
@@ -673,7 +796,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             "inputMaxComponents": CIVector(x: whiteClamp, y: whiteClamp, z: whiteClamp, w: 1)
         ])
 
-        guard let cgImage = Self.renderContext.createCGImage(adjusted, from: adjusted.extent) else { return nil }
+        guard let cgImage = ImagingColorPipeline.displayImage(adjusted, using: Self.renderContext) else { return nil }
         // One geometry decision for the result screen, the roll and the Photos
         // save: the phone's physical tilt decides whether the tag is honoured.
         // Doing it here keeps every consumer on the same picture; the stamp is
@@ -711,33 +834,32 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         ])
     }
 
-    private static let balanceLock = NSLock()
-    nonisolated(unsafe) private static var gainCache: [String: (value: Double, at: CFTimeInterval)] = [:]
-
-    private static func cachedGain(for look: CCDLook) -> Double? {
-        balanceLock.lock()
-        defer { balanceLock.unlock() }
-        guard let entry = gainCache[look.rawValue],
-              CACurrentMediaTime() - entry.at < 0.5 else { return nil }
-        return entry.value
-    }
-
-    private static func storeCache(_ value: Double, for look: CCDLook) {
-        balanceLock.lock()
-        defer { balanceLock.unlock() }
-        gainCache[look.rawValue] = (value, CACurrentMediaTime())
+    static func sceneBlueGain(_ input: CIImage) -> Double {
+        averageColor(input).map { blueGain(red: $0.0, blue: $0.2) } ?? 1
     }
 
     /// Pure decision behind the bounded correction, so the edges can be tested
     /// without a camera: deadband in the middle, ±8 % at the extremes.
     static func blueGain(red: Double, blue: Double) -> Double {
+        guard red.isFinite, blue.isFinite else { return 1 }
         let ratio = max(red, 0.02) / max(blue, 0.02)
-        var gain = 1.0
+        // Fade into the existing correction over a narrow transition band.
+        // Keep established casts outside that band, including A7's neutral-card
+        // warmth, while avoiding a sudden 8% jump at a deadband edge.
+        let target: Double
+        let distance: Double
         if ratio > 1.60 {
-            gain = pow(ratio / 1.35, 0.45)
+            target = min(pow(ratio / 1.35, 0.45), 1.08)
+            distance = (ratio - 1.60) / 0.05
         } else if ratio < 1.05 {
-            gain = pow(ratio / 1.30, 0.45)
+            target = max(pow(ratio / 1.30, 0.45), 0.92)
+            distance = (1.05 - ratio) / 0.05
+        } else {
+            return 1
         }
+        let t = min(max(distance, 0), 1)
+        let weight = t * t * (3 - 2 * t)
+        let gain = 1 + (target - 1) * weight
         return min(max(gain, 0.92), 1.08)
     }
 
@@ -749,16 +871,16 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 kCIInputExtentKey: CIVector(cgRect: input.extent)
             ]
         )?.outputImage else { return nil }
-        var pixel = [UInt8](repeating: 0, count: 4)
+        var pixel = [Float](repeating: 0, count: 4)
         renderContext.render(
             average,
             toBitmap: &pixel,
-            rowBytes: 4,
+            rowBytes: MemoryLayout<Float>.size * 4,
             bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-            format: .RGBA8,
-            colorSpace: CGColorSpaceCreateDeviceRGB()
+            format: .RGBAf,
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!
         )
-        return (Double(pixel[0]) / 255, Double(pixel[1]) / 255, Double(pixel[2]) / 255)
+        return (Double(pixel[0]), Double(pixel[1]), Double(pixel[2]))
     }
 
     private func processed(
@@ -766,32 +888,37 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         sensorSeed: UInt64,
         flashed: Bool = false,
         balanceGain: Double? = nil,
-        grainStrength: CGFloat = 1
+        grainStrength: CGFloat = 1,
+        effects: RenderEffects = .all,
+        conditions: CaptureImagingConditions = .init()
     ) -> CIImage {
         let extent = input.extent
         // Preview frames arrive at ~1280 px while exports are ~3024–4032 px.
         // Bloom radius and stripe width are pixel-space effects, so without this
         // normalisation the live preview showed roughly three times the glow and
         // banding of the saved photo.
-        let pitch = min(max(extent.width / 3024, 0.35), 1.6)
-        let balanced = sceneBalanced(input, gainOverride: balanceGain)
+        let pitch = max(min(extent.width, extent.height) / 3024, 0.02)
+        let balanced = sceneBalanced(input, gainOverride: conditions.allowsSceneWhiteBalance ? balanceGain : 1)
         // The direct chain is back: the 65³ tone table measured 13–24% off
         // 1.0.0 on the same scene (luma 0.469 vs 0.415, sat 0.476 vs 0.623)
         // even with every parameter reverted, so the bake itself was moving
         // the picture. The table stays in the file for the preview experiment;
         // the finished frame runs the original filters.
-        var colorAdjusted = balanced
-            .applyingFilter("CIExposureAdjust", parameters: [
-                kCIInputEVKey: exposureEV
-            ])
+        let exposed = balanced.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposureEV])
+        let amount = effects.contains(.saturation) ? (self == .amber && flashed ? 1.18 : saturation) : 1
+        let saturated = self == .amber || self == .party
+            ? Self.warmSafeSaturation(exposed, amount: amount)
+            : exposed.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: amount])
+        var colorAdjusted = saturated
             .applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: self == .amber && flashed ? 1.18 : saturation,
+                kCIInputSaturationKey: 1,
                 kCIInputContrastKey: contrast,
                 kCIInputBrightnessKey: brightness
             ])
             .applyingFilter("CITemperatureAndTint", parameters: [
                 "inputNeutral": CIVector(x: 6500, y: 0),
-                "inputTargetNeutral": CIVector(x: temperature(flashed: flashed), y: tint)
+                "inputTargetNeutral": effects.contains(.temperature)
+                    ? CIVector(x: temperature(flashed: flashed), y: tint) : CIVector(x: 6500, y: 0)
             ])
             .applyingFilter("CIToneCurve", parameters: toneCurveParameters)
         colorAdjusted = Self.lumaContrasted(colorAdjusted, strength: lumaContrast)
@@ -801,10 +928,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 "inputCubeData": Self.skyTealCube()
             ])
         }
-        colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
-            "inputCubeDimension": 32,
-            "inputCubeData": Self.redGuardCube(strength: redGuardStrength(flashed: flashed))
-        ])
+        if effects.contains(.redGuard) {
+            colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+                "inputCubeDimension": Self.redGuardDimension,
+                "inputCubeData": Self.redGuardCube(strength: redGuardStrength(flashed: flashed))
+            ])
+        }
         let colorGraded = colorAdjusted
             .applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: blackClamp, y: blackClamp, z: blackClamp, w: 0),
@@ -823,23 +952,23 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 "inputHighlightAmount": 0.85
             ])
             .applyingFilter("CIBloom", parameters: [
-                kCIInputIntensityKey: bloomIntensity,
+                kCIInputIntensityKey: effects.contains(.bloom) ? bloomIntensity : 0,
                 kCIInputRadiusKey: max(0.5, bloomRadius * pitch)
             ])
             .cropped(to: extent)
-        let glow = halationGlow(bloomed, pitch: pitch)
+        let glow = effects.contains(.halation) ? halationGlow(bloomed, pitch: pitch) : bloomed
 
         // Consumer CCD JPEG engines characteristically smoothed chroma noise
         // and then added conspicuous edge sharpening. Keeping both stages is
         // more convincing than placing film grain over a modern clean image.
-        let diffused = diffusionGlow(glow, pitch: pitch)
+        let diffused = effects.contains(.diffusion) ? diffusionGlow(glow, pitch: pitch) : glow
         let sharpened = diffused
             .applyingFilter("CINoiseReduction", parameters: [
-                "inputNoiseLevel": noiseReduction,
-                "inputSharpness": noiseReductionSharpness
+                "inputNoiseLevel": noiseReduction * conditions.denoiseScale,
+                "inputSharpness": noiseReductionSharpness * conditions.sharpeningScale
             ])
             .applyingFilter("CISharpenLuminance", parameters: [
-                kCIInputSharpnessKey: sharpening
+                kCIInputSharpnessKey: sharpening * conditions.sharpeningScale
             ])
 
         // Film grain peaks in the midtones and fades at both ends. The previous
@@ -859,11 +988,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
         let offsetX = CGFloat(sensorSeed & 0x3FF)
         let offsetY = CGFloat((sensorSeed >> 10) & 0x3FF)
-        let noiseAmount = grain * grainStrength
+        let noiseAmount = grain * grainStrength * conditions.grainScale
         // Per-pixel noise reads ~3× coarser in a 1280 px preview than in a
         // 4032 px export. Scale the noise pattern so its relative grain size is
         // the same at every resolution.
-        let grainScale = min(max(extent.width / 1280, 1), 4)
+        let grainScale = max(min(extent.width, extent.height) / 960, 0.02)
         let randomNoise = CIFilter(name: "CIRandomGenerator")?.outputImage?
             .transformed(by: CGAffineTransform(scaleX: grainScale, y: grainScale))
             .transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
@@ -904,16 +1033,43 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // Final guard: bloom and stripes run after the first clamp, so clamp
         // again to keep every channel under the look's white point. The shoulder
         // runs just before it and compresses into that same white point.
-        let shouldered = composited.applyingFilter("CIColorCube", parameters: [
+        let shouldered = effects.contains(.shoulder) ? composited.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": 32,
             "inputCubeData": Self.shoulderCube(white: whiteClamp)
-        ])
+        ]) : composited
         return shouldered
             .applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: blackClamp, y: blackClamp, z: blackClamp, w: 0),
                 "inputMaxComponents": CIVector(x: whiteClamp, y: whiteClamp, z: whiteClamp, w: 1)
             ])
             .cropped(to: extent)
+    }
+
+    /// Continuous highlight energy in the linear working space. A binary
+    /// threshold gave a barely-bright pixel the same glow as a white emitter.
+    /// The soft ramp avoids flat, coloured patches on skin and around the sun.
+    static func highlightSignal(_ image: CIImage, threshold: CGFloat) -> CIImage {
+        let threshold = min(max(threshold, 0), 0.99)
+        let gain = 1 / (1 - threshold)
+        return image
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0),
+                "inputBiasVector": CIVector(x: -threshold * gain, y: -threshold * gain,
+                                           z: -threshold * gain, w: 0)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+            .applyingFilter("CIColorPolynomial", parameters: [
+                "inputRedCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2),
+                "inputGreenCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2),
+                "inputBlueCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2)
+            ])
+            .cropped(to: image.extent)
     }
 
     /// Red halation: threshold the highlights, blur them, add them back as a
@@ -923,10 +1079,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private func halationGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
         let strength = halationIntensity * Self.halationScale
         guard strength > 0 else { return image }
-        let highlights = image
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.68])
-        let blurred = highlights
+        let highlights = Self.highlightSignal(image, threshold: 0.68)
+        let blurred = highlights.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(2, 14 * pitch)])
             .cropped(to: image.extent)
         let tint = halationTintColor
@@ -949,10 +1103,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private func diffusionGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
         let strength = diffusionStrength * Self.halationScale
         guard strength > 0 else { return image }
-        let highlights = image
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.72])
-        let blurred = highlights
+        let highlights = Self.highlightSignal(image, threshold: 0.72)
+        let blurred = highlights.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1, 8 * pitch)])
             .cropped(to: image.extent)
             .applyingFilter("CIColorMatrix", parameters: [
@@ -1280,7 +1432,15 @@ enum CaptureAspectRatio: String, CaseIterable, Identifiable, Sendable {
     /// while a portrait camera preview needs the reciprocal geometry.
     var portraitValue: CGFloat { 1 / value }
 
-    func cropRect(in extent: CGRect) -> CGRect {
+    func cropRect(in extent: CGRect, focalCrop: CGFloat = 1) -> CGRect {
+        let crop = aspectCropRect(in: extent)
+        let factor = focalCrop.isFinite ? max(focalCrop, 1) : 1
+        let width = crop.width / factor, height = crop.height / factor
+        return CGRect(x: crop.midX - width / 2, y: crop.midY - height / 2,
+                      width: width, height: height)
+    }
+
+    private func aspectCropRect(in extent: CGRect) -> CGRect {
         let targetRatio = extent.height > extent.width ? portraitValue : value
         let current = extent.width / extent.height
         if current > targetRatio {

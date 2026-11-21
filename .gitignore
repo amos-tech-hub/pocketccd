@@ -2,3 +2,7 @@
 pictures/
 .tmp
 .tmp/
+.build/
+.build
+.review/
+.review

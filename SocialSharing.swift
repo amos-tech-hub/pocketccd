@@ -60,7 +60,7 @@ enum InstagramStoriesSharer {
         }
         guard UIApplication.shared.canOpenURL(url) else { return .instagramUnavailable }
         let data = await Task.detached(priority: .userInitiated) { [image] in
-            image.jpegData(compressionQuality: 0.95)
+            ImagingColorPipeline.exportImage(image)?.jpegData(compressionQuality: 0.95)
         }.value
         guard let data else { return .imageEncodingFailed }
 

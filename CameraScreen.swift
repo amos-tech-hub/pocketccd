@@ -487,10 +487,12 @@ struct CameraScreen: View {
     private func archiveOriginalFrames(
         _ captured: [(offset: Int, photo: CapturedPhoto)],
         plan: [(FrameRole, AVCaptureDevice.FlashMode?)],
-        at date: Date
+        at date: Date,
+        look: CCDLook,
+        mode: CaptureMode
     ) {
         guard OriginalFrameArchive.isEnabled,
-              captureMode != .moment,
+              mode != .moment,
               // Optional evidence loses to the capture itself: never let
               // originals be the write that fills the last few megabytes.
               StorageGuard.appLevel != .critical else { return }
@@ -502,9 +504,9 @@ struct CameraScreen: View {
         guard !frames.isEmpty else { return }
         let snapshot = OriginalCaptureSnapshot(
             capturedAt: date,
-            camera: selectedLook.rawValue,
+            camera: look.rawValue,
             cameraPosition: camera.cameraPosition == .front ? "front" : "back",
-            mode: captureMode.rawValue,
+            mode: mode.rawValue,
             lens: camera.selectedLens.rawValue,
             exposureBias: camera.exposureBias,
             iso: camera.manualISO,
@@ -571,8 +573,8 @@ struct CameraScreen: View {
         Task {
             defer { isProcessingCapture = false }
             do {
-                let result = try await performCapture()
-                await presentResult(result, isTrial: isTrial)
+                let result = try await performCapture(isTrial: isTrial)
+                await presentResult(result, wasTrial: isTrial)
             } catch {
                 statusMessage = "Couldn’t take this photo."
             }
@@ -583,6 +585,8 @@ struct CameraScreen: View {
         guard captureProgress == nil, !camera.isCapturing, !isProcessingCapture else { return }
         guard !blockIfStorageCritical() else { return }
         guard !rollIsFullInsteadOfCapture() else { return }
+        let look = selectedLook
+        let wasTrial = isTrialLook
         showSettings = false
         captureProgress = (1, 2)
         Task {
@@ -612,20 +616,22 @@ struct CameraScreen: View {
                 let front = frontPhoto.image.mirroredForSelfie()
                 let capturedAt = Date()
                 let sample = CaptureColorAnchor.measure(rear, aspectRatio: aspectRatio)
-                let anchor = sample.map { rollStore.colorAnchor(for: selectedLook, sample: $0) }
-                guard let renderedRear = selectedLook.render(
+                let anchor = sample.map { wasTrial ? $0 : rollStore.colorAnchor(for: look, sample: $0) }
+                guard let renderedRear = look.render(
                     rear, dateStamp: dateStampEnabled, aspectRatio: aspectRatio, sensor: activeSensor,
-                    colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt
-                ), let renderedFront = selectedLook.render(
+                    colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt,
+                    conditions: rearPhoto.metadata.imagingConditions
+                ), let renderedFront = look.render(
                     front, dateStamp: dateStampEnabled, aspectRatio: aspectRatio, sensor: activeSensor,
-                    colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt
+                    colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt,
+                    conditions: frontPhoto.metadata.imagingConditions
                 ) else { throw CameraIssue.captureFailed }
                 let assessments = await FrameAnalyzer.assessAll([renderedRear, renderedFront])
                 let frames = [
-                    CapturedFrame(image: renderedRear, role: .standard, assessment: assessments[0]),
-                    CapturedFrame(image: renderedFront, role: .reaction, assessment: assessments[1])
+                    CapturedFrame(image: renderedRear, role: .standard, assessment: assessments[0], metadata: rearPhoto.metadata),
+                    CapturedFrame(image: renderedFront, role: .reaction, assessment: assessments[1], metadata: frontPhoto.metadata)
                 ]
-                await presentResult(CaptureResult(mode: .flashPair, camera: selectedLook, createdAt: capturedAt, frames: frames, suggestedIndex: 0))
+                await presentResult(CaptureResult(mode: .flashPair, camera: look, createdAt: capturedAt, frames: frames, suggestedIndex: 0), wasTrial: wasTrial)
             } catch {
                 statusMessage = "Couldn’t capture Dual Memory."
             }
@@ -643,14 +649,19 @@ struct CameraScreen: View {
         }
     }
 
-    private func performCapture() async throws -> CaptureResult {
+    private func performCapture(isTrial: Bool) async throws -> CaptureResult {
         defer { captureProgress = nil }
         let capturedAt = Date()
-        if captureMode == .moment {
+        let look = selectedLook
+        let mode = captureMode
+        let shouldMirror = camera.cameraPosition == .front
+        let focalCrop = CGFloat(focalLengthRaw) / 35.0
+        let stampFormat = dateStampFormat
+        if mode == .moment {
             return try await performMomentCapture()
         }
         let plan: [(FrameRole, AVCaptureDevice.FlashMode?)]
-        switch captureMode {
+        switch mode {
         case .standard:
             plan = [(.standard, nil)]
         case .flashParty:
@@ -684,9 +695,11 @@ struct CameraScreen: View {
         if capturedData.count < plan.count {
             showToast("Captured \(capturedData.count) of \(plan.count) frames")
         }
-        archiveOriginalFrames(capturedData, plan: plan, at: capturedAt)
+        if !isTrial && ProductAccess.canUse(look, isFullUnlocked: purchaseStore.isFullUnlocked) {
+            archiveOriginalFrames(capturedData, plan: plan, at: capturedAt, look: look, mode: mode)
+        }
 
-        var renderedFrames: [(image: UIImage, role: FrameRole)] = []
+        var renderedFrames: [(image: UIImage, role: FrameRole, metadata: PhotoFrameMetadata)] = []
         var colorAnchor: CaptureColorAnchor?
         for (index, item) in capturedData.enumerated() {
             let step = plan[item.offset]
@@ -695,9 +708,7 @@ struct CameraScreen: View {
             if plan.count > 1 {
                 captureProgress = (index + 1, plan.count)
             }
-            let shouldMirror = camera.cameraPosition == .front
             let capturedPhoto = item.photo
-            let look = selectedLook
             let ratio = aspectRatio
             let sensor = activeSensor
             let stamp = dateStampEnabled
@@ -707,7 +718,7 @@ struct CameraScreen: View {
                 && (step.1 == .on || Self.flashFired(in: capturedPhoto.originalData))
             // A standard shot must use the same unanchored colour recipe as
             // live preview. Stabilization is only useful across a frame set.
-            let strength = captureMode.consistencyStrength
+            let strength = mode.consistencyStrength
             let prepared = try await Task.detached(priority: .userInitiated) { () throws -> (UIImage, CaptureColorAnchor?) in
                 let capturedImage = capturedPhoto.image
                 let normalized = shouldMirror ? capturedImage.mirroredForSelfie() : capturedImage
@@ -720,7 +731,7 @@ struct CameraScreen: View {
             }.value
             let image = prepared.0
             if colorAnchor == nil, let sample = prepared.1 {
-                colorAnchor = rollStore.colorAnchor(for: look, sample: sample)
+                colorAnchor = isTrial ? sample : rollStore.colorAnchor(for: look, sample: sample)
             }
             let anchor = strength > 0 ? colorAnchor : nil
             let rendered = try await Task.detached(priority: .userInitiated) { () throws -> UIImage in
@@ -733,19 +744,20 @@ struct CameraScreen: View {
                     consistencyStrength: strength,
                     stampDate: capturedAt,
                     flash: didFlash ? 1 : 0,
-                    focalCrop: CGFloat(focalLengthRaw) / 35.0,
-                    dateStampFormat: dateStampFormat
+                    focalCrop: focalCrop,
+                    dateStampFormat: stampFormat,
+                    conditions: capturedPhoto.metadata.imagingConditions
                 ) else { throw CameraIssue.captureFailed }
                 return output
             }.value
-            renderedFrames.append((rendered, step.0))
+            renderedFrames.append((rendered, step.0, capturedPhoto.metadata))
         }
 
         // Vision analysis is independent per exposure. Run the small, bounded
         // set concurrently instead of adding each frame's latency serially.
         let assessments = await FrameAnalyzer.assessAll(renderedFrames.map(\.image))
         let frames = zip(renderedFrames, assessments).map { rendered, assessment in
-            CapturedFrame(image: rendered.image, role: rendered.role, assessment: assessment)
+            CapturedFrame(image: rendered.image, role: rendered.role, assessment: assessment, metadata: rendered.metadata)
         }
 
         guard let suggested = frames.indices.first else { throw CameraIssue.captureFailed }
@@ -753,8 +765,8 @@ struct CameraScreen: View {
             frames[candidate].ranksBefore(frames[best]) ? candidate : best
         }
         return CaptureResult(
-            mode: captureMode,
-            camera: selectedLook,
+            mode: mode,
+            camera: look,
             createdAt: capturedAt,
             frames: frames,
             suggestedIndex: bestIndex
@@ -763,9 +775,11 @@ struct CameraScreen: View {
 
     private func performMomentCapture() async throws -> CaptureResult {
         captureProgress = (1, 1)
-        camera.clearCaptureMetadata()
+        let look = selectedLook
+        let wasTrial = isTrialLook
         let capturedAt = Date()
         let shouldMirror = camera.cameraPosition == .front
+        let conditions = camera.imagingConditions
         let rawVideoURL = try await camera.recordMoment()
         // Candidates come from the untouched recording: the rendered movie
         // already carries the CCD recipe, and re-rendering its frames applied
@@ -782,16 +796,17 @@ struct CameraScreen: View {
             let capturedStill = UIImage(cgImage: cgImage)
             let still = shouldMirror ? capturedStill.mirroredForSelfie() : capturedStill
             if rollAnchor == nil, let sample = CaptureColorAnchor.measure(still, aspectRatio: aspectRatio) {
-                rollAnchor = rollStore.colorAnchor(for: selectedLook, sample: sample)
+                rollAnchor = wasTrial ? sample : rollStore.colorAnchor(for: look, sample: sample)
             }
-            guard let rendered = selectedLook.render(
+            guard let rendered = look.render(
                 still,
                 dateStamp: dateStampEnabled,
                 aspectRatio: aspectRatio,
                 sensor: activeSensor,
                 colorAnchor: rollAnchor,
                 consistencyStrength: 0.14,
-                stampDate: capturedAt
+                stampDate: capturedAt,
+                conditions: conditions
             ) else { continue }
             renderedImages.append(rendered)
         }
@@ -802,8 +817,9 @@ struct CameraScreen: View {
         async let analyzed = FrameAnalyzer.assessAll(renderedImages)
         async let renderedVideo = MomentVideoRenderer.render(
             sourceURL: rawVideoURL,
-            look: selectedLook,
-            sensor: activeSensor
+            look: look,
+            sensor: activeSensor,
+            conditions: conditions
         )
         let (assessments, videoURL) = try await (analyzed, renderedVideo)
         let frames = zip(renderedImages, assessments).map { image, assessment in
@@ -815,7 +831,7 @@ struct CameraScreen: View {
         }
         return CaptureResult(
             mode: .moment,
-            camera: selectedLook,
+            camera: look,
             createdAt: capturedAt,
             frames: frames,
             suggestedIndex: bestIndex,
@@ -879,7 +895,8 @@ struct CameraScreen: View {
 
     private func importPhoto(_ item: PhotosPickerItem?) {
         guard let item else { return }
-        camera.clearCaptureMetadata()
+        let look = selectedLook
+        let wasTrial = isTrialLook
         // Clear immediately: a failed transfer used to leave the same item
         // selected, so re-picking it never fired onChange again.
         pickedItem = nil
@@ -890,16 +907,20 @@ struct CameraScreen: View {
                 return
             }
             let importedAt = Self.captureDate(in: data)
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+            let properties = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] } ?? [:]
+            let conditions = PhotoFrameMetadata(properties).imagingConditions
             let sample = CaptureColorAnchor.measure(image, aspectRatio: aspectRatio)
-            let anchor = sample.map { rollStore.colorAnchor(for: selectedLook, sample: $0) }
-            guard let rendered = selectedLook.render(
+            let anchor = sample.map { wasTrial ? $0 : rollStore.colorAnchor(for: look, sample: $0) }
+            guard let rendered = look.render(
                     image,
                     dateStamp: dateStampEnabled,
                     aspectRatio: aspectRatio,
                     sensor: activeSensor,
                     colorAnchor: anchor,
                     consistencyStrength: 0.14,
-                    stampDate: importedAt
+                    stampDate: importedAt,
+                    conditions: conditions
                   ) else {
                 statusMessage = "Couldn’t open this photo."
                 return
@@ -907,26 +928,29 @@ struct CameraScreen: View {
             let frame = CapturedFrame(image: rendered, role: .standard, assessment: await FrameAnalyzer.assess(rendered))
             await presentResult(CaptureResult(
                 mode: .standard,
-                camera: selectedLook,
+                camera: look,
                 createdAt: importedAt,
                 frames: [frame],
                 suggestedIndex: 0
-            ))
+            ), wasTrial: wasTrial)
             pickedItem = nil
         }
     }
 
-    private func presentResult(_ result: CaptureResult, isTrial: Bool = false) async {
+    private func presentResult(_ result: CaptureResult, wasTrial: Bool) async {
+        let isTrial = wasTrial || !ProductAccess.canUse(result.camera, isFullUnlocked: purchaseStore.isFullUnlocked)
         resultIsTrial = isTrial
-        let thumb = result.suggestedFrame.image.preparingThumbnail(of: CGSize(width: 96, height: 96))
-        lastCaptureThumbnail = thumb ?? result.suggestedFrame.image
+        if !isTrial {
+            let thumb = result.suggestedFrame.image.preparingThumbnail(of: CGSize(width: 96, height: 96))
+            lastCaptureThumbnail = thumb ?? result.suggestedFrame.image
+        }
         // Delayed development: the frame goes straight into the roll and the
         // result sheet is skipped until the user develops it. A trial frame is
         // never stored at all.
         let isDelayed = delayedRollEnabled && result.mode != .moment && !isTrial
         resultWasSaved = false
         isAutoSavingResult = autoSaveEnabled && !isTrial
-        autoSavingResultID = (autoSaveEnabled && !isTrial) ? result.id : nil
+        autoSavingResultID = isAutoSavingResult ? result.id : nil
         if !isDelayed {
             captureResult = result
             showResult = true
@@ -934,11 +958,12 @@ struct CameraScreen: View {
         // JPEG encoding and the Photos transaction can take noticeably longer
         // than presenting the already-rendered result. Keep the manual save
         // action disabled until this finishes so the asset cannot be duplicated.
-        if autoSaveEnabled {
+        if isAutoSavingResult {
             Task { @MainActor in
                 let saved = await camera.save(
                     result.suggestedFrame.image,
-                    capturedAt: result.createdAt
+                    capturedAt: result.createdAt,
+                    metadata: result.suggestedFrame.metadata
                 )
                 // An earlier save may finish after the user has already taken
                 // another photo. Never apply that completion to the new result.
@@ -975,12 +1000,15 @@ struct CameraScreen: View {
                 isAutoSaving: isAutoSavingResult,
                 sensor: activeSensor,
                 pairedCapture: pairedCapture,
-                onSave: { await camera.save($0, capturedAt: captureResult.createdAt) },
+                onSave: { image, frame in
+                    await camera.save(image, capturedAt: captureResult.createdAt, metadata: frame.metadata)
+                },
                 onSaveVideo: { await camera.saveVideo(at: $0, capturedAt: captureResult.createdAt) },
                 onSaveLivePhoto: { image, video in
                     await camera.saveLivePhoto(image: image, videoURL: video, capturedAt: captureResult.createdAt)
                 },
                 onUpdateNote: { note, frameID, frameIndex in
+                    guard !resultIsTrial else { return }
                     if let entryID = noteEntryIDByFrame[frameID] {
                         rollStore.updateNote(note, forEntryID: entryID)
                     } else {
@@ -1122,6 +1150,7 @@ private struct CameraViewport: View {
                 pipeline: pipeline,
                 look: look,
                 aspectRatio: aspectRatio,
+                focalCrop: focalCrop,
                 flashMode: flashMode,
                 colorAnchor: colorAnchor,
                 consistencyStrength: consistencyStrength,
@@ -1133,9 +1162,8 @@ private struct CameraViewport: View {
                 .transaction { transaction in
                     transaction.animation = nil
                 }
-                // 50 mm is the same frame seen tighter: scale the preview up
-                // and let the existing clip crop it to the photo rect.
-                .scaleEffect(focalCrop)
+                // The pipeline crops before metering and rendering, just as
+                // the saved still does; no second display-only zoom.
                 .frame(width: image.width, height: image.height)
                 .overlay {
                     // Everything here is drawn against the photo's real rect, so
@@ -2851,7 +2879,7 @@ private struct PhotoResultView: View {
     let isAutoSaving: Bool
     let sensor: SensorIdentity
     @Bindable var pairedCapture: PairedCaptureService
-    let onSave: (UIImage) async -> Bool
+    let onSave: (UIImage, CapturedFrame) async -> Bool
     let onSaveVideo: (URL) async -> Bool
     let onSaveLivePhoto: (UIImage, URL) async -> Bool
     let onUpdateNote: (String, UUID, Int) -> Void
@@ -2892,7 +2920,7 @@ private struct PhotoResultView: View {
         isAutoSaving: Bool,
         sensor: SensorIdentity,
         pairedCapture: PairedCaptureService,
-        onSave: @escaping (UIImage) async -> Bool,
+        onSave: @escaping (UIImage, CapturedFrame) async -> Bool,
         onSaveVideo: @escaping (URL) async -> Bool,
         onSaveLivePhoto: @escaping (UIImage, URL) async -> Bool,
         onUpdateNote: @escaping (String, UUID, Int) -> Void,
@@ -3293,7 +3321,7 @@ private struct PhotoResultView: View {
                 }
                 // Instagram's handoff needs its URL scheme installed; hiding the
                 // action otherwise avoids offering a button that can only fail.
-                if canShareToStory {
+                if canShareToStory && !isTrial {
                     Rectangle().fill(CameraTheme.paperInk.opacity(0.12)).frame(width: 1, height: 34)
                     resultFooterAction("camera.on.rectangle", "IG STORY") {
                         shareToStory()
@@ -3355,7 +3383,7 @@ private struct PhotoResultView: View {
             if shareBorderEnabled {
                 image = ShareBorderRenderer.render(image, camera: result.camera, date: result.createdAt)
             }
-            item = image
+            item = ImagingColorPipeline.exportImage(image) ?? image
         }
         shareItems = [item]
         showShareSheet = true
@@ -3393,12 +3421,14 @@ private struct PhotoResultView: View {
     }
 
     private func saveMomentVideo(_ url: URL) async -> Bool {
+        guard !isTrial else { return false }
         let saved = await onSaveVideo(url)
         if saved { clipSaved = true }
         return saved
     }
 
     private func saveMomentLivePhoto(_ image: UIImage, _ url: URL) async -> Bool {
+        guard !isTrial else { return false }
         let saved = await onSaveLivePhoto(image, url)
         if saved { clipSaved = true }
         return saved
@@ -3407,6 +3437,7 @@ private struct PhotoResultView: View {
     /// Ships in 1.0.1: the Meta app id is configured, so the action appears
     /// whenever Instagram itself is installed (see `canShareToStory`).
     private func shareToStory() {
+        guard !isTrial else { return }
         Task {
             storyFailure = await InstagramStoriesSharer.share(previewImage)
         }
@@ -3420,7 +3451,7 @@ private struct PhotoResultView: View {
         let isRescue = rescuedImage != nil
         isSaving = true
         Task {
-            let success = await onSave(image)
+            let success = await onSave(image, frame)
             isSaving = false
             guard success else {
                 saveFailed = true
@@ -3456,12 +3487,13 @@ enum MomentVideoRenderer {
         init(_ exporter: AVAssetExportSession) { self.exporter = exporter }
     }
 
-    static func render(sourceURL: URL, look: CCDLook, sensor: SensorIdentity) async throws -> URL {
+    static func render(sourceURL: URL, look: CCDLook, sensor: SensorIdentity,
+                       conditions: CaptureImagingConditions = .init()) async throws -> URL {
         defer { try? FileManager.default.removeItem(at: sourceURL) }
         let asset = AVURLAsset(url: sourceURL)
         let composition = AVVideoComposition(asset: asset) { request in
             let source = request.sourceImage.clampedToExtent()
-            request.finish(with: look.videoFrame(source, sensor: sensor).cropped(to: request.sourceImage.extent),
+            request.finish(with: look.videoFrame(source, sensor: sensor, conditions: conditions).cropped(to: request.sourceImage.extent),
                            context: nil)
         }
         let outputURL = FileManager.default.temporaryDirectory

@@ -8,10 +8,11 @@ import Vision
 /// `@unchecked` is only the bridge for delegate APIs lacking Sendable metadata.
 final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    private let context = ImagingColorPipeline.makeContext()
     private var sensor = SensorIdentity.current()
     private var look: CCDLook = .amber
     private var aspectRatio = CaptureAspectRatio.fourThree
+    private var focalCrop: CGFloat = 1
     private var isFrontCamera = false
     private var frameHandler: (@MainActor @Sendable (CGImage) -> Void)?
     private var frameDeliveryPending = false
@@ -28,6 +29,26 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// flickering while the estimate sits on the threshold.
     private var autoFlashActive = false
     private var lastFlashSampleTime: CFTimeInterval = 0
+    private var device: AVCaptureDevice?
+    private var configurationRevision = 0
+    // These are confined to the video delegate queue.
+    private var renderedRevision = -1
+    private var balanceState = PreviewWhiteBalanceState()
+    private var lastBalanceSampleTime: CFTimeInterval = 0
+    private var lastMeteringTime: CFTimeInterval = 0
+    private var meteringHandler: (@MainActor @Sendable (SceneMetering, String) -> Void)?
+
+    func update(device: AVCaptureDevice) {
+        lock.withLock {
+            self.device = device
+            configurationRevision += 1
+        }
+    }
+
+    func setMeteringHandler(_ handler: @escaping @MainActor @Sendable (SceneMetering, String) -> Void) {
+        lock.withLock { meteringHandler = handler }
+    }
+
     /// While the user is dragging exposure or tapping focus, the frame is
     /// rendered at a smaller long edge and restored once the gesture settles.
     /// A shorter frame during a gesture is a free win; a shorter frame at rest
@@ -39,15 +60,32 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private let autoFlashOffLuma = 0.24
 
     func update(look: CCDLook) {
-        lock.withLock { self.look = look }
+        lock.withLock {
+            if self.look != look { configurationRevision += 1 }
+            self.look = look
+        }
     }
 
     func update(aspectRatio: CaptureAspectRatio) {
-        lock.withLock { self.aspectRatio = aspectRatio }
+        lock.withLock {
+            if self.aspectRatio != aspectRatio { configurationRevision += 1 }
+            self.aspectRatio = aspectRatio
+        }
+    }
+
+    func update(focalCrop: CGFloat) {
+        let factor = focalCrop.isFinite ? max(focalCrop, 1) : 1
+        lock.withLock {
+            if self.focalCrop != factor { configurationRevision += 1 }
+            self.focalCrop = factor
+        }
     }
 
     func update(cameraPosition: AVCaptureDevice.Position) {
-        lock.withLock { isFrontCamera = cameraPosition == .front }
+        lock.withLock {
+            isFrontCamera = cameraPosition == .front
+            configurationRevision += 1
+        }
     }
 
     func update(sensorFingerprintEnabled: Bool) {
@@ -56,8 +94,8 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     func update(flashMode: AVCaptureDevice.FlashMode) {
         lock.withLock {
+            if self.flashMode != flashMode { configurationRevision += 1 }
             self.flashMode = flashMode
-            if flashMode != .auto { autoFlashActive = false }
         }
     }
 
@@ -130,10 +168,14 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                 handler: frameHandler,
                 sensor: sensor,
                 aspectRatio: aspectRatio,
+                focalCrop: focalCrop,
                 flashMode: flashMode,
                 colorAnchor: colorAnchor,
                 consistencyStrength: consistencyStrength,
-                interacting: interactionActive || (now - interactionEndedAt < 0.25)
+                interacting: interactionActive || (now - interactionEndedAt < 0.25),
+                device: device,
+                revision: configurationRevision,
+                meteringHandler: meteringHandler
             )
         }
         guard let state else { return }
@@ -141,10 +183,18 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             lock.withLock { frameDeliveryPending = false }
             return
         }
+        if renderedRevision != state.revision {
+            renderedRevision = state.revision
+            balanceState = PreviewWhiteBalanceState()
+            lastBalanceSampleTime = 0
+            lastMeteringTime = 0
+            lastFlashSampleTime = 0
+            autoFlashActive = false
+        }
         let orientation: CGImagePropertyOrientation = state.isFrontCamera ? .leftMirrored : .right
         let orientedSource = CIImage(cvPixelBuffer: buffer).oriented(orientation)
         // Match the saved photo's centered crop before applying the look.
-        let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent))
+        let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent, focalCrop: state.focalCrop))
         let longestSide = max(source.extent.width, source.extent.height)
         // A gesture is a transient state: 900 px keeps the drag responsive,
         // then the preview returns to 1280 px once it settles.
@@ -155,14 +205,33 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             : source
         detectOpenHand(in: buffer, orientation: orientation, now: now)
         let t0 = CACurrentMediaTime()
+        let flash = flashStrength(for: previewSource, now: now, mode: state.flashMode)
+        let conditions = CaptureImagingConditions(
+            iso: state.device.map { Double($0.iso) },
+            allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked
+        )
+        if now - lastBalanceSampleTime >= 0.25 || balanceState.value == nil {
+            lastBalanceSampleTime = now
+            _ = balanceState.update(target: conditions.allowsSceneWhiteBalance
+                ? CCDLook.sceneBlueGain(previewSource) : 1, at: now)
+        }
+        if now - lastMeteringTime >= 0.5, let device = state.device,
+           let callback = state.meteringHandler,
+           let metering = measureScene(previewSource, flashExpected: flash > 0.5) {
+            lastMeteringTime = now
+            let id = device.uniqueID
+            Task { @MainActor in callback(metering, id) }
+        }
         let filtered = state.look.livePreview(
             previewSource,
             sensor: state.sensor,
-            flashStrength: flashStrength(for: previewSource, now: now, mode: state.flashMode),
+            flashStrength: flash,
             colorAnchor: state.colorAnchor,
-            consistencyStrength: state.consistencyStrength
+            consistencyStrength: state.consistencyStrength,
+            balanceGain: balanceState.value,
+            conditions: conditions
         )
-        guard let image = context.createCGImage(filtered, from: filtered.extent) else {
+        guard let image = ImagingColorPipeline.displayImage(filtered, using: context) else {
             lock.withLock { frameDeliveryPending = false }
             return
         }
@@ -230,16 +299,44 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
 
+    private func measureScene(_ input: CIImage, flashExpected: Bool) -> SceneMetering? {
+        let extent = input.extent
+        guard extent.width > 0, extent.height > 0 else { return nil }
+        let scale = 32 / max(extent.width, extent.height)
+        let proxy = input.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+        let width = max(1, Int(extent.width * scale))
+        let height = max(1, Int(extent.height * scale))
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        context.render(proxy, toBitmap: &pixels, rowBytes: width * 4,
+                       bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                       format: .RGBA8, colorSpace: ImagingColorPipeline.output)
+        var luminance = 0.0, highlights = 0.0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let r = Double(pixels[i]) / 255, g = Double(pixels[i + 1]) / 255
+            let b = Double(pixels[i + 2]) / 255
+            luminance += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            if min(r, g, b) > 0.985 { highlights += 1 }
+        }
+        let count = Double(width * height)
+        return SceneMetering(luminance: luminance / count,
+                             highlightFraction: highlights / count, flashExpected: flashExpected)
+    }
+
     private struct FrameConfiguration {
         let look: CCDLook
         let isFrontCamera: Bool
         let handler: (@MainActor @Sendable (CGImage) -> Void)?
         let sensor: SensorIdentity
         let aspectRatio: CaptureAspectRatio
+        let focalCrop: CGFloat
         let flashMode: AVCaptureDevice.FlashMode
         let colorAnchor: CaptureColorAnchor?
         let consistencyStrength: CGFloat
         let interacting: Bool
+        let device: AVCaptureDevice?
+        let revision: Int
+        let meteringHandler: (@MainActor @Sendable (SceneMetering, String) -> Void)?
     }
 
     private func detectOpenHand(

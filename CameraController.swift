@@ -30,6 +30,33 @@ enum CameraIssue: LocalizedError {
 struct CapturedPhoto {
     let image: UIImage
     let originalData: Data?
+    let metadata: PhotoFrameMetadata
+}
+
+struct PhotoFrameMetadata: Sendable {
+    let exif: Data?
+    let tiff: Data?
+    let gps: Data?
+
+    var imagingConditions: CaptureImagingConditions {
+        guard let exif,
+              let values = (try? PropertyListSerialization.propertyList(from: exif, format: nil)) as? [String: Any]
+        else { return .init() }
+        let iso = (values[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
+        let manualWhiteBalance = (values[kCGImagePropertyExifWhiteBalance as String] as? NSNumber)?.intValue == 1
+        return CaptureImagingConditions(iso: iso, allowsSceneWhiteBalance: !manualWhiteBalance)
+    }
+
+
+    init(_ properties: [String: Any]) {
+        func encode(_ key: CFString) -> Data? {
+            guard let dictionary = properties[key as String] as? [String: Any] else { return nil }
+            return try? PropertyListSerialization.data(fromPropertyList: dictionary, format: .binary, options: 0)
+        }
+        exif = encode(kCGImagePropertyExifDictionary)
+        tiff = encode(kCGImagePropertyTIFFDictionary)
+        gps = encode(kCGImagePropertyGPSDictionary)
+    }
 }
 
 enum CameraLens: String, CaseIterable, Identifiable, Equatable {
@@ -69,18 +96,17 @@ final class CameraController: NSObject {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     let previewPipeline = LivePreviewPipeline()
-    private nonisolated static let captureContext = CIContext(options: [.cacheIntermediates: false])
+    private nonisolated static let captureContext = ImagingColorPipeline.makeContext()
     private var activeInput: AVCaptureDeviceInput?
+    private var highlightExposure = HighlightExposureState()
     private var captureContinuation: CheckedContinuation<CapturedPhoto, Error>?
+    private var captureRequestID: Int64?
     private var captureWatchdog: Task<Void, Never>?
     private var sequenceContinuation: CheckedContinuation<[(offset: Int, photo: CapturedPhoto)], Error>?
     private var sequenceIDs: [Int64] = []
     private var sequenceResults: [Int64: CapturedPhoto] = [:]
     private var sequencePending: Set<Int64> = []
     private var sequenceLastError: Error?
-    private var lastCaptureExif: [String: Any]?
-    private var lastCaptureTiff: [String: Any]?
-    private var lastCaptureGps: [String: Any]?
     private var movieContinuation: CheckedContinuation<URL, Error>?
     private var movieCaptureWatchdog: Task<Void, Never>?
     private var activeAudioInput: AVCaptureDeviceInput?
@@ -99,6 +125,11 @@ final class CameraController: NSObject {
     var manualISO: Float = 100
     var shutterSeconds: Double = 1.0 / 60.0
     var whiteBalanceKelvin: Float = 5200
+    var imagingConditions: CaptureImagingConditions {
+        guard let device = activeInput?.device else { return .init() }
+        return CaptureImagingConditions(iso: Double(device.iso),
+                                       allowsSceneWhiteBalance: device.whiteBalanceMode != .locked)
+    }
     var issue: CameraIssue?
     var interruptionMessage: LocalizedStringResource?
 
@@ -223,15 +254,14 @@ final class CameraController: NSObject {
         }
     }
 
-    /// Decodes the camera's uncompressed buffer instead of the JPEG/HEIC it
-    /// also produced, so the look starts from sensor pixels rather than from
-    /// an already-lossy encode.
+    /// Uses the processed uncompressed buffer when available, avoiding a
+    /// JPEG/HEIC decode. This is ISP output, not sensor RAW.
     private nonisolated static func decodedCapture(
         from buffer: CVPixelBuffer,
         orientation: CGImagePropertyOrientation
     ) -> UIImage? {
         let source = CIImage(cvPixelBuffer: buffer).oriented(orientation)
-        guard let cgImage = captureContext.createCGImage(source, from: source.extent) else { return nil }
+        guard let cgImage = ImagingColorPipeline.displayImage(source, using: captureContext) else { return nil }
         return UIImage(cgImage: cgImage)
     }
 
@@ -254,23 +284,30 @@ final class CameraController: NSObject {
         if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
             settings.flashMode = overrideFlashMode ?? flashMode
         }
-        settings.photoQualityPrioritization = .balanced
+        settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled)
 
         return try await withCheckedThrowingContinuation { continuation in
             captureContinuation = continuation
+            captureRequestID = settings.uniqueID
             captureWatchdog?.cancel()
             captureWatchdog = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(8))
-                guard !Task.isCancelled, let self, self.captureContinuation != nil else { return }
-                let pending = self.captureContinuation
-                self.captureContinuation = nil
-                self.captureWatchdog = nil
-                pending?.resume(throwing: CameraIssue.captureFailed)
+                guard !Task.isCancelled, let self, self.captureRequestID == settings.uniqueID else { return }
+                self.finishCapture(.failure(CameraIssue.captureFailed))
             }
             sessionQueue.async { [photoOutput] in
                 photoOutput.capturePhoto(with: settings, delegate: self)
             }
         }
+    }
+
+    private func finishCapture(_ result: Result<CapturedPhoto, Error>) {
+        captureWatchdog?.cancel()
+        captureWatchdog = nil
+        captureRequestID = nil
+        let pending = captureContinuation
+        captureContinuation = nil
+        pending?.resume(with: result)
     }
 
     /// Reads `session.isRunning` off the session queue.
@@ -296,9 +333,7 @@ final class CameraController: NSObject {
             if cameraPosition == .back, let device = activeInput?.device, device.hasFlash, let mode {
                 setting.flashMode = mode
             }
-            // Quality is the product: keep HDR/Deep Fusion even for a burst.
-            // The flash recharge delay below already paces the frames.
-            setting.photoQualityPrioritization = .quality
+            setting.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled)
             return setting
         }
         sequenceIDs = settings.map(\.uniqueID)
@@ -494,6 +529,7 @@ final class CameraController: NSObject {
         guard let device = activeInput?.device else { return }
         let target = min(max(value, device.minExposureTargetBias), device.maxExposureTargetBias)
         exposureBias = target
+        highlightExposure = HighlightExposureState()
         sessionQueue.async {
             do {
                 try device.lockForConfiguration()
@@ -505,12 +541,14 @@ final class CameraController: NSObject {
 
     func setProMode(_ enabled: Bool) {
         proModeEnabled = enabled
+        highlightExposure = HighlightExposureState()
         guard let device = activeInput?.device else { return }
         let requestedISO = manualISO
         let requestedShutter = shutterSeconds
         sessionQueue.async {
             do {
                 try device.lockForConfiguration()
+                device.setExposureTargetBias(min(max(0, device.minExposureTargetBias), device.maxExposureTargetBias))
                 if enabled, device.isExposureModeSupported(.custom) {
                     let iso = min(max(requestedISO, device.activeFormat.minISO), device.activeFormat.maxISO)
                     let duration = self.clampedDuration(seconds: requestedShutter, device: device)
@@ -570,32 +608,18 @@ final class CameraController: NSObject {
         }
     }
 
-    /// Imported photos must not inherit the exposure metadata of the last
-    /// camera capture.
-    func clearCaptureMetadata() {
-        lastCaptureExif = nil
-        lastCaptureTiff = nil
-        lastCaptureGps = nil
-    }
-
-    func save(_ image: UIImage, capturedAt: Date = .now) async -> Bool {
+    func save(_ image: UIImage, capturedAt: Date = .now, metadata: PhotoFrameMetadata? = nil) async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { return false }
-        // Encode off the main actor: this is a full-resolution JPEG with EXIF.
         let location = LocationTagger.shared.captureLocation()
-        // Property-list data is Sendable; the heterogeneous metadata
-        // dictionaries themselves are not safe to capture in a detached task.
-        let exifData = Self.propertyListData(lastCaptureExif)
-        let tiffData = Self.propertyListData(lastCaptureTiff)
-        let sourceGpsData = Self.propertyListData(lastCaptureGps)
         let encoded = await Task.detached(priority: .userInitiated) { [image] in
             Self.encodedPhoto(
                 image,
                 capturedAt: capturedAt,
                 location: location,
-                exifData: exifData,
-                tiffData: tiffData,
-                sourceGpsData: sourceGpsData
+                exifData: metadata?.exif,
+                tiffData: metadata?.tiff,
+                sourceGpsData: metadata?.gps
             )
         }.value
         do {
@@ -620,7 +644,7 @@ final class CameraController: NSObject {
     /// Encodes the finished photo once, as HEIC when the device can (about 60%
     /// of the JPEG size at the same visible quality), JPEG otherwise. The
     /// capture-time metadata goes in either way.
-    private nonisolated static func encodedPhoto(
+    nonisolated static func encodedPhoto(
         _ image: UIImage,
         capturedAt: Date,
         location: CLLocation?,
@@ -628,7 +652,8 @@ final class CameraController: NSObject {
         tiffData: Data?,
         sourceGpsData: Data?
     ) -> (data: Data, type: UTType)? {
-        guard let cgImage = image.cgImage else { return nil }
+        guard let image = ImagingColorPipeline.exportImage(image),
+              let cgImage = image.cgImage else { return nil }
         let base = photoProperties(
             image: image, cgImage: cgImage, capturedAt: capturedAt,
             location: location, exifData: exifData, tiffData: tiffData,
@@ -666,13 +691,16 @@ final class CameraController: NSObject {
         exifProperties[kCGImagePropertyExifDateTimeDigitized as String] = timestamp
         exifProperties[kCGImagePropertyExifPixelXDimension as String] = cgImage.width
         exifProperties[kCGImagePropertyExifPixelYDimension as String] = cgImage.height
+        exifProperties[kCGImagePropertyExifColorSpace as String] = 1
 
         var properties: [CFString: Any] = [
             kCGImagePropertyExifDictionary: exifProperties,
             kCGImagePropertyOrientation: exifOrientation(image.imageOrientation),
             kCGImageDestinationLossyCompressionQuality: 0.95
         ]
-        if let tiff = propertyListDictionary(tiffData) {
+        if var tiff = propertyListDictionary(tiffData) {
+            tiff[kCGImagePropertyTIFFOrientation as String] = exifOrientation(image.imageOrientation)
+            tiff[kCGImagePropertyTIFFDateTime as String] = timestamp
             properties[kCGImagePropertyTIFFDictionary] = tiff
         }
         if let location {
@@ -700,15 +728,6 @@ final class CameraController: NSObject {
             properties[kCGImagePropertyGPSDictionary] = sourceGps
         }
         return properties
-    }
-
-    private nonisolated static func propertyListData(_ dictionary: [String: Any]?) -> Data? {
-        guard let dictionary else { return nil }
-        return try? PropertyListSerialization.data(
-            fromPropertyList: dictionary,
-            format: .binary,
-            options: 0
-        )
     }
 
     private nonisolated static func propertyListDictionary(_ data: Data?) -> [String: Any]? {
@@ -868,11 +887,10 @@ final class CameraController: NSObject {
                 continuation.resume()
             }
         }
-        captureWatchdog?.cancel()
-        captureWatchdog = nil
-        if let pending = captureContinuation {
-            captureContinuation = nil
-            pending.resume(throwing: CameraIssue.captureFailed)
+        if sequenceContinuation != nil {
+            finishSequence(.failure(CameraIssue.captureFailed))
+        } else {
+            finishCapture(.failure(CameraIssue.captureFailed))
         }
         activeInput = nil
         activeAudioInput = nil
@@ -903,7 +921,44 @@ final class CameraController: NSObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    nonisolated static func qualityPrioritization(manualExposure: Bool) -> AVCapturePhotoOutput.QualityPrioritization {
+        // Computational fusion may override custom ISO/shutter unless speed is
+        // requested. Automatic stills spend the extra time on image quality.
+        manualExposure ? .speed : .quality
+    }
+
+    private func applySceneMetering(_ scene: SceneMetering, deviceID: String) {
+        guard let device = activeInput?.device, device.uniqueID == deviceID,
+              !proModeEnabled, !isCapturing, !movieOutput.isRecording,
+              abs(exposureBias) < 0.01 else { return }
+        let oldBias = highlightExposure.bias
+        let bias = highlightExposure.update(scene)
+        guard abs(bias - oldBias) > 0.005 else { return }
+        sessionQueue.async {
+            guard device.exposureMode == .continuousAutoExposure else { return }
+            do {
+                try device.lockForConfiguration()
+                device.setExposureTargetBias(min(max(bias, device.minExposureTargetBias), device.maxExposureTargetBias))
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
     private func refreshCapabilities() {
+        highlightExposure = HighlightExposureState()
+        previewPipeline.setMeteringHandler { [weak self] scene, deviceID in
+            self?.applySceneMetering(scene, deviceID: deviceID)
+        }
+        if let device = activeInput?.device {
+            previewPipeline.update(device: device)
+            sessionQueue.async {
+                do {
+                    try device.lockForConfiguration()
+                    device.setExposureTargetBias(min(max(0, device.minExposureTargetBias), device.maxExposureTargetBias))
+                    device.unlockForConfiguration()
+                } catch { }
+            }
+        }
         isFlashAvailable = activeInput?.device.hasFlash == true
         if cameraPosition == .front {
             availableLenses = [.wide]
@@ -1215,22 +1270,11 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
         let captured = (decoded ?? encoded.flatMap { UIImage(data: $0) }).map {
-            CapturedPhoto(image: $0, originalData: encoded)
+            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
         }
         let uniqueID = photo.resolvedSettings.uniqueID
-        let metadata = photo.metadata
         Task { @MainActor in
-            if let exif = metadata[kCGImagePropertyExifDictionary as String] as? [String: Any] {
-                lastCaptureExif = exif
-            }
-            if let tiff = metadata[kCGImagePropertyTIFFDictionary as String] as? [String: Any] {
-                lastCaptureTiff = tiff
-            }
-            if let gps = metadata[kCGImagePropertyGPSDictionary as String] as? [String: Any] {
-                lastCaptureGps = gps
-            }
-            if sequenceContinuation != nil, sequenceIDs.contains(uniqueID) {
-                sequencePending.remove(uniqueID)
+            if sequencePending.remove(uniqueID) != nil {
                 if let error {
                     sequenceLastError = error
                 } else if let captured {
@@ -1243,16 +1287,14 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
                 }
                 return
             }
-            captureWatchdog?.cancel()
-            captureWatchdog = nil
+            guard captureRequestID == uniqueID else { return }
             if let error {
-                captureContinuation?.resume(throwing: error)
+                finishCapture(.failure(error))
             } else if let captured {
-                captureContinuation?.resume(returning: captured)
+                finishCapture(.success(captured))
             } else {
-                captureContinuation?.resume(throwing: CameraIssue.captureFailed)
+                finishCapture(.failure(CameraIssue.captureFailed))
             }
-            captureContinuation = nil
         }
     }
 }

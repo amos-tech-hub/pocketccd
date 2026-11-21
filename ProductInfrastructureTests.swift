@@ -759,6 +759,11 @@ enum OriginalsFixtureReader {
         ((try? load(from: defaultRoot).captures.isEmpty) == false)
     }
 
+    static var hasFlashSamples: Bool {
+        guard let loaded = try? load(from: defaultRoot) else { return false }
+        return !filter(loaded.captures, flashMode: "FLASH").isEmpty
+    }
+
     static func load(from root: URL) throws -> LoadResult {
         let manager = FileManager.default
         guard manager.fileExists(atPath: root.path) else {
@@ -1296,11 +1301,11 @@ struct RealCaptureParityTests {
     /// Measurements only. Night-flash skin ratio and black-floor thresholds are
     /// pinned after the corpus exists; until then this prints the numbers they
     /// will be chosen from and asserts only that the pipeline is not degenerate.
-    @Test("Night-flash samples are measured")
+    @Test("Night-flash samples are measured", .enabled(if: OriginalsFixtureReader.hasFlashSamples))
     func nightFlashMeasurements() throws {
         let result = try OriginalsFixtureReader.load(from: OriginalsFixtureReader.defaultRoot)
         let night = OriginalsFixtureReader.filter(result.captures, flashMode: "FLASH")
-        let samples = night.isEmpty ? result.captures : night
+        let samples = night
         #expect(!samples.isEmpty)
 
         // Bodies are grouped because no threshold is shared between them: the
@@ -1954,6 +1959,26 @@ struct SceneWhiteBalanceTests {
         #expect(gain == 1.0)
     }
 
+    @Test("Small scene changes do not jump white balance at either threshold",
+          arguments: [1.05, 1.60])
+    func correctionIsContinuous(threshold: Double) {
+        let below = CCDLook.blueGain(red: threshold - 0.0001, blue: 1)
+        let above = CCDLook.blueGain(red: threshold + 0.0001, blue: 1)
+        #expect(abs(above - below) < 0.001)
+    }
+
+    @Test("White balance remains bounded and monotonic across scene casts")
+    func correctionIsMonotonic() {
+        var previous = 0.92
+        for step in 0...400 {
+            let gain = CCDLook.blueGain(red: Double(step) / 100, blue: 1)
+            #expect(gain.isFinite && gain >= 0.92 && gain <= 1.08)
+            #expect(gain >= previous)
+            previous = gain
+        }
+        #expect(CCDLook.blueGain(red: .nan, blue: 1) == 1)
+    }
+
     @Test("A7 stays inside its warm identity after correction")
     func amberIdentitySurvives() {
         let patch = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
@@ -2148,5 +2173,261 @@ struct SkinAcrossLooksTests {
             print(String(format: "SKIN %@ R/G=%.2f", look.shortName, value))
             #expect(value < 2.0, "\(look.shortName) turns warm skin red: R/G \(value)")
         }
+    }
+}
+
+@Suite("Imaging stage calibration")
+struct ImagingStageCalibrationTests {
+    @Test("Render identical originals with individual effects disabled")
+    func renderAblations() throws {
+        let input = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in")
+        let variants: [(String, CCDLook.RenderEffects)] = [
+            ("all", .all),
+            ("no-red-guard", .all.subtracting(.redGuard)),
+            ("no-halation", .all.subtracting(.halation)),
+            ("no-diffusion", .all.subtracting(.diffusion)),
+            ("no-bloom", .all.subtracting(.bloom)),
+            ("no-shoulder", .all.subtracting(.shoulder)),
+            ("no-temperature", .all.subtracting(.temperature)),
+            ("no-saturation", .all.subtracting(.saturation))
+        ]
+        for name in ["orig-face", "orig-a7-flash", "new1121-6319", "new1121-6320", "new1121-6325"] {
+            let file = input.appendingPathComponent(name + ".jpg")
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            let image = try #require(UIImage(contentsOfFile: file.path))
+            let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+            let conditions = PhotoFrameMetadata(properties).imagingConditions
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let scale = 1000 / max(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let proxy = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            for look in CCDLook.allCases {
+                for (variant, effects) in variants {
+                    let rendered = try #require(look.render(proxy, dateStamp: false,
+                                                           sensor: .generic, effects: effects, conditions: conditions))
+                    let url = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("calibration-\(name)-\(look.shortName)-\(variant).png")
+                    try #require(rendered.pngData()).write(to: url)
+                    print("CALIBRATION \(url.path)")
+                }
+            }
+        }
+    }
+}
+
+@Suite("Warm hue and highlight energy")
+struct WarmHueAndHighlightTests {
+    private let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+
+    private func sample(_ image: CIImage) -> [Float] {
+        var pixel = [Float](repeating: 0, count: 4)
+        let context = CIContext(options: [.workingColorSpace: linear])
+        context.render(image, toBitmap: &pixel, rowBytes: MemoryLayout<Float>.size * 4,
+                       bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                       format: .RGBAf, colorSpace: linear)
+        return pixel
+    }
+
+    private func patch(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CIImage {
+        CIImage(color: CIColor(red: r, green: g, blue: b, alpha: 1, colorSpace: linear)!)
+            .cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    @Test("Red protection reduces chroma without rotating warm skin towards yellow")
+    func warmHueSurvives() {
+        let samples: [[CGFloat]] = [[0.20, 0.12, 0.06], [0.55, 0.35, 0.20], [0.78, 0.48, 0.30]]
+        for rgb in samples {
+            let result = sample(patch(rgb[0], rgb[1], rgb[2]).applyingFilter("CIColorCube", parameters: [
+                "inputCubeDimension": CCDLook.redGuardDimension,
+                "inputCubeData": CCDLook.redGuardCube(strength: 0.75)
+            ]))
+            let before = Float((rgb[0] - rgb[1]) / (rgb[1] - rgb[2]))
+            let after = (result[0] - result[1]) / (result[1] - result[2])
+            #expect(abs(before - after) < 0.08, "warm hue rotated: \(before) → \(after)")
+            #expect(result[0] < Float(rgb[0]))
+            #expect(result[2] > Float(rgb[2]))
+        }
+    }
+
+    @Test("Neutral surfaces and blue-free warm lights retain their colour")
+    func nonSkinColoursSurvive() {
+        let samples: [[CGFloat]] = [[0.5, 0.5, 0.5], [0.7, 0.15, 0.005], [0.1, 0.3, 0.6]]
+        for rgb in samples {
+            let result = sample(patch(rgb[0], rgb[1], rgb[2]).applyingFilter("CIColorCube", parameters: [
+                "inputCubeDimension": CCDLook.redGuardDimension,
+                "inputCubeData": CCDLook.redGuardCube(strength: 0.75)
+            ]))
+            for channel in 0..<3 {
+                #expect(abs(result[channel] - Float(rgb[channel])) < 0.005)
+            }
+        }
+    }
+
+    @Test("Highlight energy grows continuously from dark through threshold to white",
+          arguments: [CGFloat(0.68), CGFloat(0.72)])
+    func highlightEnergyIsContinuous(threshold: CGFloat) {
+        var previous: Float = 0
+        for level in [CGFloat(0), threshold - 0.001, threshold, threshold + 0.001,
+                      threshold + 0.01, (threshold + 1) / 2, 1] {
+            let energy = sample(CCDLook.highlightSignal(patch(level, level, level), threshold: threshold))[0]
+            #expect(energy.isFinite && energy >= -0.0001 && energy <= 1.0001)
+            #expect(energy >= previous - 0.0001)
+            if level <= threshold + 0.001 { #expect(energy < 0.001) }
+            previous = energy
+        }
+        #expect(abs(previous - 1) < 0.001)
+    }
+    @Test("Warm saturation protection restrains skin while retaining blue, green and yellow scene colour")
+    func warmSaturationDoesNotFlattenTheScene() {
+        let skin = patch(0.3, 0.15, 0.07)
+        let protected = sample(CCDLook.warmSafeSaturation(skin, amount: 1.30))
+        #expect(protected[0] - protected[2] < (0.3 - 0.07) * 1.15)
+        let sceneColours: [(CGFloat, CGFloat, CGFloat)] = [(0.1, 0.3, 0.7), (0.12, 0.4, 0.1), (0.7, 0.65, 0.05)]
+        for rgb in sceneColours {
+            let source = patch(rgb.0, rgb.1, rgb.2)
+            let actual = sample(CCDLook.warmSafeSaturation(source, amount: 1.30))
+            let reference = sample(source.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.30]))
+            for channel in 0..<3 { #expect(abs(actual[channel] - reference[channel]) < 0.002) }
+        }
+    }
+
+}
+
+@Suite("Capture quality pipeline")
+struct CaptureQualityPipelineTests {
+    @Test("Automatic stills prioritize quality while manual ISO and shutter are honored")
+    func captureQualityPolicy() {
+        #expect(CameraController.qualityPrioritization(manualExposure: false) == .quality)
+        #expect(CameraController.qualityPrioritization(manualExposure: true) == .speed)
+    }
+
+    @Test("Texture follows ISO without adding sharpening to noisy captures")
+    func isoTexturePolicy() {
+        let daylight = CaptureImagingConditions(iso: 50)
+        let night = CaptureImagingConditions(iso: 1600)
+        #expect(daylight.grainScale < night.grainScale)
+        #expect(daylight.denoiseScale < night.denoiseScale)
+        #expect(daylight.sharpeningScale > night.sharpeningScale)
+        for iso in [Double.nan, .infinity, -1, 0] {
+            let invalid = CaptureImagingConditions(iso: iso)
+            #expect(invalid.iso == nil)
+            #expect(invalid.grainScale == 1)
+        }
+    }
+
+    @Test("Metadata supplies real ISO and disables automatic correction for manual white balance")
+    func captureMetadataPolicy() {
+        let properties: [String: Any] = [kCGImagePropertyExifDictionary as String: [
+            kCGImagePropertyExifISOSpeedRatings as String: [800],
+            kCGImagePropertyExifWhiteBalance as String: 1
+        ]]
+        let conditions = PhotoFrameMetadata(properties).imagingConditions
+        #expect(conditions.iso == 800)
+        #expect(!conditions.allowsSceneWhiteBalance)
+        #expect(PhotoFrameMetadata([:]).imagingConditions.iso == nil)
+    }
+
+    @Test("Highlight feedback ignores small lamps and releases immediately for dark or flash scenes")
+    func exposureProtection() {
+        var policy = HighlightExposureState()
+        let lamp = SceneMetering(luminance: 0.5, highlightFraction: 0.01, flashExpected: false)
+        #expect(policy.update(lamp) == 0)
+        for _ in 0..<20 {
+            let bias = policy.update(.init(luminance: 0.7, highlightFraction: 0.1, flashExpected: false))
+            #expect(bias >= -0.35 && bias <= 0)
+        }
+        #expect(policy.bias < 0)
+        #expect(policy.update(.init(luminance: 0.1, highlightFraction: 0, flashExpected: false)) == 0)
+        _ = policy.update(.init(luminance: 0.8, highlightFraction: 0.2, flashExpected: false))
+        #expect(policy.update(.init(luminance: 0.8, highlightFraction: 0.2, flashExpected: true)) == 0)
+    }
+
+    @Test("White balance settles smoothly and separate preview streams cannot contaminate one another")
+    func independentWhiteBalance() {
+        var warm = PreviewWhiteBalanceState()
+        var cool = PreviewWhiteBalanceState()
+        #expect(warm.update(target: 1.08, at: 1) == 1.08)
+        #expect(cool.update(target: 0.92, at: 1) == 0.92)
+        let transition = warm.update(target: 0.92, at: 1.1)
+        #expect(transition > 0.92 && transition < 1.08)
+        #expect(cool.value == 0.92)
+        #expect(abs(warm.update(target: 0.92, at: 3) - 0.92) < 0.001)
+        warm = PreviewWhiteBalanceState()
+        #expect(warm.update(target: 1, at: 4) == 1)
+    }
+
+    private func mean(_ cg: CGImage) -> [Double] {
+        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let context = CGContext(data: &bytes, width: cg.width, height: cg.height,
+                                bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                                space: ImagingColorPipeline.output,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        var sums = [Double](repeating: 0, count: 3)
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            for channel in 0..<3 { sums[channel] += Double(bytes[i + channel]) }
+        }
+        return sums.map { $0 / Double(cg.width * cg.height) }
+    }
+
+    @Test("Preview and saved colours agree with identical input and ISO", arguments: CCDLook.allCases)
+    func isoPreviewParity(look: CCDLook) throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 128), format: format).image { ctx in
+            UIColor(red: 0.62, green: 0.42, blue: 0.35, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 128))
+        }
+        let conditions = CaptureImagingConditions(iso: 400)
+        let source = try #require(CIImage(image: image))
+        let preview = look.livePreview(source, sensor: .generic, conditions: conditions)
+        let cgPreview = try #require(ImagingColorPipeline.displayImage(preview, using: ImagingColorPipeline.makeContext()))
+        let capture = try #require(look.render(image, dateStamp: false, sensor: .generic, conditions: conditions)?.cgImage)
+        for pair in zip(mean(cgPreview), mean(capture)) { #expect(abs(pair.0 - pair.1) < 1.5) }
+    }
+
+    @Test("Preview and export use the same centered focal crop")
+    func focalCropGeometry() {
+        let extent = CGRect(x: 12, y: 20, width: 3024, height: 4032)
+        for aspect in CaptureAspectRatio.allCases {
+            let base = aspect.cropRect(in: extent)
+            let tele = aspect.cropRect(in: extent, focalCrop: 50.0 / 35.0)
+            #expect(abs(tele.midX - base.midX) < 0.001)
+            #expect(abs(tele.midY - base.midY) < 0.001)
+            #expect(abs(tele.width / base.width - 35.0 / 50.0) < 0.001)
+            #expect(aspect.cropRect(in: extent, focalCrop: .nan) == base)
+        }
+    }
+
+    @Test("Export bakes orientation, embeds sRGB and replaces stale source dimensions")
+    func exportColourAndGeometry() throws {
+        let p3 = CGColorSpace(name: CGColorSpace.displayP3)!
+        let context = CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8,
+                                bytesPerRow: 160, space: p3,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(colorSpace: p3, components: [0.6, 0.3, 0.2, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+        let image = UIImage(cgImage: try #require(context.makeImage()), scale: 1, orientation: .right)
+        let metadata = PhotoFrameMetadata([kCGImagePropertyExifDictionary as String: [
+            kCGImagePropertyExifPixelXDimension as String: 999,
+            kCGImagePropertyExifPixelYDimension as String: 888,
+            kCGImagePropertyExifColorSpace as String: 65535
+        ], kCGImagePropertyTIFFDictionary as String: [kCGImagePropertyTIFFOrientation as String: 6]])
+        let encoded = try #require(CameraController.encodedPhoto(image, capturedAt: Date(timeIntervalSince1970: 0),
+                                                               location: nil, exifData: metadata.exif,
+                                                               tiffData: metadata.tiff, sourceGpsData: nil))
+        let source = try #require(CGImageSourceCreateWithData(encoded.data as CFData, nil))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any])
+        #expect(properties[kCGImagePropertyOrientation as String] as? Int == 1)
+        #expect(properties[kCGImagePropertyPixelWidth as String] as? Int == 30)
+        #expect(properties[kCGImagePropertyPixelHeight as String] as? Int == 40)
+        let exif = try #require(properties[kCGImagePropertyExifDictionary as String] as? [String: Any])
+        #expect(exif[kCGImagePropertyExifColorSpace as String] as? Int == 1)
+        #expect(exif[kCGImagePropertyExifPixelXDimension as String] as? Int == 30)
+        #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.colorSpace?.name == ImagingColorPipeline.output.name)
     }
 }

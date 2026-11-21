@@ -11,12 +11,14 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
     private var session: AVCaptureMultiCamSession?
     private var rearOutput: AVCapturePhotoOutput?
     private var frontOutput: AVCapturePhotoOutput?
+    private var rearRequestID: Int64?
+    private var frontRequestID: Int64?
     private var rearPhoto: CapturedPhoto?
     private var frontPhoto: CapturedPhoto?
     private var continuation: CheckedContinuation<(rear: CapturedPhoto, front: CapturedPhoto), Error>?
     private var isCapturing = false
 
-    private nonisolated static let captureContext = CIContext(options: [.cacheIntermediates: false])
+    private nonisolated static let captureContext = ImagingColorPipeline.makeContext()
 
     func capture() async throws -> (rear: CapturedPhoto, front: CapturedPhoto) {
         guard Self.isSimultaneousSupported else { throw CameraIssue.configurationFailed }
@@ -40,20 +42,23 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
         return try await withCheckedThrowingContinuation { continuation in
             queue.async { [self] in
                 self.continuation = continuation
-                // One output can silently skip its delegate when MultiCam is
-                // resource-starved; fail instead of hanging the main camera.
-                queue.asyncAfter(deadline: .now() + 6) { [weak self] in
-                    guard let self, self.continuation != nil else { return }
-                    self.finish(with: .failure(CameraIssue.captureFailed))
-                }
                 self.rearPhoto = nil
                 self.frontPhoto = nil
                 guard let rearOutput, let frontOutput else {
                     finish(with: .failure(CameraIssue.configurationFailed))
                     return
                 }
-                rearOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
-                frontOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+                let rearSettings = AVCapturePhotoSettings()
+                let frontSettings = AVCapturePhotoSettings()
+                let requestID = rearSettings.uniqueID
+                self.rearRequestID = requestID
+                self.frontRequestID = frontSettings.uniqueID
+                queue.asyncAfter(deadline: .now() + 6) { [weak self] in
+                    guard let self, self.rearRequestID == requestID else { return }
+                    self.finish(with: .failure(CameraIssue.captureFailed))
+                }
+                rearOutput.capturePhoto(with: rearSettings, delegate: self)
+                frontOutput.capturePhoto(with: frontSettings, delegate: self)
             }
         }
     }
@@ -133,26 +138,32 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
         error: Error?
     ) {
         queue.async { [self] in
+            let requestID = photo.resolvedSettings.uniqueID
+            let isRear = output === rearOutput && rearRequestID == requestID
+            let isFront = output === frontOutput && frontRequestID == requestID
+            guard isRear || isFront else { return }
             if let error { finish(with: .failure(error)); return }
             let encoded = photo.fileDataRepresentation()
             let decoded: UIImage? = photo.pixelBuffer.flatMap { buffer in
                 let orientation = (photo.metadata[kCGImagePropertyOrientation as String] as? NSNumber)
                     .flatMap { CGImagePropertyOrientation(rawValue: $0.uint32Value) } ?? .right
                 let source = CIImage(cvPixelBuffer: buffer).oriented(orientation)
-                guard let cgImage = Self.captureContext.createCGImage(source, from: source.extent) else { return nil }
+                guard let cgImage = ImagingColorPipeline.displayImage(source, using: Self.captureContext) else { return nil }
                 return UIImage(cgImage: cgImage)
             }
             guard let image = decoded ?? encoded.flatMap({ UIImage(data: $0) }) else {
                 finish(with: .failure(CameraIssue.captureFailed)); return
             }
-            let captured = CapturedPhoto(image: image, originalData: encoded)
-            if output === rearOutput { rearPhoto = captured }
-            if output === frontOutput { frontPhoto = captured }
+            let captured = CapturedPhoto(image: image, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
+            if isRear { rearPhoto = captured }
+            if isFront { frontPhoto = captured }
             if let rearPhoto, let frontPhoto { finish(with: .success((rearPhoto, frontPhoto))) }
         }
     }
 
     private func finish(with result: Result<(rear: CapturedPhoto, front: CapturedPhoto), Error>) {
+        rearRequestID = nil
+        frontRequestID = nil
         session?.stopRunning()
         isCapturing = false
         continuation?.resume(with: result)

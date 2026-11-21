@@ -6,6 +6,7 @@ struct CameraPreview: UIViewRepresentable {
     let pipeline: LivePreviewPipeline
     let look: CCDLook
     let aspectRatio: CaptureAspectRatio
+    var focalCrop: CGFloat = 1
     let flashMode: AVCaptureDevice.FlashMode
     let colorAnchor: CaptureColorAnchor?
     let consistencyStrength: CGFloat
@@ -23,6 +24,8 @@ struct CameraPreview: UIViewRepresentable {
         view.pipelineRef = pipeline
         pipeline.update(look: look)
         pipeline.update(aspectRatio: aspectRatio)
+        pipeline.update(focalCrop: focalCrop)
+        context.coordinator.focalCrop = focalCrop
         pipeline.update(flashMode: flashMode)
         pipeline.update(colorAnchor: colorAnchor, consistencyStrength: consistencyStrength)
         pipeline.setFrameHandler { [weak view] image in
@@ -41,6 +44,8 @@ struct CameraPreview: UIViewRepresentable {
         context.coordinator.onZoom = onZoom
         pipeline.update(look: look)
         pipeline.update(aspectRatio: aspectRatio)
+        pipeline.update(focalCrop: focalCrop)
+        context.coordinator.focalCrop = focalCrop
         pipeline.update(flashMode: flashMode)
         pipeline.update(colorAnchor: colorAnchor, consistencyStrength: consistencyStrength)
         // The handler is installed in `makeUIView` and dropped in
@@ -65,6 +70,7 @@ struct CameraPreview: UIViewRepresentable {
         weak var previewView: PreviewView?
         var onFocus: (CGPoint, CGPoint) -> Void
         var onZoom: (CGFloat) -> Void
+        var focalCrop: CGFloat = 1
 
         init(onFocus: @escaping (CGPoint, CGPoint) -> Void, onZoom: @escaping (CGFloat) -> Void) {
             self.onFocus = onFocus
@@ -74,7 +80,10 @@ struct CameraPreview: UIViewRepresentable {
         @objc func focus(_ recognizer: UITapGestureRecognizer) {
             guard let view = previewView else { return }
             let viewPoint = recognizer.location(in: view)
-            let devicePoint = view.previewLayer.captureDevicePointConverted(fromLayerPoint: viewPoint)
+            let factor = focalCrop.isFinite ? max(focalCrop, 1) : 1
+            let sensorPoint = CGPoint(x: view.bounds.midX + (viewPoint.x - view.bounds.midX) / factor,
+                                      y: view.bounds.midY + (viewPoint.y - view.bounds.midY) / factor)
+            let devicePoint = view.previewLayer.captureDevicePointConverted(fromLayerPoint: sensorPoint)
             onFocus(devicePoint, viewPoint)
         }
 
