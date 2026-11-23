@@ -57,6 +57,9 @@ struct RollThumbnailView: View {
 
 struct PocketRollView: View {
     @Bindable var store: RollStore
+    /// When set, the page shows a developed roll read-only instead of the
+    /// current one: same grid, same previews, no capture or archive actions.
+    var archive: RollArchive? = nil
     @State private var sharePayload: RollSharePayload?
     @State private var previewEntry: RollEntry?
     @State private var imageExport: RollImageExport?
@@ -76,18 +79,25 @@ struct PocketRollView: View {
 
     private var surface: Color { Color(red: 0.075, green: 0.078, blue: 0.072) }
 
+    private var isArchive: Bool { archive != nil }
+    private var entries: [RollEntry] { archive?.entries ?? store.entries }
+    private var displayTitle: String {
+        if let title = archive?.title, !title.isEmpty { return title }
+        return rollTitle.isEmpty ? "Pocket Roll" : rollTitle
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 2) {
-                    Text(rollTitle.isEmpty ? "Pocket Roll" : rollTitle)
+                    Text(displayTitle)
                         .pocketFont(27, weight: .bold)
                         .foregroundStyle(CameraTheme.ink)
                         .lineLimit(1)
 
                     Spacer(minLength: 8)
 
-                    Text(verbatim: String(format: "%02d / %d", store.entries.count, store.capacity))
+                    Text(verbatim: String(format: "%02d / %d", entries.count, isArchive ? max(entries.count, 1) : store.capacity))
                         .pocketFont(11, weight: .bold, design: .monospaced)
                         .tracking(1.2)
                         .foregroundStyle(CameraTheme.accent)
@@ -138,7 +148,7 @@ struct PocketRollView: View {
                     .onSubmit(saveMetadata)
                 }
 
-                if store.entries.isEmpty {
+                if entries.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("YOUR ROLL IS READY")
                             .pocketFont(8, weight: .bold, design: .monospaced)
@@ -201,10 +211,14 @@ struct PocketRollView: View {
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
+            guard !isArchive else { return }
             rollTitle = store.currentTitle
             rollNote = store.currentNote
         }
-        .onDisappear(perform: saveMetadata)
+        .onDisappear {
+            guard !isArchive else { return }
+            saveMetadata()
+        }
         .tint(CameraTheme.accent)
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(items: payload.items, onComplete: { _ in
@@ -215,7 +229,7 @@ struct PocketRollView: View {
             })
         }
         .fullScreenCover(item: $previewEntry) { entry in
-            RollPhotoPreview(entries: store.entries, start: entry, store: store)
+            RollPhotoPreview(entries: entries, start: entry, store: store)
         }
         .fullScreenCover(item: $imageExport) { export in
             RollImageExportPreview(export: export)
@@ -242,11 +256,13 @@ struct PocketRollView: View {
         }
         .overlay {
             PocketSheet("ROLL ACTIONS", isPresented: $showActions) {
-                PocketActionRow(title: "Name this roll", symbol: "pencil.line") {
-                    showActions = false
-                    showRollDetails = true
+                if !isArchive {
+                    PocketActionRow(title: "Name this roll", symbol: "pencil.line") {
+                        showActions = false
+                        showRollDetails = true
+                    }
+                    PocketSheetDivider()
                 }
-                PocketSheetDivider()
                 PocketActionRow(title: "Export contact sheet", symbol: "square.grid.3x3") {
                     showActions = false
                     showExportPresets = true
@@ -256,10 +272,12 @@ struct PocketRollView: View {
                     showActions = false
                     createDayVideo()
                 }
-                PocketSheetDivider()
-                PocketActionRow(title: "Roll archive", symbol: "film.stack", showsChevron: true) {
-                    showActions = false
-                    showArchive = true
+                if !isArchive {
+                    PocketSheetDivider()
+                    PocketActionRow(title: "Roll archive", symbol: "film.stack", showsChevron: true) {
+                        showActions = false
+                        showArchive = true
+                    }
                 }
                 PocketSheetDivider()
                 PocketActionRow(title: "Export local backup", symbol: "externaldrive") {
@@ -280,10 +298,12 @@ struct PocketRollView: View {
                     showActions = false
                     showBackupImporter = true
                 }
-                PocketSheetDivider()
-                PocketActionRow(title: "Develop roll and start new", symbol: "arrow.triangle.2.circlepath", destructive: true) {
-                    showActions = false
-                    showDevelopConfirm = true
+                if !isArchive {
+                    PocketSheetDivider()
+                    PocketActionRow(title: "Develop roll and start new", symbol: "arrow.triangle.2.circlepath", destructive: true) {
+                        showActions = false
+                        showDevelopConfirm = true
+                    }
                 }
             }
         }
@@ -328,9 +348,9 @@ struct PocketRollView: View {
     }
 
     private var subtitle: String {
-        let date = store.entries.map(\.createdAt).min() ?? .now
+        let date = entries.map(\.createdAt).min() ?? archive?.createdAt ?? .now
         let stamp = date.formatted(.dateTime.day().month(.abbreviated).year())
-        let note = store.currentNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = (archive?.note ?? store.currentNote).trimmingCharacters(in: .whitespacesAndNewlines)
         return note.isEmpty ? stamp.uppercased() : "\(stamp.uppercased()) · \(note.uppercased())"
     }
 
@@ -339,9 +359,9 @@ struct PocketRollView: View {
     private var rollActionBar: some View {
         VStack(spacing: 8) {
                 HStack(alignment: .center, spacing: 10) {
-                    Text(verbatim: store.entries.count == 1
+                    Text(verbatim: entries.count == 1
                         ? String(localized: "1 FRAME · ONE EVENING")
-                        : String(localized: "\(store.entries.count) FRAMES · ONE EVENING"))
+                        : String(localized: "\(entries.count) FRAMES · ONE EVENING"))
                         .pocketFont(8, weight: .bold, design: .monospaced)
                         .tracking(1.4)
                         .foregroundStyle(CameraTheme.muted)
@@ -357,7 +377,7 @@ struct PocketRollView: View {
                     rollActionButton("EXPORT 9:16", busy: isExporting) { exportSheet(.story) }
                     rollActionButton("FORMAT") { showExportPresets = true }
                 }
-                .disabled(store.entries.isEmpty || isExporting)
+                .disabled(entries.isEmpty || isExporting)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -369,12 +389,12 @@ struct PocketRollView: View {
     }
 
     private var rollGrid: some View {
-        let entries = store.entries
+        let frames = entries
         // Adaptive columns so a Duo-width roll does not stay three huge tiles
         // across 1500 pt.
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 6)]
         return LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(entries) { entry in
+            ForEach(frames) { entry in
                 RollThumbnailView(url: store.thumbnailURL(for: entry), maxPixel: 720)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
@@ -410,8 +430,8 @@ struct PocketRollView: View {
     private func exportSheet(_ format: ExportPreset) {
         guard !isExporting else { return }
         isExporting = true
-        let urls = store.entries.map { store.thumbnailURL(for: $0) }
-        let rollEntries = store.entries
+        let urls = entries.map { store.thumbnailURL(for: $0) }
+        let rollEntries = entries
         let target = format
         Task {
             let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
@@ -729,6 +749,7 @@ struct ArchivedRollsView: View {
     @State private var actionArchive: RollArchive?
     @State private var deleteArchive: RollArchive?
     @State private var imageExport: RollImageExport?
+    @State private var openArchive: OpenArchive?
     @State private var isExporting = false
     @State private var exportError: String?
 
@@ -762,6 +783,9 @@ struct ArchivedRollsView: View {
         .pocketSwipeBack()
         .fullScreenCover(item: $imageExport) { export in
             RollImageExportPreview(export: export)
+        }
+        .fullScreenCover(item: $openArchive) { opened in
+            PocketRollView(store: store, archive: opened.archive)
         }
         .overlay {
             PocketSheet("ARCHIVE", isPresented: Binding(
@@ -893,7 +917,21 @@ struct ArchivedRollsView: View {
         .padding(12)
         .background(CameraTheme.cameraWell)
         .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !archive.entries.isEmpty else { return }
+            openArchive = OpenArchive(archive: archive)
+        }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Opens this archived roll"))
     }
+}
+
+/// Reopening a developed roll is read-only: it reuses the same pager as the
+/// current roll, so archived frames keep swipe, save and share for free.
+private struct OpenArchive: Identifiable {
+    let archive: RollArchive
+    var id: UUID { archive.id }
 }
 
 struct SensorPassportView: View {
@@ -949,19 +987,29 @@ struct SensorPassportView: View {
     }
 
     private var shadowResponse: String {
-        switch look { case .amber: "Warm amber drift"; case .party: "Neutral flash falloff"; case .chrome: "Cool cyan crunch"; case .night: "Green-magenta noise" }
+        switch look { case .amber: "Warm amber drift"; case .party: "Neutral flash falloff"; case .chrome: "Cool cyan crunch"; case .night: "Green-magenta noise"
+        case .mono: String(localized: "Neutral silver shadows")
+        }
     }
     private var highlightResponse: String {
-        switch look { case .amber: "Soft warm bloom"; case .party: "Clipped white core"; case .chrome: "Fast channel clip"; case .night: "Soft clip, glowing halos" }
+        switch look { case .amber: "Soft warm bloom"; case .party: "Clipped white core"; case .chrome: "Fast channel clip"; case .night: "Soft clip, glowing halos"
+        case .mono: String(localized: "Soft silver shoulder")
+        }
     }
     private var bandingResponse: String {
-        switch look { case .amber: "Low"; case .party: "Medium"; case .chrome: "Medium"; case .night: "Visible at night" }
+        switch look { case .amber: "Low"; case .party: "Medium"; case .chrome: "Medium"; case .night: "Visible at night"
+        case .mono: String(localized: "Fine neutral grain")
+        }
     }
     private var jpegResponse: String {
-        switch look { case .amber: "Soft family compact"; case .party: "Direct-flash party compact"; case .chrome: "Crisp budget CCD"; case .night: "Noisy night compact" }
+        switch look { case .amber: "Soft family compact"; case .party: "Direct-flash party compact"; case .chrome: "Crisp budget CCD"; case .night: "Noisy night compact"
+        case .mono: String(localized: "Silver monochrome compact")
+        }
     }
     private var whiteBalanceResponse: String {
-        switch look { case .amber: "Warm skin bias"; case .party: "Neutral flash bias"; case .chrome: "Cool daylight bias"; case .night: "Green shadow bias" }
+        switch look { case .amber: "Warm skin bias"; case .party: "Neutral flash bias"; case .chrome: "Cool daylight bias"; case .night: "Green shadow bias"
+        case .mono: String(localized: "Neutral monochrome")
+        }
     }
 }
 
@@ -1122,20 +1170,14 @@ private struct RollPhotoPreview: View {
 
     private func save() {
         guard let image = fullImage() else { return }
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else {
-                DispatchQueue.main.async { note = String(localized: "Photos access is off") }
-                return
-            }
-            PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: image).creationDate = entry.createdAt
-            } completionHandler: { success, _ in
-                DispatchQueue.main.async {
-                    note = success ? String(localized: "Saved to Photos") : String(localized: "Couldn't save")
-                }
-            }
+        let savedEntry = entry
+        Task { @MainActor in
+            let saved = await CameraController.saveToLibrary(image, capturedAt: savedEntry.createdAt,
+                                                              metadata: savedEntry.metadata)
+            note = saved ? String(localized: "Saved to Photos") : String(localized: "Couldn't save")
         }
     }
+
 }
 
 /// One page of the roll preview. Downsampled on load: a full 12 MP decode is

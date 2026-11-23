@@ -2,9 +2,8 @@
   "date": "2026-11-21",
   "source": "pictures/1121",
   "inventory": {
-    ".heic": 136,
-    ".jpg": 13,
-    ".png": 6
+    ".heic": 144,
+    ".jpg": 13
   },
   "method": "Visual review of all 155 files in six contact sheets; selected 1000-pixel sRGB proxies inspected. No full-resolution texture measurement or controlled before/after render performed.",
   "look_identification": "Tentative from date-stamp colors matching CCDLook.swift: orange A7, red A8, pale blue C1, green N2. Not matched against device manifest.",
@@ -61,5 +60,22 @@
     "Sequential handheld photos differ in framing/exposure and are not controlled A/B inputs.",
     "Screenshots and timestamp-named reference files excluded from PocketCCD conclusions.",
     "No night/flash, temporal-white-balance or preview/capture parity acceptance from this daylight set."
-  ]
+  ],
+  "initial_inventory": {
+    ".heic": 136,
+    ".jpg": 13,
+    ".png": 6
+  },
+  "additional_samples": [
+    "IMG_6318.HEIC",
+    "IMG_6319.HEIC",
+    "IMG_6320.HEIC",
+    "IMG_6321.HEIC",
+    "IMG_6322.HEIC",
+    "IMG_6323.HEIC",
+    "IMG_6324.HEIC",
+    "IMG_6325.HEIC"
+  ],
+  "additional_finding": "A7/A8 saturation stage amplifies warm skin in archived shop originals; temperature-only ablation did not resolve it. Added warm-midtones saturation protection and a real-portrait ROI regression.",
+  "validation_record": ".review/imaging-1121/final/validation.json"
 }

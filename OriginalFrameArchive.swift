@@ -1,6 +1,30 @@
 import Foundation
 import ImageIO
 
+/// Only values reported by the captured file are called actual exposure.
+struct OriginalFrameExposure: Codable, Equatable, Sendable {
+    let iso: Float?
+    let shutterSeconds: Double?
+    let exposureBias: Float?
+    let whiteBalanceMode: Int?
+
+    static func read(_ data: Data) -> Self? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any] else { return nil }
+        func finite(_ value: Any?) -> Double? {
+            guard let number = value as? NSNumber, number.doubleValue.isFinite else { return nil }
+            return number.doubleValue
+        }
+        let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first
+        let actualISO = finite(iso).flatMap { $0 > 0 && $0 <= Double(Float.greatestFiniteMagnitude) ? Float($0) : nil }
+        let duration = finite(exif[kCGImagePropertyExifExposureTime as String]).flatMap { $0 > 0 ? $0 : nil }
+        return Self(iso: actualISO, shutterSeconds: duration,
+                    exposureBias: finite(exif[kCGImagePropertyExifExposureBiasValue as String]).map { Float($0) },
+                    whiteBalanceMode: (exif[kCGImagePropertyExifWhiteBalance as String] as? NSNumber)?.intValue)
+    }
+}
+
 /// Everything about one shutter press except the pixels.
 struct OriginalCaptureSnapshot: Sendable {
     let capturedAt: Date
@@ -19,6 +43,7 @@ struct OriginalCaptureSnapshot: Sendable {
 struct OriginalCaptureFrame: Sendable {
     let role: String
     let data: Data
+    var diagnostics: CaptureExposureDiagnostics? = nil
 }
 
 struct OriginalArchiveStats: Sendable, Equatable {
@@ -94,7 +119,9 @@ actor OriginalFrameArchive {
                 fileName: fileName,
                 byteCount: frame.data.count,
                 pixelWidth: size?.width ?? 0,
-                pixelHeight: size?.height ?? 0
+                pixelHeight: size?.height ?? 0,
+                exposure: OriginalFrameExposure.read(frame.data),
+                diagnostics: frame.diagnostics
             ))
         }
 
@@ -112,10 +139,13 @@ actor OriginalFrameArchive {
             cameraPosition: snapshot.cameraPosition,
             mode: snapshot.mode,
             lens: snapshot.lens,
-            exposureBias: snapshot.exposureBias,
-            iso: snapshot.iso,
-            shutterSeconds: snapshot.shutterSeconds,
-            whiteBalanceKelvin: snapshot.whiteBalanceKelvin,
+            exposureBias: manifestFrames.first?.exposure?.exposureBias ?? snapshot.exposureBias,
+            iso: manifestFrames.first?.exposure?.iso,
+            shutterSeconds: manifestFrames.first?.exposure?.shutterSeconds,
+            whiteBalanceKelvin: nil,
+            requestedISO: snapshot.iso,
+            requestedShutterSeconds: snapshot.shutterSeconds,
+            requestedWhiteBalanceKelvin: snapshot.whiteBalanceKelvin,
             flashMode: snapshot.flashMode,
             frames: manifestFrames
         )
@@ -237,6 +267,8 @@ private struct OriginalManifest: Codable {
         let byteCount: Int
         let pixelWidth: Int
         let pixelHeight: Int
+        let exposure: OriginalFrameExposure?
+        let diagnostics: CaptureExposureDiagnostics?
     }
 
     let version: Int
@@ -246,9 +278,12 @@ private struct OriginalManifest: Codable {
     let mode: String
     let lens: String
     let exposureBias: Float
-    let iso: Float
-    let shutterSeconds: Double
-    let whiteBalanceKelvin: Float
+    let iso: Float?
+    let shutterSeconds: Double?
+    let whiteBalanceKelvin: Float?
+    let requestedISO: Float?
+    let requestedShutterSeconds: Double?
+    let requestedWhiteBalanceKelvin: Float?
     let flashMode: String
     let frames: [Frame]
 }

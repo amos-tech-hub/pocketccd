@@ -55,6 +55,7 @@ struct CameraScreen: View {
     @State private var showSettings = false
     @State private var showRoll = false
     @State private var resultWasSaved = false
+    @State private var rollSaveFailed = false
     @State private var isAutoSavingResult = false
     @State private var autoSavingResultID: UUID?
     @State private var captureProgress: (current: Int, total: Int)?
@@ -381,7 +382,7 @@ struct CameraScreen: View {
         if camera.cameraPosition == .front {
             selfieFillLightEnabled.toggle()
         } else {
-            camera.flashMode = camera.flashMode == .off ? .auto : .off
+            camera.flashMode = ShootingIdentity.nextFlash(after: camera.flashMode)
         }
     }
 
@@ -481,8 +482,7 @@ struct CameraScreen: View {
         rollStore.clearIndexHealth()
     }
 
-    /// Writes the frames exactly as the sensor produced them, before any CCD
-    /// rendering. Never blocks the result screen: a capture is already in
+    /// Archives the camera's processed originals before any CCD rendering. Never blocks the result screen: a capture is already in
     /// flight and the write happens on the archive's own executor.
     private func archiveOriginalFrames(
         _ captured: [(offset: Int, photo: CapturedPhoto)],
@@ -499,7 +499,7 @@ struct CameraScreen: View {
         let frames = captured.compactMap { item -> OriginalCaptureFrame? in
             guard item.offset < plan.count,
                   let data = item.photo.originalData else { return nil }
-            return OriginalCaptureFrame(role: plan[item.offset].0.rawValue, data: data)
+            return OriginalCaptureFrame(role: plan[item.offset].0.rawValue, data: data, diagnostics: item.photo.diagnostics)
         }
         guard !frames.isEmpty else { return }
         let snapshot = OriginalCaptureSnapshot(
@@ -604,13 +604,17 @@ struct CameraScreen: View {
                     }
                     await camera.start()
                 } else {
-                    if camera.cameraPosition == .front { await camera.switchCamera() }
-                    rearPhoto = try await camera.capture(flashMode: .off)
-                    captureProgress = (2, 2)
-                    await camera.switchCamera()
-                    try? await Task.sleep(for: .milliseconds(500))
-                    frontPhoto = try await camera.capture(flashMode: .off)
-                    await camera.switchCamera()
+                    let pair = try await SequentialDualCapture.capture(
+                        initialPosition: camera.cameraPosition,
+                        switchTo: { position in
+                            if camera.cameraPosition != position { await camera.switchCamera() }
+                            guard camera.cameraPosition == position else { throw CameraIssue.configurationFailed }
+                        },
+                        capturePhoto: { try await camera.capture(flashMode: .off) },
+                        rearCaptured: { captureProgress = (2, 2) }
+                    )
+                    rearPhoto = pair.rear
+                    frontPhoto = pair.front
                 }
                 let rear = rearPhoto.image
                 let front = frontPhoto.image.mirroredForSelfie()
@@ -949,6 +953,7 @@ struct CameraScreen: View {
         // never stored at all.
         let isDelayed = delayedRollEnabled && result.mode != .moment && !isTrial
         resultWasSaved = false
+        rollSaveFailed = false
         isAutoSavingResult = autoSaveEnabled && !isTrial
         autoSavingResultID = isAutoSavingResult ? result.id : nil
         if !isDelayed {
@@ -974,10 +979,16 @@ struct CameraScreen: View {
             }
         }
         if !isTrial {
-            await storeInRoll(result)
-        }
-        if isDelayed {
-            showToast("Saved to the roll. Develop it later.")
+            let stored = await storeInRoll(result)
+            rollSaveFailed = !stored
+            if !stored {
+                // Preserve the pixels even if the result was dismissed while
+                // encoding. A failed roll write must leave a direct-save copy.
+                captureResult = result
+                showResult = true
+            } else if isDelayed {
+                showToast("Saved to the roll. Develop it later.")
+            }
         }
     }
 
@@ -1017,63 +1028,44 @@ struct CameraScreen: View {
                 },
                 existingNote: savedNote(forFrameID:),
                 keepsNegative: keepOriginalFrames,
-                isTrial: resultIsTrial
+                isTrial: resultIsTrial,
+                rollSaveFailed: rollSaveFailed
             )
         }
     }
 
-    private func storeInRoll(_ result: CaptureResult) async {
-        // Roll writes, benchmark records and analytics no longer block the sheet.
-        let framesToStore = result.mode == .moment ? [result.suggestedFrame] : result.frames
-        let lens = camera.selectedLens
-        let exposure = camera.exposureBias
-        let iso = camera.manualISO
-        let shutter = camera.shutterSeconds
-        let kelvin = camera.whiteBalanceKelvin
-        Task { @MainActor in
-            if let scene = calibrationStore.record(
-                image: result.suggestedFrame.image,
-                look: result.camera,
-                lens: lens,
-                exposureBias: exposure,
-                iso: iso,
-                shutterSeconds: shutter,
-                whiteBalanceKelvin: kelvin
-            ) {
-                showToast("Recorded benchmark \(scene.rawValue) — \(calibrationStore.count(for: scene))/3")
-            }
-            var storedCount = 0
-            for frame in framesToStore {
-                if let entryID = await rollStore.add(
-                    frame.image,
-                    camera: result.camera,
-                    mode: result.mode,
-                    createdAt: result.createdAt,
-                    qualityScore: frame.qualityScore
-                ) {
-                    storedCount += 1
-                    noteEntryIDByFrame[frame.id] = entryID
-                }
-            }
-            if storedCount < framesToStore.count {
-                if rollStore.isFull {
-                    showToast(storedCount == 0
-                        ? "Pocket Roll is full — start a new roll in Settings"
-                        : "Pocket Roll is full — saved \(storedCount) of \(framesToStore.count) frames")
-                } else if rollStore.blockedByStorage {
-                    // The volume refused the write, not the roll: the action is
-                    // different and pretending it is "roll full" sends the user
-                    // to the wrong setting.
-                    showToast("Not enough storage — develop this roll or clear negatives.")
-                }
-            }
-            pairedCapture.send(image: result.suggestedFrame.image)
-            ProductMetrics.record(.captureCompleted)
-            let completedCaptures = ProductMetrics.count(.captureCompleted)
-            if completedCaptures == 5 || completedCaptures == 20 {
-                requestReview()
-            }
+    private func storeInRoll(_ result: CaptureResult) async -> Bool {
+        // Encoding yields off the main actor, but callers await the receipt.
+        let frames = result.mode == .moment ? [result.suggestedFrame] : result.frames
+        let receipt = await rollStore.addFrames(frames, camera: result.camera, mode: result.mode,
+                                                createdAt: result.createdAt)
+        noteEntryIDByFrame.merge(receipt.entryIDs) { _, new in new }
+        switch receipt.failure {
+        case .full:
+            showToast(receipt.storedCount == 0
+                ? "Pocket Roll is full — start a new roll in Settings"
+                : "Pocket Roll is full — saved \(receipt.storedCount) of \(receipt.requestedCount) frames")
+        case .storage:
+            showToast("Not enough storage — develop this roll or clear negatives.")
+        case .write:
+            showToast("Couldn’t save to the roll. Save this photo to Photos.")
+        case .index:
+            showToast("Couldn’t confirm this photo in the roll. Save it to Photos.")
+        case nil:
+            break
         }
+        if receipt.isComplete, let scene = calibrationStore.record(
+            image: result.suggestedFrame.image, look: result.camera, lens: camera.selectedLens,
+            exposureBias: camera.exposureBias, iso: camera.manualISO,
+            shutterSeconds: camera.shutterSeconds, whiteBalanceKelvin: camera.whiteBalanceKelvin
+        ) {
+            showToast("Recorded benchmark \(scene.rawValue) — \(calibrationStore.count(for: scene))/3")
+        }
+        pairedCapture.send(image: result.suggestedFrame.image)
+        ProductMetrics.record(.captureCompleted)
+        let completedCaptures = ProductMetrics.count(.captureCompleted)
+        if receipt.isComplete && (completedCaptures == 5 || completedCaptures == 20) { requestReview() }
+        return receipt.isComplete
     }
 
     private func showToast(_ message: LocalizedStringResource) {
@@ -1627,7 +1619,7 @@ private struct TopControls: View {
         return switch captureMode {
         case .standard:
             switch flashMode {
-            case .on: String(localized: "FLASH")
+            case .on: String(localized: "ON")
             case .auto: String(localized: "AUTO")
             default: String(localized: "OFF")
             }
@@ -1640,7 +1632,12 @@ private struct TopControls: View {
     private var flashSymbol: String {
         guard isFlashAvailable else { return "bolt.slash" }
         return switch captureMode {
-        case .standard: flashMode == .off ? "bolt.slash.fill" : "bolt.fill"
+        case .standard:
+            switch flashMode {
+            case .on: "bolt.fill"
+            case .auto: "bolt.badge.a"
+            default: "bolt.slash.fill"
+            }
         case .flashParty: "bolt.fill"
         case .flashPair, .flashSequence: "bolt.badge.clock.fill"
         case .moment: "video.fill"
@@ -1821,65 +1818,80 @@ private struct LookSelector: View {
     let onLockedLook: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(CCDLook.allCases) { look in
-                let isSelected = selection == look
-                let isLocked = !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
-                Button {
-                    // A locked body is a trial: it previews and shoots, but the
-                    // frame is never stored. Selection is no longer blocked.
-                    withAnimation(.easeOut(duration: 0.16)) { selection = look }
-                } label: {
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(isSelected ? CameraTheme.accent : CameraTheme.muted.opacity(0.5))
-                            .frame(width: 6, height: 6)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(look.shortName)
-                                .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
-                                .tracking(0.9)
-                                .lineLimit(1)
-                            Text(look.personality)
-                                .pocketHUDFont(6.8, weight: .semibold, design: .monospaced)
-                                .tracking(0.5)
-                                .textCase(.uppercase)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            Text(look.sceneTag)
-                                .pocketHUDFont(5.6, weight: .medium, design: .monospaced)
-                                .tracking(0.3)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                                .opacity(0.72)
-                        }
-                        Spacer(minLength: 0)
-                        if isLocked {
-                            Text("TRIAL")
-                                .pocketHUDFont(5.8, weight: .bold, design: .monospaced)
-                                .tracking(0.6)
-                                .padding(.horizontal, 4)
-                                .frame(height: 14)
-                                .overlay {
-                                    Rectangle().stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.7)
+        GeometryReader { geometry in
+            let visibleCount: CGFloat = geometry.size.width >= 470 ? 5 : 4
+            let cardWidth = max(88, (geometry.size.width - (visibleCount - 1) * 6) / visibleCount)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(CCDLook.allCases) { look in
+                            let isSelected = selection == look
+                            let isLocked = !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
+                            Button {
+                                // A locked body is a trial: it previews and shoots, but the
+                                // frame is never stored. Selection is no longer blocked.
+                                withAnimation(.easeOut(duration: 0.16)) { selection = look }
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Circle()
+                                        .fill(isSelected ? CameraTheme.accent : CameraTheme.muted.opacity(0.5))
+                                        .frame(width: 6, height: 6)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(look.shortName)
+                                            .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
+                                            .tracking(0.9)
+                                            .lineLimit(1)
+                                        Text(look.personality)
+                                            .pocketHUDFont(6.8, weight: .semibold, design: .monospaced)
+                                            .tracking(0.5)
+                                            .textCase(.uppercase)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
+                                        Text(look.sceneTag)
+                                            .pocketHUDFont(5.6, weight: .medium, design: .monospaced)
+                                            .tracking(0.3)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
+                                            .opacity(0.72)
+                                    }
+                                    Spacer(minLength: 0)
+                                    if isLocked {
+                                        Text("TRIAL")
+                                            .pocketHUDFont(5.8, weight: .bold, design: .monospaced)
+                                            .tracking(0.6)
+                                            .padding(.horizontal, 4)
+                                            .frame(height: 14)
+                                            .overlay {
+                                                Rectangle().stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.7)
+                                            }
+                                    }
                                 }
+                                .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.72))
+                                .padding(.horizontal, 9)
+                                .frame(width: cardWidth, height: 46)
+                                .background(CameraTheme.cameraWell)
+                                .overlay {
+                                    Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line.opacity(0.55), lineWidth: 1)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(look.shortName) camera")
+                            .accessibilityValue(Text(look.personality))
+                            .accessibilityHint(Text(look.stripCaption))
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            .id(look)
                         }
                     }
-                    .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.72))
-                    .padding(.horizontal, 9)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(CameraTheme.cameraWell)
-                    .overlay {
-                        Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line.opacity(0.55), lineWidth: 1)
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(look.shortName) camera")
-                .accessibilityValue(Text(look.personality))
-                .accessibilityHint(Text(look.stripCaption))
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .scrollIndicators(.hidden)
+                .onChange(of: selection) { _, look in
+                    withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(look, anchor: .center) }
+                }
+                .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
         }
+        .frame(height: 46)
         .padding(.horizontal, 12)
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -2377,7 +2389,7 @@ private struct CameraSettingsView: View {
                         if purchaseStore.isFullUnlocked {
                             PocketLabeledRow(
                                 title: "Pocket CCD Full",
-                                detail: "All three cameras are unlocked on this Apple Account.",
+                                detail: "Every camera body is unlocked on this Apple Account.",
                                 value: String(localized: "Unlocked"),
                                 symbol: "checkmark.seal.fill"
                             )
@@ -2807,6 +2819,8 @@ enum CameraTheme {
             Color(red: 0.40, green: 0.72, blue: 0.96)
         case .pink:
             Color(red: 0.96, green: 0.42, blue: 0.62)
+        case .silver:
+            Color(white: 0.84)
         }
     }
 }
@@ -2890,12 +2904,14 @@ private struct PhotoResultView: View {
     /// because the strongest moment to explain negatives is right after shooting.
     let keepsNegative: Bool
     let isTrial: Bool
+    let rollSaveFailed: Bool
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = false
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
     @State private var savedFrameIDs: Set<UUID>
     @State private var savedRescueIDs: Set<UUID> = []
     @State private var saveFailed = false
+    @State private var showRollWriteWarning = false
     @State private var selectedIndex: Int
     @State private var shareItems: [Any] = []
     @State private var showShareSheet = false
@@ -2926,7 +2942,8 @@ private struct PhotoResultView: View {
         onUpdateNote: @escaping (String, UUID, Int) -> Void,
         existingNote: @escaping (UUID) -> String,
         keepsNegative: Bool,
-        isTrial: Bool
+        isTrial: Bool,
+        rollSaveFailed: Bool = false
     ) {
         self.result = result
         self.initiallySaved = initiallySaved
@@ -2941,6 +2958,8 @@ private struct PhotoResultView: View {
         self.existingNote = existingNote
         self.keepsNegative = keepsNegative
         self.isTrial = isTrial
+        self.rollSaveFailed = rollSaveFailed
+        _showRollWriteWarning = State(initialValue: rollSaveFailed)
         _savedFrameIDs = State(initialValue: initiallySaved ? [result.suggestedFrame.id] : [])
         _selectedIndex = State(initialValue: result.suggestedIndex)
     }
@@ -3008,6 +3027,13 @@ private struct PhotoResultView: View {
                     onSaveLivePhoto: saveMomentLivePhoto
                 )
             }
+        }
+        .overlay {
+            PocketAlert(
+                title: "ROLL SAVE INCOMPLETE",
+                message: String(localized: "Not all photos were safely saved to the roll. Save the photos you want to keep to Photos before closing."),
+                isPresented: $showRollWriteWarning
+            )
         }
         .overlay {
             PocketAlert(
@@ -3167,6 +3193,9 @@ private struct PhotoResultView: View {
             }
         }
         .onChange(of: selectedIndex) { _, _ in rescuedImage = nil }
+        .onChange(of: rollSaveFailed) { _, failed in
+            if failed { showRollWriteWarning = true }
+        }
         .onChange(of: autoSaved) { _, saved in
             if saved { savedFrameIDs.insert(result.suggestedFrame.id) }
         }
@@ -3487,14 +3516,21 @@ enum MomentVideoRenderer {
         init(_ exporter: AVAssetExportSession) { self.exporter = exporter }
     }
 
+    static func processedFrame(_ source: CIImage, look: CCDLook, sensor: SensorIdentity,
+                               conditions: CaptureImagingConditions) -> CIImage {
+        // Keep a finite canvas for size-dependent glow/grain. Individual blur
+        // stages clamp their own edges; clamping the whole source here would
+        // give the look an infinite extent and invalid effect radii.
+        look.videoFrame(source, sensor: sensor, conditions: conditions).cropped(to: source.extent)
+    }
+
     static func render(sourceURL: URL, look: CCDLook, sensor: SensorIdentity,
                        conditions: CaptureImagingConditions = .init()) async throws -> URL {
         defer { try? FileManager.default.removeItem(at: sourceURL) }
         let asset = AVURLAsset(url: sourceURL)
         let composition = AVVideoComposition(asset: asset) { request in
-            let source = request.sourceImage.clampedToExtent()
-            request.finish(with: look.videoFrame(source, sensor: sensor, conditions: conditions).cropped(to: request.sourceImage.extent),
-                           context: nil)
+            request.finish(with: processedFrame(request.sourceImage, look: look, sensor: sensor,
+                                                conditions: conditions), context: nil)
         }
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("PocketMoment-CCD-\(UUID().uuidString)")

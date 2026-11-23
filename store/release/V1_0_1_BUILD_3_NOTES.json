@@ -1,0 +1,29 @@
+{
+  "version": "1.0.1",
+  "build": "3",
+  "status": "Release candidate prepared for 1.0.1 (3); packaging done by the owner, not submitted to App Store",
+  "whats_new": {
+    "en": [
+      "New M1 Silver Mono camera: neutral black and white with gentle highlights and detailed shadows. Included in Pocket CCD Full.",
+      "Improved flash skin tones, C1 shadow detail and N2 texture in daylight and low light.",
+      "Choose flash On, Off or Auto directly from the camera button.",
+      "Improved capture completion handling and saved-roll recovery."
+    ],
+    "zh-Hans": [
+      "新增 M1 银盐黑白机身：中性灰阶、柔和高光与丰富暗部层次，已包含在 Pocket CCD Full 中。",
+      "改善闪光人像肤色、C1 阴影细节与 N2 日光和暗光质感。",
+      "闪光按钮直接切换打开、关闭、自动，无弹窗。",
+      "完善拍摄完成处理与胶卷保存恢复。"
+    ],
+    "zh-Hant": [
+      "新增 M1 銀鹽黑白機身：中性灰階、柔和高光與豐富暗部層次，已包含在 Pocket CCD Full 中。",
+      "改善閃光人像膚色、C1 陰影細節與 N2 日光和暗光質感。",
+      "閃光按鈕直接切換開啟、關閉、自動，無彈窗。",
+      "完善拍攝完成處理與膠卷儲存復原。"
+    ]
+  },
+  "known_limitations": [
+    "Hardware-flash exposure remains system controlled; no fixed1/60 promise.",
+    "Extreme low-light blur or source detail loss is not reconstructed."
+  ]
+}

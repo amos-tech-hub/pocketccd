@@ -324,14 +324,24 @@ private struct OnboardingArtwork: View {
     }
 
     private var cameraDeck: some View {
-        // Four bodies now that A8 is free: the free pair (A7, A8) sits centre,
-        // the two paid bodies fan out on the sides.
-        HStack(spacing: -22) {
-            cameraCard(name: "C1", color: CameraTheme.color(for: .blue), rotation: -6)
-            cameraCard(name: "A7", color: amber, rotation: -2).zIndex(1)
-            cameraCard(name: "A8", color: CameraTheme.color(for: .red), rotation: 2).zIndex(1)
-            cameraCard(name: "N2", color: CameraTheme.color(for: .pink), rotation: 6)
+        // Free bodies sit in the middle; paid bodies fan out symmetrically, so a
+        // newly added body shows up here without touching this view.
+        let free = CCDLook.allCases.filter(\.isFree)
+        let paid = CCDLook.allCases.filter { !$0.isFree }
+        let split = paid.count / 2
+        let ordered = Array(paid.prefix(split)) + free + Array(paid.dropFirst(split))
+        let centre = Double(ordered.count - 1) / 2
+        return HStack(spacing: -22) {
+            ForEach(Array(ordered.enumerated()), id: \.element) { index, look in
+                cameraCard(
+                    name: look.shortName,
+                    color: CameraTheme.color(for: look.accent),
+                    rotation: (Double(index) - centre) * 3.4
+                )
+                .zIndex(look.isFree ? 1 : 0)
+            }
         }
+        .scaleEffect(0.82)
     }
 
     private func cameraCard(name: String, color: Color, rotation: Double) -> some View {
@@ -415,21 +425,28 @@ struct UpgradeView: View {
 
                         PocketPageTitle(
                             title: "Pocket CCD Full",
-                            subtitle: "A7 and A8 stay free forever. Add C1 and N2 with one purchase."
+                            subtitle: "A7 and A8 stay free forever. One purchase unlocks every other camera body."
                         )
 
                         PocketGroup("INCLUDED") {
-                            PocketLabeledRow(title: "Two more camera personalities", symbol: "camera.filters")
+                            PocketLabeledRow(title: "Every other camera body", symbol: "camera.filters")
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                            PocketLabeledRow(title: "C1 and N2, including future refinements", symbol: "sparkles")
+                            PocketLabeledRow(title: "Including bodies added in future updates", symbol: "sparkles")
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                             PocketLabeledRow(title: "One purchase, no subscription", symbol: "infinity")
                         }
 
                         PocketGroup("ALWAYS FREE") {
-                            PocketLabeledRow(title: "Pocket A7 warm camera", symbol: "camera")
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                            PocketLabeledRow(title: "Pocket A8 harsh flash camera", symbol: "camera")
+                            ForEach(Array(CCDLook.allCases.filter(\.isFree).enumerated()), id: \.element) { index, look in
+                                if index > 0 {
+                                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                                }
+                                PocketLabeledRow(
+                                    title: LocalizedStringResource("Pocket \(look.shortName)"),
+                                    detail: look.summary,
+                                    symbol: "camera"
+                                )
+                            }
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                             PocketLabeledRow(title: "Pocket Roll, notes and sharing", symbol: "film.stack")
                         }
@@ -519,14 +536,17 @@ private struct LookPreviewDeck: View {
     let isFullUnlocked: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(CCDLook.allCases) { look in
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(CCDLook.allCases) { look in
                 LookPreviewCard(
                     look: look,
                     isLocked: !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
-                )
+                ).frame(width: 82)
             }
         }
+        }
+        .scrollIndicators(.hidden)
         .animation(.easeOut(duration: 0.2), value: isFullUnlocked)
     }
 }
@@ -598,6 +618,10 @@ private struct LookPreviewCard: View {
                 colors: [Color(red: 0.88, green: 0.36, blue: 0.58), Color(red: 0.06, green: 0.10, blue: 0.09)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
+
+        case .mono:
+            LinearGradient(colors: [Color(white: 0.88), Color(white: 0.12)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 }
@@ -648,16 +672,19 @@ struct PocketCameraGuideView: View {
             VStack(alignment: .leading, spacing: 18) {
                 PocketPageTitle(
                     title: "Camera Guide",
-                    subtitle: "Four cameras, five shooting modes, one roll."
+                    subtitle: "Every body, its own character — one roll."
                 )
                 PocketGroup("CAMERAS") {
-                    guideRow("Pocket A7", "Warm 2003 — warm skin and family-trip color", "sun.max.fill")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    guideRow("Pocket A8", "Party Flash — hard flash, black background, party light", "bolt.circle.fill")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    guideRow("Pocket C1", "Cold Sharp — cool, crisp early-digital JPEG", "snowflake")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    guideRow("Pocket N2", "Green Grain — sodium street light, no flash, green shadows", "moon.stars.fill")
+                    ForEach(Array(CCDLook.allCases.enumerated()), id: \.element) { index, look in
+                        if index > 0 {
+                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                        }
+                        guideRow(
+                            LocalizedStringResource("Pocket \(look.shortName)"),
+                            LocalizedStringResource("\(String(localized: look.personality)) — \(String(localized: look.summary))"),
+                            look.guideSymbol
+                        )
+                    }
                 }
                 PocketGroup("SHOOTING MODES") {
                     guideRow("Standard", "One photo with the active camera", "camera.fill")
@@ -735,13 +762,15 @@ struct PocketAboutView: View {
                 .padding(.vertical, 6)
 
                 PocketGroup("CAMERAS") {
-                    PocketLabeledRow(title: "Pocket A7", value: "WARM")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    PocketLabeledRow(title: "Pocket A8", value: "FLASH · FREE")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    PocketLabeledRow(title: "Pocket C1", value: "CRISP")
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    PocketLabeledRow(title: "Pocket N2", value: "NO FLASH")
+                    ForEach(Array(CCDLook.allCases.enumerated()), id: \.element) { index, look in
+                        if index > 0 {
+                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                        }
+                        PocketLabeledRow(
+                            title: LocalizedStringResource("Pocket \(look.shortName)"),
+                            value: look.isFree ? "\(look.characterCode) · FREE" : look.characterCode
+                        )
+                    }
                 }
                 PocketGroup("LEGAL") {
                     Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) {

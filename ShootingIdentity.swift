@@ -70,6 +70,15 @@ enum ShootingIdentity {
         "\(look.shortName) · \(flashToken(flash)) · \(lens.rawValue)"
     }
 
+    /// Keep the compact camera control: one tap advances, no modal picker.
+    static func nextFlash(after mode: AVCaptureDevice.FlashMode) -> AVCaptureDevice.FlashMode {
+        switch mode {
+        case .on: .off
+        case .off: .auto
+        default: .on
+        }
+    }
+
     static func flashToken(_ flash: AVCaptureDevice.FlashMode) -> String {
         switch flash {
         case .on: "FLASH"

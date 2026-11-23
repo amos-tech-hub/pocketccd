@@ -80,7 +80,7 @@ Core review path:
 1. Launch the app and complete the three onboarding pages.
 2. Allow Camera access to reach the live viewfinder.
 3. A7 and A8 are free. Tap C1 or N2 to open the Pocket CCD Full paywall.
-4. Pocket CCD Full is the non-consumable StoreKit 2 product `work.doublenine.pocketccd.full`; it permanently unlocks C1 and N2. Restore Purchases is available from the paywall and Camera Setup → Pocket CCD.
+4. Pocket CCD Full is the non-consumable StoreKit 2 product `work.doublenine.pocketccd.full`; it permanently unlocks every other camera body. Restore Purchases is available from the paywall and Camera Setup → Pocket CCD.
 5. Capture a photo, then use Save to Photos or Share. Photos permission is add-only.
 6. Open Pocket Roll from the top-right roll control to review local roll, contact-sheet and backup features.
 
@@ -114,34 +114,34 @@ Enable.
 Pocket CCD Full
 
 **English description (≤45)**  
-Unlock C1 and N2 cameras forever.
+Unlock every camera body forever.
 
 **简体中文显示名称**  
 Pocket CCD 完整版
 
 **简体中文描述**  
-永久解锁 C1 与 N2 两台相机。
+永久解锁全部相机机身。
 
 **繁體中文顯示名稱**  
 Pocket CCD 完整版
 
 **繁體中文描述**  
-永久解鎖 C1 與 N2 兩台相機。
+永久解鎖全部相機機身。
 
 **IAP Review Notes — paste into the product**
 
-This non-consumable unlocks the C1 and N2 camera personalities permanently. A7 and A8 remain free.
+This non-consumable unlocks every other camera body permanently. A7 and A8 remain free.
 
 To locate the purchase:
 1. Complete onboarding and allow Camera access.
-2. On the camera screen, tap the C1 or N2 camera card; or open Camera Setup → Pocket CCD.
+2. On the camera screen, tap any locked camera card; or open Camera Setup → Pocket CCD.
 3. The Pocket CCD Full paywall shows the localized App Store price and an UNLOCK FOREVER button.
 4. Restore Purchases is visible on the paywall and in Camera Setup while locked.
 
 No login is required. The app uses StoreKit 2 and recognizes only verified, non-revoked entitlements for product ID `work.doublenine.pocketccd.full`.
 
 **Required review screenshot**  
-Use the current paywall screenshot showing A7/A8 free, C1/N2 locked, the localized purchase button and Restore Purchases. Current source: `store/review/iap-paywall.png` (1206×2622, re-captured 2026-11-19).
+Use the current paywall screenshot showing A7/A8 free, C1/N2/M1 locked, the localized purchase button and Restore Purchases. Current source: `store/review/iap-paywall.png` (1206×2622, re-captured 2026-11-19).
 
 ## Release method
 

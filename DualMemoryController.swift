@@ -170,3 +170,39 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
         continuation = nil
     }
 }
+
+/// The fallback is a transaction: restore the caller's camera before returning
+/// either the photos or an error, including cancellation during settling.
+@MainActor
+enum SequentialDualCapture {
+    static func capture<Photo>(
+        initialPosition: AVCaptureDevice.Position,
+        switchTo: @MainActor (AVCaptureDevice.Position) async throws -> Void,
+        capturePhoto: @MainActor () async throws -> Photo,
+        rearCaptured: @MainActor () -> Void = {},
+        waitForCamera: @MainActor () async throws -> Void = {
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    ) async throws -> (rear: Photo, front: Photo) {
+        guard initialPosition == .back || initialPosition == .front else { throw CameraIssue.configurationFailed }
+        let outcome: Result<(rear: Photo, front: Photo), Error>
+        do {
+            try Task.checkCancellation()
+            try await switchTo(.back)
+            if initialPosition != .back { try await waitForCamera() }
+            let rear = try await capturePhoto()
+            rearCaptured()
+            try Task.checkCancellation()
+            try await switchTo(.front)
+            try await waitForCamera()
+            try Task.checkCancellation()
+            let front = try await capturePhoto()
+            outcome = .success((rear, front))
+        } catch {
+            outcome = .failure(error)
+        }
+        // Do not put restoration in an unawaited Task or cancelled sleep.
+        try await switchTo(initialPosition)
+        return try outcome.get()
+    }
+}

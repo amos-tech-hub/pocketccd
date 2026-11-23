@@ -7,7 +7,7 @@ Badges were revised from the placeholder markers `SAFE` / `CCD` to value props (
 ## Header creative · 3840×1646
 
 - Title: **Keep the night.**
-- Subtitle: **Four pocket cameras · one honest memory**
+- Subtitle: **Pocket cameras · one honest memory**
 - Pill: **NO SUBSCRIPTION**
 - Visual: camera viewfinder left, finished direct-flash result right; logo and copy remain within the central safe area.
 
@@ -23,7 +23,7 @@ Badges were revised from the placeholder markers `SAFE` / `CCD` to value props (
 | # | Title | Subtitle | Real screen / proof |
 |---|---|---|---|
 | 01 | Keep the night | Direct flash that feels like a real pocket camera | A8 finished direct-flash result; photo remains the focus |
-| 02 | Pick your camera | Four personalities · four ways to remember | Live viewfinder with A7 · Warm 2003 / A8 · Party Flash / C1 · Cold Sharp / N2 · Green Grain strip |
+| 02 | Pick your camera | Every body, its own character | Live viewfinder with A7 · Warm 2003 / A8 · Party Flash / C1 · Cold Sharp / N2 · Green Grain / M1 · Silver Mono strip |
 | 03 | Never miss the frame | Flash Party suggests a keeper on your iPhone | Flash Party result and alternative-frame selection |
 | 04 | Make a Pocket Roll | 12 or 24 frames · notes · contact sheets | Roll grid, 01 / 24 count and remaining-frame placeholders |
 | 05 | Save the whole moment | Photo · Live Photo · two-second video | Live camera interface with Pocket Moment selected |
@@ -38,3 +38,4 @@ Badges were revised from the placeholder markers `SAFE` / `CCD` to value props (
 
 Reply with approval or exact copy changes. After approval, set `approved: true`, capture clean `1206×2622` source screens, generate, and validate every PNG.
 
+> **2026-11-22 · 待办**：文案已改成不写死机身数量，但 `store/iphone/en/01–07.png` 仍是 2026-11-19 的四台版本；若要展示 M1 需重出 01 与 02 两屏。

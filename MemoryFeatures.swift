@@ -11,6 +11,7 @@ struct RollEntry: Identifiable, Codable, Equatable {
     let mode: CaptureMode
     let qualityScore: Double?
     let note: String?
+    let metadata: PhotoFrameMetadata?
 
     init(
         id: UUID,
@@ -19,7 +20,8 @@ struct RollEntry: Identifiable, Codable, Equatable {
         cameraRawValue: String,
         mode: CaptureMode,
         qualityScore: Double?,
-        note: String? = nil
+        note: String? = nil,
+        metadata: PhotoFrameMetadata? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -28,6 +30,7 @@ struct RollEntry: Identifiable, Codable, Equatable {
         self.mode = mode
         self.qualityScore = qualityScore
         self.note = note
+        self.metadata = metadata
     }
 }
 
@@ -117,6 +120,15 @@ enum PocketRollBackupError: LocalizedError {
     }
 }
 
+struct RollWriteReceipt {
+    enum Failure: Equatable { case full, storage, write, index }
+    let requestedCount: Int
+    let entryIDs: [UUID: UUID]
+    let failure: Failure?
+    var storedCount: Int { entryIDs.count }
+    var isComplete: Bool { storedCount == requestedCount && failure == nil }
+}
+
 @MainActor
 @Observable
 final class RollStore {
@@ -135,16 +147,18 @@ final class RollStore {
     private let manifestURL: URL
     private let archivesURL: URL
     private var colorAnchors: [String: CaptureColorAnchor] = [:]
-    init(fileManager: FileManager = .default, root overrideRoot: URL? = nil) {
+    private let defaults: UserDefaults
+    init(fileManager: FileManager = .default, root overrideRoot: URL? = nil, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
         directory = overrideRoot ?? base.appendingPathComponent("PocketRoll", isDirectory: true)
         manifestURL = directory.appendingPathComponent("manifest.json")
         archivesURL = directory.appendingPathComponent("archives.json")
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        currentTitle = UserDefaults.standard.string(forKey: "pocketCCD.roll.title") ?? ""
-        currentNote = UserDefaults.standard.string(forKey: "pocketCCD.roll.note") ?? ""
-        if let data = UserDefaults.standard.data(forKey: "pocketCCD.roll.colorAnchors"),
+        currentTitle = defaults.string(forKey: "pocketCCD.roll.title") ?? ""
+        currentNote = defaults.string(forKey: "pocketCCD.roll.note") ?? ""
+        if let data = defaults.data(forKey: "pocketCCD.roll.colorAnchors"),
            let decoded = try? JSONDecoder().decode([String: CaptureColorAnchor].self, from: data) {
             colorAnchors = decoded
         }
@@ -172,7 +186,8 @@ final class RollStore {
         camera: CCDLook,
         mode: CaptureMode,
         createdAt: Date,
-        qualityScore: Double
+        qualityScore: Double,
+        metadata: PhotoFrameMetadata? = nil
     ) async -> UUID? {
         guard !isFull else { return nil }
         // Writing a 3–6 MB JPEG into a nearly full volume fails after the
@@ -208,10 +223,29 @@ final class RollStore {
             createdAt: createdAt,
             cameraRawValue: camera.rawValue,
             mode: mode,
-            qualityScore: qualityScore
+            qualityScore: qualityScore,
+            metadata: metadata
         ))
         persist()
         return id
+    }
+
+    /// Returns only after image encoding and index persistence have finished.
+    /// An image retained for recovery is not an indexed, successful roll save.
+    func addFrames(_ frames: [CapturedFrame], camera: CCDLook, mode: CaptureMode,
+                   createdAt: Date) async -> RollWriteReceipt {
+        var ids: [UUID: UUID] = [:]
+        var failure: RollWriteReceipt.Failure?
+        for frame in frames {
+            if let id = await add(frame.image, camera: camera, mode: mode, createdAt: createdAt,
+                                  qualityScore: frame.qualityScore, metadata: frame.metadata) {
+                ids[frame.id] = id
+            } else if failure == nil {
+                failure = blockedByStorage ? .storage : (isFull ? .full : .write)
+            }
+        }
+        if failure == nil && indexHealth.writeFailed { failure = .index }
+        return RollWriteReceipt(requestedCount: frames.count, entryIDs: ids, failure: failure)
     }
 
     /// Downsampled image for grids and strips. Decoding 24 full-resolution
@@ -269,8 +303,8 @@ final class RollStore {
     func updateCurrentMetadata(title: String, note: String) {
         currentTitle = String(title.prefix(60))
         currentNote = String(note.prefix(180))
-        UserDefaults.standard.set(currentTitle, forKey: "pocketCCD.roll.title")
-        UserDefaults.standard.set(currentNote, forKey: "pocketCCD.roll.note")
+        defaults.set(currentTitle, forKey: "pocketCCD.roll.title")
+        defaults.set(currentNote, forKey: "pocketCCD.roll.note")
     }
 
     /// Preferred path: the caller knows exactly which roll entry it saved.
@@ -299,7 +333,8 @@ final class RollStore {
             cameraRawValue: entry.cameraRawValue,
             mode: entry.mode,
             qualityScore: entry.qualityScore,
-            note: String(note.prefix(120)).nilIfBlank
+            note: String(note.prefix(120)).nilIfBlank,
+            metadata: entry.metadata
         )
         persist()
     }
@@ -639,7 +674,7 @@ final class RollStore {
 
     private func persistColorAnchors() {
         if let data = try? JSONEncoder().encode(colorAnchors) {
-            UserDefaults.standard.set(data, forKey: "pocketCCD.roll.colorAnchors")
+            defaults.set(data, forKey: "pocketCCD.roll.colorAnchors")
         }
     }
 

@@ -21,6 +21,20 @@ enum CameraIssue: LocalizedError {
     }
 }
 
+/// Photo processing and capture completion are separate delegate events.
+/// Configuration may be restored only after the whole capture finishes.
+struct PhotoCaptureCompletion<Photo> {
+    var processed: Result<Photo, Error>?
+    var finished = false
+    var terminalError: Error?
+
+    var result: Result<Photo, Error>? {
+        guard finished else { return nil }
+        if let terminalError { return .failure(terminalError) }
+        return processed
+    }
+}
+
 /// One capture in both forms the app needs: the decoded image for the look
 /// pipeline, and the camera's own encoded data for the negative archive.
 ///
@@ -31,9 +45,36 @@ struct CapturedPhoto {
     let image: UIImage
     let originalData: Data?
     let metadata: PhotoFrameMetadata
+    var diagnostics: CaptureExposureDiagnostics? = nil
 }
 
-struct PhotoFrameMetadata: Sendable {
+/// Archived alongside the original, never embedded in the user's photo UI.
+struct CaptureExposureDiagnostics: Codable, Sendable, Equatable {
+    static let policyRevision = "system-flash-actual-exif-20261122-v5"
+    let policyRevision: String
+    let appVersion: String
+    let appBuild: String
+    let requestedFlash: String
+    let prioritization: String
+    let manualExposure: Bool
+    let flashLimitApplied: Bool
+    let requestedMaximumSeconds: Double?
+    let before: ExposureState?
+    let after: ExposureState?
+    var exposureStrategy: String? = nil
+    var requestedISO: Float? = nil
+    var actualExposure: OriginalFrameExposure? = nil
+    var requestedShutterHonored: Bool? = nil
+
+    struct ExposureState: Codable, Sendable, Equatable {
+        let mode: Int
+        let maximumSeconds: Double?
+        let shutterSeconds: Double?
+        let iso: Float
+    }
+}
+
+struct PhotoFrameMetadata: Sendable, Codable, Equatable {
     let exif: Data?
     let tiff: Data?
     let gps: Data?
@@ -100,6 +141,7 @@ final class CameraController: NSObject {
     private var activeInput: AVCaptureDeviceInput?
     private var highlightExposure = HighlightExposureState()
     private var captureContinuation: CheckedContinuation<CapturedPhoto, Error>?
+    private var captureCompletion = PhotoCaptureCompletion<CapturedPhoto>()
     private var captureRequestID: Int64?
     private var captureWatchdog: Task<Void, Never>?
     private var sequenceContinuation: CheckedContinuation<[(offset: Int, photo: CapturedPhoto)], Error>?
@@ -276,6 +318,11 @@ final class CameraController: NSObject {
         isCapturing = true
         defer { isCapturing = false }
 
+        return try await captureOne(flashMode: overrideFlashMode)
+    }
+
+    /// Called while the public capture transaction owns `isCapturing`.
+    private func captureOne(flashMode overrideFlashMode: AVCaptureDevice.FlashMode?) async throws -> CapturedPhoto {
         // A stopped or interrupted session can silently skip the delegate
         // callback; fail fast instead of locking the shutter forever.
         guard await isSessionRunning() else { throw CameraIssue.captureFailed }
@@ -284,10 +331,37 @@ final class CameraController: NSObject {
         if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
             settings.flashMode = overrideFlashMode ?? flashMode
         }
-        settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled)
+        let expectsFlash = settings.flashMode == .on
+            || (settings.flashMode == .auto && photoOutput.isFlashScene)
+        settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
+                                                                         hardwareFlash: expectsFlash)
+        // Hardware-flash stills ignored both AE ceilings and custom shutter
+        // settings in the verified corpus. Use system flash metering and keep
+        // actual EXIF evidence rather than delaying/failing on a false promise.
+        try Task.checkCancellation()
+        let before = await exposureState()
+        var result = try await requestPhoto(settings)
+        let after = await exposureState()
+        let actual = result.originalData.flatMap(OriginalFrameExposure.read)
+        result.diagnostics = CaptureExposureDiagnostics(
+            policyRevision: CaptureExposureDiagnostics.policyRevision,
+            appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
+            appBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
+            requestedFlash: ShootingIdentity.flashToken(settings.flashMode),
+            prioritization: settings.photoQualityPrioritization == .speed ? "speed" : "quality",
+            manualExposure: proModeEnabled, flashLimitApplied: false, requestedMaximumSeconds: nil,
+            before: before, after: after,
+            exposureStrategy: proModeEnabled ? "user-manual" : "system-auto",
+            requestedISO: proModeEnabled ? manualISO : nil, actualExposure: actual,
+            requestedShutterHonored: nil)
+        return result
+    }
+
+    private func requestPhoto(_ settings: AVCapturePhotoSettings) async throws -> CapturedPhoto {
 
         return try await withCheckedThrowingContinuation { continuation in
             captureContinuation = continuation
+            captureCompletion = PhotoCaptureCompletion()
             captureRequestID = settings.uniqueID
             captureWatchdog?.cancel()
             captureWatchdog = Task { @MainActor [weak self] in
@@ -305,6 +379,7 @@ final class CameraController: NSObject {
         captureWatchdog?.cancel()
         captureWatchdog = nil
         captureRequestID = nil
+        captureCompletion = PhotoCaptureCompletion()
         let pending = captureContinuation
         captureContinuation = nil
         pending?.resume(with: result)
@@ -327,6 +402,24 @@ final class CameraController: NSObject {
         isCapturing = true
         defer { isCapturing = false }
         guard await isSessionRunning() else { throw CameraIssue.captureFailed }
+
+        // Complete each ambient/flash member before requesting the next one;
+        // the hardware flash sequence must finish before metering another frame.
+        if flashModes.contains(where: { $0 == .on }) {
+            var completed: [(offset: Int, photo: CapturedPhoto)] = []
+            var lastError: Error = CameraIssue.captureFailed
+            for (index, mode) in flashModes.enumerated() {
+                try Task.checkCancellation()
+                if index > 0 { try await Task.sleep(for: .milliseconds(380)) }
+                do {
+                    completed.append((index, try await captureOne(flashMode: mode)))
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch { lastError = error }
+            }
+            guard !completed.isEmpty else { throw lastError }
+            return completed
+        }
 
         let settings: [AVCapturePhotoSettings] = flashModes.map { mode in
             let setting = AVCapturePhotoSettings()
@@ -489,6 +582,7 @@ final class CameraController: NSObject {
     }
 
     func focus(at point: CGPoint) {
+        guard !isCapturing else { return }
         guard let device = activeInput?.device else { return }
         let keepManualExposure = proModeEnabled
         sessionQueue.async {
@@ -609,9 +703,14 @@ final class CameraController: NSObject {
     }
 
     func save(_ image: UIImage, capturedAt: Date = .now, metadata: PhotoFrameMetadata? = nil) async -> Bool {
+        await Self.saveToLibrary(image, capturedAt: capturedAt, metadata: metadata,
+                                 location: LocationTagger.shared.captureLocation())
+    }
+
+    static func saveToLibrary(_ image: UIImage, capturedAt: Date,
+                              metadata: PhotoFrameMetadata? = nil, location: CLLocation? = nil) async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { return false }
-        let location = LocationTagger.shared.captureLocation()
         let encoded = await Task.detached(priority: .userInitiated) { [image] in
             Self.encodedPhoto(
                 image,
@@ -622,18 +721,14 @@ final class CameraController: NSObject {
                 sourceGpsData: metadata?.gps
             )
         }.value
+        guard let encoded else { return false }
         do {
             try await PHPhotoLibrary.shared().performChanges {
-                if let encoded {
-                    let request = PHAssetCreationRequest.forAsset()
-                    request.creationDate = capturedAt
-                    let options = PHAssetResourceCreationOptions()
-                    options.uniformTypeIdentifier = encoded.type.identifier
-                    request.addResource(with: .photo, data: encoded.data, options: options)
-                } else {
-                    let request = PHAssetChangeRequest.creationRequestForAsset(from: image)
-                    request.creationDate = capturedAt
-                }
+                let request = PHAssetCreationRequest.forAsset()
+                request.creationDate = capturedAt
+                let options = PHAssetResourceCreationOptions()
+                options.uniformTypeIdentifier = encoded.type.identifier
+                request.addResource(with: .photo, data: encoded.data, options: options)
             }
             return true
         } catch {
@@ -921,10 +1016,26 @@ final class CameraController: NSObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    nonisolated static func qualityPrioritization(manualExposure: Bool) -> AVCapturePhotoOutput.QualityPrioritization {
+    nonisolated static func qualityPrioritization(manualExposure: Bool, hardwareFlash: Bool = false) -> AVCapturePhotoOutput.QualityPrioritization {
         // Computational fusion may override custom ISO/shutter unless speed is
         // requested. Automatic stills spend the extra time on image quality.
-        manualExposure ? .speed : .quality
+        manualExposure || hardwareFlash ? .speed : .quality
+    }
+
+    private func exposureState() async -> CaptureExposureDiagnostics.ExposureState? {
+        guard let device = activeInput?.device else { return nil }
+        return await withCheckedContinuation { continuation in
+            sessionQueue.async {
+                func seconds(_ time: CMTime) -> Double? {
+                    let value = CMTimeGetSeconds(time)
+                    return value.isFinite && value > 0 ? value : nil
+                }
+                continuation.resume(returning: .init(
+                    mode: device.exposureMode.rawValue,
+                    maximumSeconds: seconds(device.activeMaxExposureDuration),
+                    shutterSeconds: seconds(device.exposureDuration), iso: device.iso))
+            }
+        }
     }
 
     private func applySceneMetering(_ scene: SceneMetering, deviceID: String) {
@@ -1289,12 +1400,27 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             }
             guard captureRequestID == uniqueID else { return }
             if let error {
-                finishCapture(.failure(error))
+                captureCompletion.processed = .failure(error)
             } else if let captured {
-                finishCapture(.success(captured))
+                captureCompletion.processed = .success(captured)
             } else {
-                finishCapture(.failure(CameraIssue.captureFailed))
+                captureCompletion.processed = .failure(CameraIssue.captureFailed)
             }
+            if let result = captureCompletion.result { finishCapture(result) }
+        }
+    }
+
+    nonisolated func photoOutput(
+        _ output: AVCapturePhotoOutput,
+        didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+        error: Error?
+    ) {
+        let uniqueID = resolvedSettings.uniqueID
+        Task { @MainActor in
+            guard captureRequestID == uniqueID else { return }
+            captureCompletion.finished = true
+            captureCompletion.terminalError = error
+            if let result = captureCompletion.result { finishCapture(result) }
         }
     }
 }
@@ -1377,6 +1503,8 @@ final class ShutterSoundPlayer {
         case .party: (frequency, duration, decay) = (286, 0.062, 58)
         case .chrome: (frequency, duration, decay) = (332, 0.078, 46)
         case .night: (frequency, duration, decay) = (154, 0.135, 26)
+
+        case .mono: (frequency, duration, decay) = (246, 0.085, 42)
         }
         let sampleRate = format.sampleRate
         let frameCount = AVAudioFrameCount(duration * sampleRate)

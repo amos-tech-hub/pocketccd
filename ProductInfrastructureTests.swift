@@ -4,6 +4,10 @@ import UIKit
 import UniformTypeIdentifiers
 @testable import PocketCCD
 
+private func isolatedRollDefaults(for root: URL) -> UserDefaults {
+    UserDefaults(suiteName: "PocketCCD.RollTests." + root.lastPathComponent)!
+}
+
 @Suite("Product access")
 struct ProductAccessTests {
     @Test("Free cameras stay available without a purchase", arguments: [CCDLook.amber, .party])
@@ -11,7 +15,7 @@ struct ProductAccessTests {
         #expect(ProductAccess.canUse(look, isFullUnlocked: false))
     }
 
-    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night])
+    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono])
     func paidCamerasAreLocked(look: CCDLook) {
         #expect(!ProductAccess.canUse(look, isFullUnlocked: false))
     }
@@ -78,7 +82,7 @@ struct CameraCopyTests {
     func personalitiesAreShortAndDistinct() {
         // `key` is the source English string, so this is locale-independent.
         let names = CCDLook.allCases.map(\.personality.key)
-        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain"])
+        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain", "Silver Mono"])
         #expect(Set(names).count == names.count, "duplicate camera name: \(names)")
         #expect(names.allSatisfy { $0.count <= 12 }, "name too long for one strip card: \(names)")
     }
@@ -500,6 +504,15 @@ struct ShootingIdentityTests {
         let defaults = store()
         ShootingIdentity.remember(flash: .off, in: defaults)
         #expect(ShootingIdentity.flash(in: defaults) == .off)
+    }
+
+    @Test("All three standard flash choices survive relaunch")
+    func threeFlashChoices() {
+        let defaults = store()
+        for mode in [AVCaptureDevice.FlashMode.on, .off, .auto] {
+            ShootingIdentity.remember(flash: mode, in: defaults)
+            #expect(ShootingIdentity.flash(in: defaults) == mode)
+        }
     }
 
     @Test("An unknown stored value falls back to the factory setting")
@@ -1589,7 +1602,7 @@ struct PocketRollIndexTests {
         let orphan = root.appendingPathComponent("orphan-frame.jpg")
         try #require(image().jpegData(compressionQuality: 0.8)).write(to: orphan)
 
-        let reopened = RollStore(root: root)
+        let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(reopened.entries.count == 1)
         #expect(reopened.entries.first?.fileName == "orphan-frame.jpg")
         #expect(reopened.indexHealth.adopted == 1)
@@ -1599,7 +1612,7 @@ struct PocketRollIndexTests {
 
         // Adoption persists, so the next launch is clean and the frame is not
         // adopted twice.
-        let third = RollStore(root: root)
+        let third = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(third.entries.count == 1)
         #expect(third.indexHealth.adopted == 0)
     }
@@ -1616,7 +1629,7 @@ struct PocketRollIndexTests {
             withIntermediateDirectories: true
         )
 
-        let store = RollStore(root: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         let id = await store.add(
             image(), camera: .amber, mode: .standard,
             createdAt: Date(timeIntervalSince1970: 1_760_000_000), qualityScore: 0.5
@@ -1626,7 +1639,7 @@ struct PocketRollIndexTests {
         #expect(store.indexHealth.writeFailed)
 
         try FileManager.default.removeItem(at: root.appendingPathComponent("manifest.json"))
-        let reopened = RollStore(root: root)
+        let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(reopened.entries.count == 1)
         #expect(reopened.indexHealth.adopted == 1)
     }
@@ -1637,17 +1650,7 @@ struct PocketRollIndexTests {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        // startNewRoll clears the stored title and note through UserDefaults;
-        // a test host must not rewrite a developer's real roll.
-        let defaults = UserDefaults.standard
-        let savedTitle = defaults.string(forKey: "pocketCCD.roll.title")
-        let savedNote = defaults.string(forKey: "pocketCCD.roll.note")
-        defer {
-            defaults.set(savedTitle, forKey: "pocketCCD.roll.title")
-            defaults.set(savedNote, forKey: "pocketCCD.roll.note")
-        }
-
-        let store = RollStore(root: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         _ = await store.add(
             image(), camera: .party, mode: .standard,
             createdAt: .now, qualityScore: 0.4
@@ -1656,7 +1659,7 @@ struct PocketRollIndexTests {
         #expect(store.entries.isEmpty)
         #expect(store.archives.count == 1)
 
-        let reopened = RollStore(root: root)
+        let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(reopened.entries.isEmpty)
         #expect(reopened.indexHealth.adopted == 0)
         #expect(reopened.archives.first?.entries.count == 1)
@@ -1668,7 +1671,7 @@ struct PocketRollIndexTests {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let store = RollStore(root: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         _ = await store.add(
             image(), camera: .chrome, mode: .standard,
             createdAt: .now, qualityScore: 0.6
@@ -1676,7 +1679,7 @@ struct PocketRollIndexTests {
         let fileName = try #require(store.entries.first?.fileName)
         try FileManager.default.removeItem(at: root.appendingPathComponent(fileName))
 
-        let reopened = RollStore(root: root)
+        let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(reopened.entries.isEmpty)
         #expect(reopened.indexHealth.missing == 1)
         #expect(reopened.indexHealth.adopted == 0)
@@ -1688,7 +1691,7 @@ struct PocketRollIndexTests {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let store = RollStore(root: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         for _ in 0..<store.capacity {
             let id = await store.add(
                 image(), camera: .amber, mode: .standard,
@@ -1713,18 +1716,7 @@ struct PocketRollIndexTests {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        // Anchors live in UserDefaults, so a test host must restore them.
-        let defaults = UserDefaults.standard
-        let saved = defaults.data(forKey: "pocketCCD.roll.colorAnchors")
-        defer {
-            if let saved {
-                defaults.set(saved, forKey: "pocketCCD.roll.colorAnchors")
-            } else {
-                defaults.removeObject(forKey: "pocketCCD.roll.colorAnchors")
-            }
-        }
-
-        let store = RollStore(root: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
         #expect(store.peekColorAnchor(for: .amber) == nil)
 
         let sample = CaptureColorAnchor(red: 0.9, green: 0.5, blue: 0.4)
@@ -2191,7 +2183,7 @@ struct ImagingStageCalibrationTests {
             ("no-temperature", .all.subtracting(.temperature)),
             ("no-saturation", .all.subtracting(.saturation))
         ]
-        for name in ["orig-face", "orig-a7-flash", "new1121-6319", "new1121-6320", "new1121-6325"] {
+        for name in ["orig-face", "orig-a7-flash", "new1121-6319", "new1121-6320", "new1121-6325", "sun1121-6285"] {
             let file = input.appendingPathComponent(name + ".jpg")
             guard FileManager.default.fileExists(atPath: file.path) else { continue }
             let image = try #require(UIImage(contentsOfFile: file.path))
@@ -2390,6 +2382,48 @@ struct CaptureQualityPipelineTests {
         for pair in zip(mean(cgPreview), mean(capture)) { #expect(abs(pair.0 - pair.1) < 1.5) }
     }
 
+    @Test("The 1121 indoor portrait does not gain excessive skin saturation",
+          .enabled(if: FileManager.default.fileExists(atPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in/new1121-6319.jpg")))
+    func realPortraitWarmProtection() throws {
+        let url = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in/new1121-6319.jpg")
+        let image = try #require(UIImage(contentsOfFile: url.path))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let scale = 1000 / max(image.size.width, image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let proxy = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        let regions = [CGRect(x: 0.58, y: 0.26, width: 0.10, height: 0.10),
+                       CGRect(x: 0.65, y: 0.36, width: 0.10, height: 0.10)]
+        for look in [CCDLook.amber, .party] {
+            let actual = try #require(look.render(proxy, dateStamp: false, sensor: .generic))
+            let baseline = try #require(look.render(proxy, dateStamp: false, sensor: .generic,
+                                                   effects: .all.subtracting(.saturation)))
+            for region in regions {
+                let a = try #require(FrameStatistics.measure(actual, region: region))
+                let b = try #require(FrameStatistics.measure(baseline, region: region))
+                func saturation(_ s: FrameStatistics) -> Double {
+                    let high = max(s.meanR, s.meanG, s.meanB)
+                    return (high - min(s.meanR, s.meanG, s.meanB)) / max(high, 0.001)
+                }
+                #expect(saturation(a) - saturation(b) < 0.12)
+            }
+        }
+    }
+
+    @Test("Moment processing keeps a finite frame for size-dependent effects")
+    func momentFrameExtent() throws {
+        let extent = CGRect(x: 12, y: 20, width: 96, height: 128)
+        let source = CIImage(color: CIColor(red: 0.4, green: 0.3, blue: 0.2)).cropped(to: extent)
+        let result = MomentVideoRenderer.processedFrame(source, look: .amber, sensor: .generic,
+                                                       conditions: .init(iso: 400))
+        #expect(!result.extent.isInfinite)
+        #expect(result.extent == extent)
+        let rendered = try #require(ImagingColorPipeline.displayImage(result, using: ImagingColorPipeline.makeContext()))
+        #expect(rendered.width == 96 && rendered.height == 128)
+    }
+
     @Test("Preview and export use the same centered focal crop")
     func focalCropGeometry() {
         let extent = CGRect(x: 12, y: 20, width: 3024, height: 4032)
@@ -2429,5 +2463,697 @@ struct CaptureQualityPipelineTests {
         #expect(exif[kCGImagePropertyExifColorSpace as String] as? Int == 1)
         #expect(exif[kCGImagePropertyExifPixelXDimension as String] as? Int == 30)
         #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.colorSpace?.name == ImagingColorPipeline.output.name)
+    }
+}
+
+@Suite("Capture path corrections")
+struct CapturePathCorrectionTests {
+    private func metadata(iso: Int = 40) -> PhotoFrameMetadata {
+        PhotoFrameMetadata([kCGImagePropertyExifDictionary as String: [
+            kCGImagePropertyExifISOSpeedRatings as String: [iso],
+            kCGImagePropertyExifExposureTime as String: 1.0 / 125,
+            kCGImagePropertyExifExposureBiasValue as String: -0.3,
+            kCGImagePropertyExifWhiteBalance as String: 0
+        ]])
+    }
+
+    private func image() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 96, height: 128), format: format).image { ctx in
+            UIColor(red: 0.72, green: 0.5, blue: 0.46, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 128))
+        }
+    }
+
+    @Test("Preview measures balance after the same colour anchor as the saved frame")
+    func anchoredPreviewParity() throws {
+        let image = image()
+        let input = try #require(CIImage(image: image))
+        let anchor = CaptureColorAnchor(red: 1, green: 0.5, blue: 0.2)
+        let prepared = CCDLook.stabilizedInput(input, colorAnchor: anchor, consistencyStrength: 0.8)
+        let gain = CCDLook.sceneBlueGain(prepared)
+        #expect(abs(gain - CCDLook.sceneBlueGain(input)) > 0.002, "fixture must exercise the order-dependent correction")
+        let preview = CCDLook.party.livePreview(prepared, sensor: .generic, flashStrength: 1, balanceGain: gain)
+        let previewCG = try #require(ImagingColorPipeline.displayImage(preview, using: ImagingColorPipeline.makeContext()))
+        let saved = try #require(CCDLook.party.render(image, dateStamp: false, sensor: .generic,
+                                                      colorAnchor: anchor, consistencyStrength: 0.8, flash: 1))
+        let a = try #require(FrameStatistics.measure(UIImage(cgImage: previewCG)))
+        let b = try #require(FrameStatistics.measure(saved))
+        #expect(a.maxChannelDelta(b) < 0.005)
+    }
+
+    @Test("Square crop taps map into the native letterboxed sensor preview")
+    func squareFocusMapping() throws {
+        let geometry = PreviewFrameGeometry(sourceSize: CGSize(width: 3000, height: 4000),
+                                            aspectRatio: .square, focalCrop: 1)
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let top = try #require(geometry.layerPoint(for: CGPoint(x: 150, y: 0), in: bounds))
+        let left = try #require(geometry.layerPoint(for: CGPoint(x: 0, y: 150), in: bounds))
+        #expect(abs(top.x - 150) < 0.001 && abs(top.y - 37.5) < 0.001)
+        #expect(abs(left.x - 37.5) < 0.001 && abs(left.y - 150) < 0.001)
+    }
+
+    @Test("Every crop and focal length preserves centre and stays inside the native preview",
+          arguments: CaptureAspectRatio.allCases)
+    func focalFocusMapping(aspect: CaptureAspectRatio) throws {
+        let bounds = CGRect(x: 10, y: 20, width: 300, height: 400)
+        let focals: [CGFloat] = [1, 50.0 / 35.0]
+        for focal in focals {
+            let geometry = PreviewFrameGeometry(sourceSize: CGSize(width: 3000, height: 4000),
+                                                aspectRatio: aspect, focalCrop: focal)
+            let middle = try #require(geometry.layerPoint(for: CGPoint(x: bounds.midX, y: bounds.midY), in: bounds))
+            #expect(abs(middle.x - bounds.midX) < 0.001)
+            #expect(abs(middle.y - bounds.midY) < 0.001)
+            if aspect != .fourThree {
+                #expect(geometry.layerPoint(for: CGPoint(x: bounds.minX, y: bounds.minY), in: bounds) == nil,
+                        "a letterbox tap must not focus on an unrelated scene point")
+            }
+        }
+    }
+
+    @Test("Archive uses each frame's EXIF instead of the manual control defaults")
+    func originalArchiveExposure() async throws {
+        let metadata = metadata()
+        let encoded = try #require(CameraController.encodedPhoto(image(), capturedAt: Date(), location: nil,
+                                                               exifData: metadata.exif, tiffData: nil, sourceGpsData: nil))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = OriginalFrameArchive(root: root)
+        let snapshot = OriginalCaptureSnapshot(capturedAt: Date(), camera: CCDLook.amber.rawValue,
+                                                cameraPosition: "back", mode: "standard", lens: "1×",
+                                                exposureBias: 0, iso: 100, shutterSeconds: 1.0 / 60,
+                                                whiteBalanceKelvin: 5200, flashMode: "NO FLASH")
+        let diagnostics = CaptureExposureDiagnostics(
+            policyRevision: CaptureExposureDiagnostics.policyRevision, appVersion: "1.0", appBuild: "test",
+            requestedFlash: "FLASH", prioritization: "speed", manualExposure: false,
+            flashLimitApplied: true, requestedMaximumSeconds: 1.0 / 60,
+            before: .init(mode: 2, maximumSeconds: 1.0 / 60, shutterSeconds: 1.0 / 60, iso: 400),
+            after: .init(mode: 2, maximumSeconds: 1.0 / 60, shutterSeconds: 0.25, iso: 64))
+        await archive.archive([OriginalCaptureFrame(role: "standard", data: encoded.data,
+                                                     diagnostics: diagnostics)], snapshot: snapshot)
+        let folder = try #require(try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).first)
+        let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("capture.json"))) as? [String: Any])
+        #expect(json["iso"] as? Int == 40)
+        #expect(abs((json["shutterSeconds"] as? Double ?? 0) - 1.0 / 125) < 0.0001)
+        #expect(json["requestedISO"] as? Int == 100)
+        #expect(json["whiteBalanceKelvin"] == nil, "unknown actual Kelvin must not be fabricated")
+        let frames = try #require(json["frames"] as? [[String: Any]])
+        #expect((frames.first?["exposure"] as? [String: Any])?["iso"] as? Int == 40)
+        let archivedDiagnostics = try #require(frames.first?["diagnostics"] as? [String: Any])
+        let data = try JSONSerialization.data(withJSONObject: archivedDiagnostics)
+        #expect(try JSONDecoder().decode(CaptureExposureDiagnostics.self, from: data) == diagnostics)
+
+    }
+
+    @Test("Old roll entries without metadata still decode")
+    func legacyRollEntry() throws {
+        let entry = RollEntry(id: UUID(), fileName: "old.jpg", createdAt: Date(),
+                              cameraRawValue: CCDLook.amber.rawValue, mode: .standard, qualityScore: 0.5)
+        let data = try JSONEncoder().encode(entry)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["metadata"] == nil)
+        #expect(try JSONDecoder().decode(RollEntry.self, from: data) == entry)
+    }
+
+    @MainActor
+    @Test("Roll reload and note changes preserve metadata for the shared exporter")
+    func rollMetadataSurvives() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let metadata = metadata()
+        let id = try #require(await store.add(image(), camera: .amber, mode: .standard,
+                                              createdAt: Date(), qualityScore: 0.5, metadata: metadata))
+        store.updateNote("test", forEntryID: id)
+        let restored = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let entry = try #require(restored.entries.first)
+        #expect(entry.metadata == metadata)
+        let encoded = try #require(CameraController.encodedPhoto(image(), capturedAt: entry.createdAt,
+                                                               location: nil, exifData: entry.metadata?.exif,
+                                                               tiffData: entry.metadata?.tiff, sourceGpsData: entry.metadata?.gps))
+        #expect(OriginalFrameExposure.read(encoded.data)?.iso == 40)
+    }
+}
+
+@Suite("Roll write completion and dual recovery")
+@MainActor
+struct RollWriteAndDualRecoveryTests {
+    private func frame() -> CapturedFrame {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32)).image { ctx in
+            UIColor.orange.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
+        }
+        return CapturedFrame(image: image, role: .standard, qualityScore: 0.5)
+    }
+
+    @Test("A successful receipt is returned only with persisted images and index")
+    func receiptAfterPersistence() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let frames = [frame(), frame()]
+        let receipt = await store.addFrames(frames, camera: .amber, mode: .flashPair, createdAt: Date())
+        #expect(receipt.isComplete)
+        #expect(receipt.storedCount == 2)
+        let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        #expect(reopened.entries.count == 2)
+        for entry in reopened.entries {
+            #expect(FileManager.default.fileExists(atPath: reopened.thumbnailURL(for: entry).path))
+        }
+        #expect(Set(receipt.entryIDs.keys) == Set(frames.map(\.id)))
+    }
+
+    @Test("A recoverable image with a failed index is not reported as a completed save")
+    func indexFailureReceipt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("manifest.json"), withIntermediateDirectories: true)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let receipt = await store.addFrames([frame()], camera: .amber, mode: .standard, createdAt: Date())
+        #expect(receipt.storedCount == 1)
+        #expect(receipt.failure == .index)
+        #expect(!receipt.isComplete)
+        let entry = try #require(store.entries.first)
+        #expect(FileManager.default.fileExists(atPath: store.thumbnailURL(for: entry).path))
+    }
+
+    @Test("An image write error produces an explicit failure receipt")
+    func imageWriteFailureReceipt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not a directory".utf8).write(to: root)
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let receipt = await store.addFrames([frame()], camera: .amber, mode: .standard, createdAt: Date())
+        #expect(receipt.failure == .write)
+        #expect(receipt.storedCount == 0)
+        #expect(!receipt.isComplete)
+    }
+
+    @Test("A partly full roll reports partial storage instead of complete success")
+    func partialRollReceipt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        for _ in 0..<(store.capacity - 1) {
+            let image = frame().image
+            let id = await store.add(image, camera: .amber, mode: .standard, createdAt: Date(), qualityScore: 0.5)
+            #expect(id != nil)
+        }
+        let receipt = await store.addFrames([frame(), frame()], camera: .amber, mode: .flashPair, createdAt: Date())
+        #expect(receipt.storedCount == 1)
+        #expect(receipt.requestedCount == 2)
+        #expect(receipt.failure == .full)
+        #expect(!receipt.isComplete)
+        #expect(store.entries.count == store.capacity)
+    }
+
+    enum StubError: Error, Equatable { case capture, switching, restoring }
+    final class StubCamera {
+        var position: AVCaptureDevice.Position
+        var captures = 0
+        var switches: [AVCaptureDevice.Position] = []
+        var failingCapture: Int?
+        var failFrontSwitch = false
+        var failRestoration = false
+        init(_ position: AVCaptureDevice.Position) { self.position = position }
+        func move(to position: AVCaptureDevice.Position) throws {
+            switches.append(position)
+            if failRestoration && switches.count == 3 { throw StubError.restoring }
+            if failFrontSwitch && position == .front { throw StubError.switching }
+            self.position = position
+        }
+        func takePhoto() throws -> Int {
+            captures += 1
+            if captures == failingCapture { throw StubError.capture }
+            return position == .back ? 100 : 200
+        }
+    }
+
+    @Test("Sequential dual success restores the caller's initial front camera")
+    func dualSuccessRestoresFront() async throws {
+        let camera = StubCamera(.front)
+        let photos = try await SequentialDualCapture.capture(initialPosition: .front,
+            switchTo: { try camera.move(to: $0) }, capturePhoto: { try camera.takePhoto() }, waitForCamera: {})
+        #expect(photos.rear == 100 && photos.front == 200)
+        #expect(camera.position == .front)
+        #expect(camera.switches == [.back, .front, .front])
+    }
+
+    @Test("A failed front capture restores the back camera before throwing")
+    func frontFailureRestoresBack() async {
+        let camera = StubCamera(.back)
+        camera.failingCapture = 2
+        do {
+            _ = try await SequentialDualCapture.capture(initialPosition: .back,
+                switchTo: { try camera.move(to: $0) }, capturePhoto: { try camera.takePhoto() }, waitForCamera: {})
+            Issue.record("capture should have failed")
+        } catch { #expect(error is StubError) }
+        #expect(camera.position == .back)
+        #expect(camera.switches.last == .back)
+    }
+
+    @Test("Cancellation during camera settling still awaits camera restoration")
+    func cancellationRestoresCamera() async {
+        let camera = StubCamera(.back)
+        do {
+            _ = try await SequentialDualCapture.capture(initialPosition: .back,
+                switchTo: { try camera.move(to: $0) }, capturePhoto: { try camera.takePhoto() },
+                waitForCamera: { throw CancellationError() })
+            Issue.record("capture should have been cancelled")
+        } catch { #expect(error is CancellationError) }
+        #expect(camera.position == .back)
+        #expect(camera.captures == 1)
+    }
+
+    @Test("A failed switch never captures the wrong lens and still restores")
+    func failedSwitchDoesNotCaptureWrongLens() async {
+        let camera = StubCamera(.back)
+        camera.failFrontSwitch = true
+        do {
+            _ = try await SequentialDualCapture.capture(initialPosition: .back,
+                switchTo: { try camera.move(to: $0) }, capturePhoto: { try camera.takePhoto() }, waitForCamera: {})
+            Issue.record("switch should have failed")
+        } catch { #expect(error is StubError) }
+        #expect(camera.position == .back)
+        #expect(camera.captures == 1)
+    }
+
+    @Test("Restoration failure is surfaced instead of returning a successful pair")
+    func failedRestorationIsNotSuccess() async {
+        let camera = StubCamera(.back)
+        camera.failRestoration = true
+        do {
+            _ = try await SequentialDualCapture.capture(initialPosition: .back,
+                switchTo: { try camera.move(to: $0) }, capturePhoto: { try camera.takePhoto() }, waitForCamera: {})
+            Issue.record("restoration should have failed")
+        } catch { #expect(error as? StubError == .restoring) }
+    }
+}
+
+@Suite("Room portrait stage calibration")
+struct RoomPortraitStageCalibration {
+    @Test("Render new room and dark originals through individual grading stages")
+    func stages() throws {
+        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in")
+        let variants: [(String, CCDLook.RenderEffects)] = [
+            ("all", .all), ("no-red", .all.subtracting(.redGuard)),
+            ("no-saturation", .all.subtracting(.saturation)), ("no-temperature", .all.subtracting(.temperature)),
+            ("no-brightness", .all.subtracting(.brightness)), ("no-contrast", .all.subtracting(.lumaContrast)),
+            ("no-tone", .all.subtracting(.toneCurve))
+        ]
+        for name in ["room1121-6394", "room1121-6397", "dark1121-6386", "dark1121-6389"] {
+            let url = root.appendingPathComponent(name + ".jpg")
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let image = try #require(UIImage(contentsOfFile: url.path))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let scale = 1000 / max(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let proxy = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+            let conditions = PhotoFrameMetadata(props).imagingConditions
+            for look in [CCDLook.amber, .night] {
+                for (variant, effects) in variants {
+                    let output = try #require(look.render(proxy, dateStamp: false, sensor: .generic,
+                                                         effects: effects, conditions: conditions))
+                    let path = FileManager.default.temporaryDirectory.appendingPathComponent("room-\(name)-\(look.shortName)-\(variant).png")
+                    try #require(output.pngData()).write(to: path)
+                    print("ROOM \(path.path)")
+                }
+            }
+        }
+    }
+}
+
+@Suite("Night shadow preservation")
+struct NightShadowPreservationTests {
+    @Test("N2 keeps black black and preserves a monotonic shadow ramp")
+    func boundedShadows() {
+        var previous = -1.0
+        for step in 0...1000 {
+            let input = Double(step) / 1000
+            let trimmed = CCDLook.lumaTarget(luminance: input, strength: 1,
+                                              brightness: -0.025, minimumGain: 0.85)
+            let contrasted = CCDLook.lumaTarget(luminance: trimmed, strength: 1.04,
+                                                 minimumGain: 0.90)
+            #expect(contrasted >= input * 0.85 * 0.90 - 1e-10)
+            #expect(contrasted >= previous)
+            previous = contrasted
+        }
+        #expect(CCDLook.lumaTarget(luminance: 0, strength: 1,
+                                  brightness: -0.025, minimumGain: 0.85) == 0)
+        // At linear 0.02, the former channel subtraction wiped the entire signal.
+        #expect(CCDLook.lumaTarget(luminance: 0.02, strength: 1,
+                                  brightness: -0.025, minimumGain: 0.85) > 0.016)
+    }
+}
+
+@Suite("Flash portrait stage calibration")
+struct FlashPortraitStageCalibration {
+    @Test("Compare flash portrait colour and falloff stages on captured originals")
+    func stages() throws {
+        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/recheck-1121")
+        for folder in ["20261121-230542-e0d341", "20261121-231841-f7f325", "20261121-233337-244236"] {
+            let url = root.appendingPathComponent(folder + "/frame-1-flash.jpg")
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let image = try #require(UIImage(contentsOfFile: url.path))
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let scale = 1000 / max(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let proxy = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            for (name, effects) in [("all", CCDLook.RenderEffects.all),
+                                     ("no-red", .all.subtracting(.redGuard)),
+                                     ("no-falloff", .all.subtracting(.flashFalloff)),
+                                     ("no-saturation", .all.subtracting(.saturation))] {
+                let output = try #require(CCDLook.amber.render(proxy, dateStamp: false, sensor: .generic,
+                                                              flash: 1, effects: effects,
+                                                              conditions: .init(iso: 64)))
+                let path = FileManager.default.temporaryDirectory.appendingPathComponent("flash-\(folder)-\(name).png")
+                try #require(output.pngData()).write(to: path)
+                print("FLASHCHECK \(path.path)")
+            }
+        }
+    }
+}
+
+@Suite("Flash colour continuity")
+struct FlashColourContinuityTests {
+    @Test("Brighter red skin cannot reverse into a grey band")
+    func redRampStaysMonotonic() {
+        for green: Float in [0.04, 0.12, 0.25, 0.40] {
+            let blue = green * 0.60
+            var previous = green
+            for step in 0...500 {
+                let red = green + (1 - green) * Float(step) / 500
+                let result = CCDLook.flashGuardedRed(red: red, green: green, blue: blue, strength: 0.55)
+                #expect(result >= previous - 0.000001)
+                #expect(result >= green + (red - green) * 0.45 - 0.000001)
+                #expect(result <= red + 0.000001)
+                previous = result
+            }
+        }
+    }
+
+    @Test("Flash colour protection leaves neutral and blue-free light unchanged")
+    func neutralAndLampSurvive() {
+        #expect(CCDLook.flashGuardedRed(red: 0.5, green: 0.5, blue: 0.5, strength: 0.55) == 0.5)
+        #expect(CCDLook.flashGuardedRed(red: 0.7, green: 0.15, blue: 0.005, strength: 0.55) == 0.7)
+    }
+}
+
+@Suite("Flash motion preservation")
+struct FlashMotionPreservationTests {
+    @Test("Hardware flash prioritizes a prompt exposure while ambient retains quality")
+    func capturePriorities() {
+        #expect(CameraController.qualityPrioritization(manualExposure: false, hardwareFlash: true) == .speed)
+        #expect(CameraController.qualityPrioritization(manualExposure: false, hardwareFlash: false) == .quality)
+        #expect(CameraController.qualityPrioritization(manualExposure: true, hardwareFlash: true) == .speed)
+    }
+
+}
+
+@Suite("Photo capture completion ordering")
+struct PhotoCaptureCompletionTests {
+    enum Failure: Error { case processing, terminal }
+
+    @Test("A processed image cannot release configuration before capture ends")
+    func processingFirst() throws {
+        var state = PhotoCaptureCompletion<Int>()
+        state.processed = .success(42)
+        #expect(state.result == nil)
+        state.finished = true
+        #expect(try state.result?.get() == 42)
+    }
+
+    @Test("Completion arriving before the processing task still waits for its image")
+    func completionFirst() throws {
+        var state = PhotoCaptureCompletion<Int>()
+        state.finished = true
+        #expect(state.result == nil)
+        state.processed = .success(42)
+        #expect(try state.result?.get() == 42)
+    }
+
+    @Test("A terminal capture error overrides an already processed image")
+    func terminalErrorWins() {
+        var state = PhotoCaptureCompletion<Int>()
+        state.processed = .success(42)
+        state.finished = true
+        state.terminalError = Failure.terminal
+        if case .failure(Failure.terminal)? = state.result { } else { Issue.record("terminal error lost") }
+    }
+
+    @Test("A processing error is retained until the capture finishes")
+    func processingFailure() {
+        var state = PhotoCaptureCompletion<Int>()
+        state.processed = .failure(Failure.processing)
+        #expect(state.result == nil)
+        state.finished = true
+        if case .failure(Failure.processing)? = state.result { } else { Issue.record("processing error lost") }
+    }
+}
+
+@Suite("1122 real-photo regression")
+struct RealPhoto1122Regression {
+    @Test("Render flash skin and high-contrast buildings from actual originals")
+    func samples() throws {
+        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let index = root.appendingPathComponent("index.json")
+        guard FileManager.default.fileExists(atPath: index.path) else { return }
+        let entries = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [[String: Any]])
+        let targets = ["IMG_6415.HEIC", "IMG_6416.HEIC", "IMG_6417.HEIC", "IMG_6418.HEIC", "IMG_6454.HEIC", "IMG_6458.HEIC", "IMG_6459.HEIC"]
+        for entry in entries where targets.contains(entry["file"] as? String ?? "") {
+            let name = try #require(entry["file"] as? String)
+            let folder = try #require(entry["folder"] as? String)
+            let capture = try #require(entry["capture"] as? [String: Any])
+            let cameraName = try #require(capture["camera"] as? String)
+            let look = try #require(CCDLook(rawValue: cameraName))
+            let url = root.appendingPathComponent(folder + "/frame-0-standard.jpg")
+            let image = try #require(UIImage(contentsOfFile: url.path))
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let scale = 1000 / max(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let proxy = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            let flash = ["IMG_6415.HEIC", "IMG_6416.HEIC", "IMG_6417.HEIC", "IMG_6418.HEIC"].contains(name)
+            let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+            let output = try #require(look.render(proxy, dateStamp: false, sensor: .generic, flash: flash ? 1 : 0,
+                                                 conditions: PhotoFrameMetadata(properties).imagingConditions))
+            let path = FileManager.default.temporaryDirectory.appendingPathComponent("1122-" + name.replacingOccurrences(of: ".HEIC", with: ".png"))
+            try #require(output.pngData()).write(to: path)
+            print("FIX1122 \(path.path)")
+            if name == "IMG_6416.HEIC" || name == "IMG_6458.HEIC" {
+                let native = try #require(look.render(image, dateStamp: false, sensor: .generic,
+                                                      flash: flash ? 1 : 0,
+                                                      conditions: PhotoFrameMetadata(properties).imagingConditions))
+                let nativePath = FileManager.default.temporaryDirectory.appendingPathComponent("1122-native-" + name.replacingOccurrences(of: ".HEIC", with: ".png"))
+                try #require(native.pngData()).write(to: nativePath)
+                print("NATIVE1122 \(nativePath.path)")
+            }
+            if look == .chrome && !flash {
+                let region = CGRect(x: 0, y: 0.65, width: 1, height: 0.3)
+                let actual = try #require(FrameStatistics.measure(output, region: region))
+                let reference = try #require(look.render(proxy, dateStamp: false, sensor: .generic,
+                                                         effects: .all.subtracting(.lumaContrast),
+                                                         conditions: PhotoFrameMetadata(properties).imagingConditions))
+                let base = try #require(FrameStatistics.measure(reference, region: region))
+                #expect(Double(actual.medianLuma) >= Double(base.medianLuma) * 0.70,
+                        "C1 discarded shaded building structure")
+            }
+        }
+    }
+}
+
+@Suite("N2 detail stage calibration")
+struct NightDetailStageCalibration {
+    @Test("Separate N2 glow, denoise and colour on real originals")
+    func stages() throws {
+        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let sources = [("6469", "20261122-095226-3647bf"), ("6463", "20261122-094834-7ecd88"), ("6472", "20261122-102441-514edc")]
+        let variants: [(String, CCDLook.RenderEffects)] = [
+            ("all", .all), ("no-bloom", .all.subtracting(.bloom)),
+            ("no-denoise", .all.subtracting(.denoise)), ("no-grain", .all.subtracting(.grain)),
+            ("no-temperature", .all.subtracting(.temperature)), ("no-red", .all.subtracting(.redGuard))]
+        for (name, folder) in sources {
+            let url = root.appendingPathComponent(folder + "/frame-0-standard.jpg")
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let image = try #require(UIImage(contentsOfFile: url.path))
+            let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+            for (variant, effects) in variants {
+                let result = try #require(CCDLook.night.render(image, dateStamp: false, sensor: .generic,
+                                                               flash: name == "6463" ? 1 : 0,
+                                                               effects: effects,
+                                                               conditions: PhotoFrameMetadata(properties).imagingConditions))
+                let path = FileManager.default.temporaryDirectory.appendingPathComponent("n2-" + name + "-" + variant + ".png")
+                try #require(result.pngData()).write(to: path)
+                print("N2DETAIL \(path.path)")
+            }
+        }
+    }
+}
+
+@Suite("N2 noise-aware detail preservation")
+struct NightNoiseAwareDetailTests {
+    @Test("Clean daylight gets substantially less smoothing without weakening high-ISO protection")
+    func lowISOProtectsDetail() {
+        let clean = CCDLook.nightNoiseReduction(iso: 50)
+        let dark = CCDLook.nightNoiseReduction(iso: 1600)
+        #expect(clean < dark * 0.5)
+        var previous = 0.0
+        for iso in [50.0, 100, 200, 400, 800, 1600, 3200] {
+            let amount = CCDLook.nightNoiseReduction(iso: iso)
+            #expect(amount >= previous)
+            #expect(amount > 0 && amount <= 0.034 + 1e-10)
+            previous = amount
+        }
+        #expect(CCDLook.nightNoiseReduction(iso: nil) >= dark - 1e-10)
+        #expect(CCDLook.nightNoiseReduction(iso: .nan).isFinite)
+    }
+}
+
+@Suite("N2 high-ISO grain discipline")
+struct NightHighISOGrainTests {
+    @Test("Added grain decreases as sensor noise rises, while clean daylight keeps its texture")
+    func addedTextureDoesNotStackOnNoise() {
+        let daylight = CCDLook.nightGrainScale(iso: 50)
+        let dark = CCDLook.nightGrainScale(iso: 3200)
+        #expect(daylight > 0 && dark >= 0)
+        #expect(dark < daylight / 3)
+        var previous: CGFloat = 1
+        for iso in [50.0, 100, 200, 400, 800, 1600, 3200] {
+            let amount = CCDLook.nightGrainScale(iso: iso)
+            #expect(amount <= previous && amount >= 0)
+            previous = amount
+        }
+        #expect(CCDLook.nightGrainScale(iso: nil).isFinite)
+    }
+
+    @Test("N2 adds luminance texture without extra colour speckles")
+    func grainIsNeutral() {
+        let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+        let noise = CIImage(color: CIColor(red: 0.2, green: 0.8, blue: 0.4, alpha: 1, colorSpace: space)!)
+            .cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
+        var pixel = [Float](repeating: 0, count: 4)
+        CIContext(options: [.workingColorSpace: space]).render(CCDLook.neutralGrainSource(noise),
+            toBitmap: &pixel, rowBytes: 16, bounds: noise.extent, format: .RGBAf, colorSpace: space)
+        #expect(abs(pixel[0] - pixel[1]) < 0.0001)
+        #expect(abs(pixel[1] - pixel[2]) < 0.0001)
+        #expect(pixel[0] > 0.2 && pixel[0] < 0.8)
+        #expect(abs(pixel[3] - 1) < 0.0001)
+    }
+}
+
+@Suite("M1 monochrome camera")
+struct MonochromeCameraTests {
+    @Test("Coloured subjects, flash, grain and date stamps remain neutral black and white")
+    func neutralOutputAcrossCaptureOptions() throws {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let input = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format).image { ctx in
+            for (i, color) in [UIColor.black, .red, .green, .blue, .white, .gray].enumerated() {
+                color.setFill()
+                ctx.fill(CGRect(x: (i % 3) * 86, y: (i / 3) * 128, width: 86, height: 128))
+            }
+        }
+        for iso in [50.0, 3200] {
+            for flash in [0.0, 1] {
+                for stamp in [false, true] {
+                    let output = try #require(CCDLook.mono.render(input, dateStamp: stamp, sensor: .generic,
+                                                                  flash: flash, conditions: .init(iso: iso)))
+                    let cg = try #require(output.cgImage)
+                    var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+                    let context = try #require(CGContext(data: &bytes, width: cg.width, height: cg.height,
+                        bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                    context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+                    var maximumChroma = 0
+                    for i in stride(from: 0, to: bytes.count, by: 4) {
+                        let rgb = [Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2])]
+                        maximumChroma = max(maximumChroma, rgb.max()! - rgb.min()!)
+                    }
+                    #expect(maximumChroma <= 1, "M1 output has a colour cast")
+                }
+            }
+        }
+    }
+
+    @Test("M1 persists as its own body and existing Full entitlement includes it")
+    func identityAndAccess() throws {
+        #expect(CCDLook(rawValue: "POCKET M1") == .mono)
+        #expect(ProductAccess.canUse(.mono, isFullUnlocked: true))
+        #expect(!ProductAccess.canUse(.mono, isFullUnlocked: false))
+        let defaults = try #require(UserDefaults(suiteName: "M1-" + UUID().uuidString))
+        ShootingIdentity.remember(look: .mono, in: defaults)
+        #expect(ShootingIdentity.look(in: defaults) == .mono)
+    }
+
+    @Test("Render M1 portrait, buildings and low light from real originals")
+    func realOriginals() throws {
+        let local = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let device = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PocketCCD Validation", isDirectory: true)
+        let root = FileManager.default.fileExists(atPath: local.path) ? local : device
+        for (name, folder) in [("portrait", "20261122-102258-94ebc0"),
+                                ("buildings", "20261122-095226-3647bf"),
+                                ("night", "20261122-102441-514edc")] {
+            let url = root.appendingPathComponent(folder + "/frame-0-standard.jpg")
+            try #require(FileManager.default.fileExists(atPath: url.path), "M1 validation input missing: \(url.path)")
+            let input = try #require(UIImage(contentsOfFile: url.path))
+            let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+            let result = try #require(CCDLook.mono.render(input, dateStamp: true, sensor: .generic,
+                                                         conditions: PhotoFrameMetadata(properties).imagingConditions))
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("m1-" + name + ".png")
+            try #require(result.pngData()).write(to: file)
+            print("M1RENDER \(file.path)")
+        }
+    }
+}
+
+@Suite("M1 live-device capture")
+struct MonochromeLiveDeviceTests {
+    @Test("Capture a real rear-camera frame and reopen its M1 roll entry",
+          .enabled(if: ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == nil))
+    @MainActor
+    func liveCaptureAndReopen() async throws {
+        let camera = CameraController()
+        await camera.prepare()
+        do {
+            try #require(camera.isConfigured, "Physical camera was not configured")
+            try await Task.sleep(for: .milliseconds(700))
+            let photo = try await camera.capture(flashMode: .off)
+            try #require(photo.originalData != nil, "Camera did not return an original")
+            let output = try #require(CCDLook.mono.render(photo.image, dateStamp: true, sensor: .current(),
+                                                         conditions: photo.metadata.imagingConditions))
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("M1Live-" + UUID().uuidString)
+            let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+            let id = try #require(await store.add(output, camera: .mono, mode: .standard,
+                                                  createdAt: .now, qualityScore: 1, metadata: photo.metadata))
+            let reopened = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+            let entry = try #require(reopened.entries.first(where: { $0.id == id }))
+            #expect(entry.cameraRawValue == "POCKET M1")
+            #expect(entry.metadata == photo.metadata)
+            let file = root.appendingPathComponent(entry.fileName)
+            let decoded = try #require(UIImage(contentsOfFile: file.path))
+            let stats = try #require(FrameStatistics.measure(decoded))
+            #expect(abs(stats.meanR - stats.meanG) < 1)
+            #expect(abs(stats.meanG - stats.meanB) < 1)
+            let evidence = FileManager.default.temporaryDirectory.appendingPathComponent("m1-live-device.jpg")
+            try Data(contentsOf: file).write(to: evidence)
+            print("M1LIVE \(evidence.path)")
+            await camera.stopAndWait()
+        } catch {
+            await camera.stopAndWait()
+            throw error
+        }
     }
 }

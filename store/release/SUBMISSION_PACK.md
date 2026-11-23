@@ -69,7 +69,7 @@ digicam,retro,vintage,y2k,flash,party,date stamp,point shoot,nostalgia,grain,dis
 
 **推广文本**（可随时改，不用重新提审）
 ```
-Four pocket cameras with their own color, flash and noise. Shoot direct-flash nights, collect a Pocket Roll, and keep every moment—processed on your iPhone.
+Pocket cameras with their own color, flash and noise — and new bodies keep arriving. Shoot direct-flash nights, collect a Pocket Roll, and keep every moment—processed on your iPhone.
 ```
 
 **描述**
@@ -96,7 +96,7 @@ Tap to focus, pinch to zoom, adjust exposure, switch physical lenses, use a date
 • PRIVATE BY DESIGN
 Rendering, face and detail analysis, best-frame suggestions and roll organization happen on your iPhone. Pocket CCD does not require an account or send in-app product analytics to a developer server.
 
-A7 and A8 are free to use. An optional one-time Pocket CCD Full purchase unlocks C1 and N2. There is no subscription.
+A7 and A8 are free to use. An optional one-time Pocket CCD Full purchase unlocks every other camera body, including the ones added later. There is no subscription.
 
 Pick a camera. Press the shutter. Keep the night.
 
@@ -193,15 +193,15 @@ https://pocketccd.doublenine.work/privacy.html
 | 价格 | $9.99（其余地区用 Apple 自动换算） |
 | 家庭共享 | **开启** |
 | 审核显示名（EN，≤30） | `Pocket CCD Full` |
-| 审核描述（EN，≤45） | `Unlock C1 and N2 cameras forever.` |
-| 简体中文显示名 / 描述 | `Pocket CCD 完整版` / `永久解锁 C1 与 N2 两台相机。` |
-| 繁體中文显示名 / 描述 | `Pocket CCD 完整版` / `永久解鎖 C1 與 N2 兩台相機。` |
+| 审核描述（EN，≤45） | `Unlock every camera body forever.` |
+| 简体中文显示名 / 描述 | `Pocket CCD 完整版` / `永久解锁全部相机机身。` |
+| 繁體中文显示名 / 描述 | `Pocket CCD 完整版` / `永久解鎖全部相機機身。` |
 
 **审核截图**：`store/review/iap-paywall.png`（1206×2622，含 A7/A8 免费说明、C1/N2 锁定、`UNLOCK FOREVER · US$9.99`、`RESTORE PURCHASES`）。
 
 **内购审核备注**
 ```
-This non-consumable unlocks the C1 and N2 camera personalities permanently. A7 and A8 remain free.
+This non-consumable unlocks every other camera body permanently. A7 and A8 remain free.
 
 To locate the purchase:
 1. Complete onboarding and allow Camera access.
@@ -224,8 +224,8 @@ Pocket CCD is an iPhone-only camera app with no login or account.
 Core review path:
 1. Launch the app and complete the three onboarding pages.
 2. Allow Camera access to reach the live viewfinder.
-3. A7 and A8 are free. Tap C1 or N2 to open the Pocket CCD Full paywall.
-4. Pocket CCD Full is the non-consumable StoreKit 2 product work.doublenine.pocketccd.full; it permanently unlocks C1 and N2. Restore Purchases is available from the paywall and Camera Setup → Pocket CCD.
+3. A7 and A8 are free. Tap any locked camera card to open the Pocket CCD Full paywall.
+4. Pocket CCD Full is the non-consumable StoreKit 2 product work.doublenine.pocketccd.full; it permanently unlocks every other camera body. Restore Purchases is available from the paywall and Camera Setup → Pocket CCD.
 5. Capture a photo, then use Save to Photos or Share. Photos permission is add-only.
 6. Open Pocket Roll from the top-right roll control to review local roll, contact-sheet and backup features.
 
@@ -313,7 +313,7 @@ Pocket CCD
 `千禧,y2k,夜拍,派对,日期戳,颗粒,胶卷,朋友,怀旧,闪光灯,口袋机,直闪,夜景,直出,氛围感,胶片感,老相机`
 
 **宣传文本**  
-四台各有色彩、闪光与噪点性格的口袋相机。拍下朋友的直闪夜晚，装进 Pocket Roll；所有处理都在你的 iPhone 上完成。
+口袋相机各有自己的色彩、闪光与噪点性格，而且还在持续增加。拍下直闪夜晚，装进 Pocket Roll；所有处理都在你的 iPhone 上完成。
 
 **描述**
 
@@ -321,8 +321,8 @@ Pocket CCD 让朋友间的直闪回忆，真正像来自一台 2000 年代初的
 
 选一台口袋相机，构图，然后按下快门。每台相机都会随光线、曝光与闪光产生不同反应，拥有自己的色彩、噪点、高光光晕、日期样式和快门性格。
 
-• 四台性格鲜明的相机
-A7 · 暖调 2003 适合温暖日常，A8 · 派对闪光 专注清脆直闪夜拍，C1 · 冷调锐利 呈现冷调早期数码色彩，N2 · 绿影颗粒 捕捉有颗粒感的无闪夜景。
+• 不断增加的相机机身
+每台机身对光线、曝光与闪光的反应都不同，拥有各自的色彩、噪点、高光光晕与日期样式——从温暖日常、直闪夜晚、冷调早期数码、颗粒无闪，到中性黑白。新机身在后续更新中陆续加入。
 
 • 为朋友的夜晚而生
 Flash Party 连拍并在本机推荐一张好照片；Flash Pair 与 Flash Sequence 保留所有原片，也把一个瞬间整理成可分享的组合。
@@ -357,7 +357,7 @@ Pocket CCD
 `千禧,y2k,夜拍,派對,日期戳,顆粒,底片,朋友,懷舊,閃光燈,口袋機,直閃,夜景,直出,氛圍感,膠片感,老相機`
 
 **宣傳文字**  
-四台各有色彩、閃光與雜訊性格的口袋相機。拍下朋友的直閃夜晚，裝進 Pocket Roll；所有處理都在你的 iPhone 上完成。
+口袋相機各有自己的色彩、閃光與雜訊性格，而且還在持續增加。拍下直閃夜晚，裝進 Pocket Roll；所有處理都在你的 iPhone 上完成。
 
 **描述**
 
@@ -365,8 +365,8 @@ Pocket CCD 讓朋友間的直閃回憶，真正像來自一台 2000 年代初的
 
 選一台口袋相機，構圖，然後按下快門。每台相機都會隨光線、曝光與閃光產生不同反應，擁有自己的色彩、雜訊、高光光暈、日期樣式和快門性格。
 
-• 四台性格鮮明的相機
-A7 · 暖調 2003 適合溫暖日常，A8 · 派對閃光 專注清脆直閃夜拍，C1 · 冷調銳利 呈現冷調早期數位色彩，N2 · 綠影顆粒 捕捉帶有顆粒感的無閃夜景。
+• 不斷增加的相機機身
+每台機身對光線、曝光與閃光的反應都不同，擁有各自的色彩、雜訊、高光光暈與日期樣式——從溫暖日常、直閃夜晚、冷調早期數位、顆粒無閃，到中性黑白。新機身在後續更新中陸續加入。
 
 • 為朋友的夜晚而生
 Flash Party 連拍並在本機推薦一張好照片；Flash Pair 與 Flash Sequence 保留所有原片，也把一個瞬間整理成可分享的組合。

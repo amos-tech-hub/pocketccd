@@ -33,6 +33,11 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var configurationRevision = 0
     // These are confined to the video delegate queue.
     private var renderedRevision = -1
+    private var frameGeometry: PreviewFrameGeometry?
+
+    var previewGeometry: PreviewFrameGeometry? {
+        lock.withLock { frameGeometry }
+    }
     private var balanceState = PreviewWhiteBalanceState()
     private var lastBalanceSampleTime: CFTimeInterval = 0
     private var lastMeteringTime: CFTimeInterval = 0
@@ -210,10 +215,12 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             iso: state.device.map { Double($0.iso) },
             allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked
         )
+        let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
+                                                       consistencyStrength: state.consistencyStrength)
         if now - lastBalanceSampleTime >= 0.25 || balanceState.value == nil {
             lastBalanceSampleTime = now
             _ = balanceState.update(target: conditions.allowsSceneWhiteBalance
-                ? CCDLook.sceneBlueGain(previewSource) : 1, at: now)
+                ? CCDLook.sceneBlueGain(stabilizedSource) : 1, at: now)
         }
         if now - lastMeteringTime >= 0.5, let device = state.device,
            let callback = state.meteringHandler,
@@ -223,11 +230,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             Task { @MainActor in callback(metering, id) }
         }
         let filtered = state.look.livePreview(
-            previewSource,
+            stabilizedSource,
             sensor: state.sensor,
             flashStrength: flash,
-            colorAnchor: state.colorAnchor,
-            consistencyStrength: state.consistencyStrength,
             balanceGain: balanceState.value,
             conditions: conditions
         )
@@ -235,6 +240,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             lock.withLock { frameDeliveryPending = false }
             return
         }
+        let geometry = PreviewFrameGeometry(sourceSize: orientedSource.extent.size,
+                                             aspectRatio: state.aspectRatio, focalCrop: state.focalCrop)
+        lock.withLock { frameGeometry = geometry }
         let renderMs = (CACurrentMediaTime() - t0) * 1000
         DispatchQueue.main.async { [weak self] in
             let handedOffMs = (CACurrentMediaTime() - t0) * 1000
