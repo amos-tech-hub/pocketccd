@@ -2429,6 +2429,50 @@
         }
       }
     },
+    "Color Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color Film"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彩色胶片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彩色膠片"
+          }
+        }
+      }
+    },
+    "COLOR FILM" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COLOR FILM"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彩色胶片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彩色膠片"
+          }
+        }
+      }
+    },
     "Completed Pocket Rolls will stay here." : {
       "localizations" : {
         "en" : {
@@ -7502,6 +7546,28 @@
         }
       }
     },
+    "Opens this archived roll" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this archived roll"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开这卷已归档的胶卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開這捲已歸檔的膠卷"
+          }
+        }
+      }
+    },
     "Original" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7521,28 +7587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原圖"
-          }
-        }
-      }
-    },
-    "Opens this archived roll" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens this archived roll"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开这卷已归档的胶卷"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開這捲已歸檔的膠卷"
           }
         }
       }
@@ -11620,6 +11664,28 @@
         }
       }
     },
+    "Street · Daylight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Street · Daylight"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街拍 · 日光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街拍 · 日光"
+          }
+        }
+      }
+    },
     "Street · Portrait" : {
       "localizations" : {
         "en" : {
@@ -11929,6 +11995,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目標：%@"
+          }
+        }
+      }
+    },
+    "Teal shadows, warm creamy highlights, wide film latitude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teal shadows, warm creamy highlights, wide film latitude"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青调暗部，奶油高光，宽广胶片宽容度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青調暗部，奶油高光，寬廣膠片寬容度"
           }
         }
       }

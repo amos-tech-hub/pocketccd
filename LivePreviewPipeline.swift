@@ -43,6 +43,11 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var lastMeteringTime: CFTimeInterval = 0
     private var meteringHandler: (@MainActor @Sendable (SceneMetering, String) -> Void)?
 
+    override init() {
+        super.init()
+        CCDLook.prewarmCubes()
+    }
+
     func update(device: AVCaptureDevice) {
         lock.withLock {
             self.device = device

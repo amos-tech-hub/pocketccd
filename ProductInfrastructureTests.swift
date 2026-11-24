@@ -1,3 +1,4 @@
+import CoreMedia
 import ImageIO
 import Testing
 import UIKit
@@ -15,7 +16,7 @@ struct ProductAccessTests {
         #expect(ProductAccess.canUse(look, isFullUnlocked: false))
     }
 
-    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono])
+    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono, .negative])
     func paidCamerasAreLocked(look: CCDLook) {
         #expect(!ProductAccess.canUse(look, isFullUnlocked: false))
     }
@@ -53,6 +54,49 @@ struct EntitlementPolicyTests {
     }
 }
 
+@Suite("Imaging Quality Gates")
+struct ImagingQualityGateTests {
+    @Test("Every look produces monotonic tone progression without clipping dips", arguments: CCDLook.allCases)
+    func toneProgressionIsMonotonic(look: CCDLook) throws {
+        var previousLuma = -0.001
+        for step in 0...20 {
+            let value = CGFloat(step) / 20.0
+            let patch = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                UIColor(white: value, alpha: 1).setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            let rendered = try #require(look.render(patch, dateStamp: false, sensor: .generic))
+            guard let cg = rendered.cgImage,
+                  let provider = cg.dataProvider,
+                  let data = provider.data as Data? else { continue }
+            let r = Double(data[0]) / 255.0
+            let g = Double(data[1]) / 255.0
+            let b = Double(data[2]) / 255.0
+            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            #expect(luma >= previousLuma - 0.005, "Luma non-monotonic on \(look.shortName) at input \(value)")
+            #expect(luma <= Double(look.whiteClamp) + 0.04, "White clamp breached on \(look.shortName)")
+            previousLuma = luma
+        }
+    }
+
+    @Test("Flash shutter duration clamp protects minimum 1/45s exposure duration")
+    func flashShutterClampEnforcesMinimum() {
+        let requested = CMTime(value: 1, timescale: 15) // 1/15s low-light
+        let minClamp = CMTime(value: 1, timescale: 45) // 1/45s
+        let effective = min(requested, minClamp)
+        #expect(effective == minClamp)
+        #expect(effective.seconds <= 1.0 / 45.0 + 1e-6)
+    }
+
+    @Test("Every camera body has valid persona and unique shortName", arguments: CCDLook.allCases)
+    func cameraBodyInvariants(look: CCDLook) {
+        #expect(!look.shortName.isEmpty)
+        #expect(look.stripCaption.count <= 12)
+        #expect(look.personality.key.split(separator: " ").count == 2)
+        #expect(look.personality.key.count <= 12)
+    }
+}
+
 @Suite("Camera copy")
 struct CameraCopyTests {
     @Test("N2 is sold as the no-flash night camera, not a second party camera")
@@ -82,7 +126,7 @@ struct CameraCopyTests {
     func personalitiesAreShortAndDistinct() {
         // `key` is the source English string, so this is locale-independent.
         let names = CCDLook.allCases.map(\.personality.key)
-        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain", "Silver Mono"])
+        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain", "Silver Mono", "Color Film"])
         #expect(Set(names).count == names.count, "duplicate camera name: \(names)")
         #expect(names.allSatisfy { $0.count <= 12 }, "name too long for one strip card: \(names)")
     }

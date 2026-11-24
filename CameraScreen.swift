@@ -31,6 +31,7 @@ struct CameraScreen: View {
     @AppStorage("delayedRollEnabled") private var delayedRollEnabled = false
     @AppStorage("sensorFingerprintEnabled") private var sensorFingerprintEnabled = true
     @AppStorage("shutterSoundEnabled") private var shutterSoundEnabled = true
+    @AppStorage("vintageLcdPreviewEnabled") private var vintageLcdPreviewEnabled = false
     @AppStorage("selfieFillLightEnabled") private var selfieFillLightEnabled = false
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
     @State private var captureResult: CaptureResult?
@@ -196,6 +197,7 @@ struct CameraScreen: View {
             }
             updateGestureDetection()
             camera.previewPipeline.update(sensorFingerprintEnabled: sensorFingerprintEnabled)
+            camera.previewPipeline.update(focalCrop: CGFloat(focalLengthRaw) / 35.0)
             pairedCapture.onRemoteShutter = { beginPairedCapture() }
             if !hasSeenCaptureGuide {
                 Task { @MainActor in
@@ -208,6 +210,9 @@ struct CameraScreen: View {
         .onChange(of: timerMode) { _, _ in updateGestureDetection() }
         .onChange(of: sensorFingerprintEnabled) { _, enabled in
             camera.previewPipeline.update(sensorFingerprintEnabled: enabled)
+        }
+        .onChange(of: focalLengthRaw) { _, focal in
+            camera.previewPipeline.update(focalCrop: CGFloat(focal) / 35.0)
         }
         .onChange(of: purchaseStore.isFullUnlocked) { _, unlocked in
             // A refund or a family-sharing revoke removes the entitlement while
@@ -364,6 +369,7 @@ struct CameraScreen: View {
             dateStampEnabled: dateStampEnabled,
             dateStampFormat: dateStampFormat,
             focalCrop: CGFloat(focalLengthRaw) / 35.0,
+            vintageLcdPreviewEnabled: vintageLcdPreviewEnabled,
             isTrial: isTrialLook,
             onFocus: focus,
             onZoom: camera.adjustZoom,
@@ -563,7 +569,7 @@ struct CameraScreen: View {
         guard !rollIsFullInsteadOfCapture() else { return }
         isProcessingCapture = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        ShutterSoundPlayer.shared.play(for: selectedLook)
+        ShutterSoundPlayer.shared.play(for: selectedLook, flashed: camera.flashMode == .on || displayedFlashMode == .on)
         withAnimation(.easeOut(duration: 0.08)) { shutterFlash = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(90))
@@ -1109,6 +1115,7 @@ private struct CameraViewport: View {
     let dateStampEnabled: Bool
     let dateStampFormat: DateStampFormat
     let focalCrop: CGFloat
+    let vintageLcdPreviewEnabled: Bool
     let isTrial: Bool
     let onFocus: (CGPoint, CGPoint) -> Void
     let onZoom: (CGFloat) -> Void
@@ -1163,6 +1170,7 @@ private struct CameraViewport: View {
                     // are supposed to be framing.
                     ZStack {
                         if gridEnabled { CompositionGrid() }
+                        if vintageLcdPreviewEnabled { VintageLcdScanlineOverlay() }
                         Rectangle().stroke(.white.opacity(0.16), lineWidth: 0.5)
                         ViewfinderCorners()
                         if isTrial {
@@ -1257,6 +1265,26 @@ private struct CompositionGrid: View {
                 }
             }
             .stroke(.white.opacity(0.3), lineWidth: 0.6)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct VintageLcdScanlineOverlay: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Canvas { context, size in
+                let spacing: CGFloat = 3.0
+                var y: CGFloat = 0
+                while y < size.height {
+                    let path = Path { p in
+                        p.move(to: CGPoint(x: 0, y: y))
+                        p.addLine(to: CGPoint(x: size.width, y: y))
+                    }
+                    context.stroke(path, with: .color(.black.opacity(0.12)), lineWidth: 0.5)
+                    y += spacing
+                }
+            }
         }
         .allowsHitTesting(false)
     }
@@ -2163,6 +2191,7 @@ private struct CameraSettingsView: View {
     @Bindable var purchaseStore: PurchaseStore
     @AppStorage(LocationTagger.enabledKey) private var locationTaggingEnabled = false
     @AppStorage("halationLevel") private var halationLevel = 2
+    @AppStorage("vintageLcdPreviewEnabled") private var vintageLcdPreviewEnabled = false
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = false
     let onDualMemory: () -> Void
     let onPairedCapture: () -> Void
@@ -2203,6 +2232,8 @@ private struct CameraSettingsView: View {
                     .padding(.top, 4)
                     SettingsGroup("CAMERA", symbol: "viewfinder") {
                         SettingsToggleRow("Composition grid", symbol: "grid", isOn: $gridEnabled)
+                        SettingsDivider()
+                        SettingsToggleRow("2.5″ CCD LCD Preview", symbol: "tv", isOn: $vintageLcdPreviewEnabled)
                         SettingsDivider()
                         SettingsToggleRow("Date stamp", symbol: "calendar", isOn: $dateStampEnabled)
                         SettingsDivider()
@@ -2821,6 +2852,8 @@ enum CameraTheme {
             Color(red: 0.96, green: 0.42, blue: 0.62)
         case .silver:
             Color(white: 0.84)
+        case .teal:
+            Color(red: 0.18, green: 0.72, blue: 0.70)
         }
     }
 }

@@ -988,26 +988,31 @@ struct SensorPassportView: View {
 
     private var shadowResponse: String {
         switch look { case .amber: "Warm amber drift"; case .party: "Neutral flash falloff"; case .chrome: "Cool cyan crunch"; case .night: "Green-magenta noise"
+        case .negative: "Teal base shadow lift"
         case .mono: String(localized: "Neutral silver shadows")
         }
     }
     private var highlightResponse: String {
         switch look { case .amber: "Soft warm bloom"; case .party: "Clipped white core"; case .chrome: "Fast channel clip"; case .night: "Soft clip, glowing halos"
+        case .negative: "Creamy highlight shoulder"
         case .mono: String(localized: "Soft silver shoulder")
         }
     }
     private var bandingResponse: String {
         switch look { case .amber: "Low"; case .party: "Medium"; case .chrome: "Medium"; case .night: "Visible at night"
+        case .negative: "Fine film grain"
         case .mono: String(localized: "Fine neutral grain")
         }
     }
     private var jpegResponse: String {
         switch look { case .amber: "Soft family compact"; case .party: "Direct-flash party compact"; case .chrome: "Crisp budget CCD"; case .night: "Noisy night compact"
+        case .negative: "Negative film stock compact"
         case .mono: String(localized: "Silver monochrome compact")
         }
     }
     private var whiteBalanceResponse: String {
         switch look { case .amber: "Warm skin bias"; case .party: "Neutral flash bias"; case .chrome: "Cool daylight bias"; case .night: "Green shadow bias"
+        case .negative: "Subtle cyan-teal bias"
         case .mono: String(localized: "Neutral monochrome")
         }
     }

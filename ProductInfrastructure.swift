@@ -618,7 +618,11 @@ private struct LookPreviewCard: View {
                 colors: [Color(red: 0.88, green: 0.36, blue: 0.58), Color(red: 0.06, green: 0.10, blue: 0.09)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
-
+        case .negative:
+            LinearGradient(
+                colors: [Color(red: 0.22, green: 0.78, blue: 0.72), Color(red: 0.08, green: 0.24, blue: 0.28)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
         case .mono:
             LinearGradient(colors: [Color(white: 0.88), Color(white: 0.12)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)

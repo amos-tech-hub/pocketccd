@@ -50,7 +50,7 @@ struct CapturedPhoto {
 
 /// Archived alongside the original, never embedded in the user's photo UI.
 struct CaptureExposureDiagnostics: Codable, Sendable, Equatable {
-    static let policyRevision = "system-flash-actual-exif-20261122-v5"
+    static let policyRevision = "flash-clamp-45s-20261124-v6"
     let policyRevision: String
     let appVersion: String
     let appBuild: String
@@ -335,25 +335,54 @@ final class CameraController: NSObject {
             || (settings.flashMode == .auto && photoOutput.isFlashScene)
         settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
                                                                          hardwareFlash: expectsFlash)
-        // Hardware-flash stills ignored both AE ceilings and custom shutter
-        // settings in the verified corpus. Use system flash metering and keep
-        // actual EXIF evidence rather than delaying/failing on a false promise.
+
+        var flashLimitApplied = false
+        var requestedMaxSeconds: Double? = nil
+        let targetMaxShutter = CMTime(value: 1, timescale: 45)
+
+        if expectsFlash, !proModeEnabled, let device = activeInput?.device,
+           device.isExposureModeSupported(.continuousAutoExposure) {
+            do {
+                try device.lockForConfiguration()
+                if device.activeFormat.maxExposureDuration >= targetMaxShutter {
+                    device.activeMaxExposureDuration = targetMaxShutter
+                    flashLimitApplied = true
+                    requestedMaxSeconds = CMTimeGetSeconds(targetMaxShutter)
+                }
+                device.unlockForConfiguration()
+            } catch { }
+        }
+
         try Task.checkCancellation()
         let before = await exposureState()
         var result = try await requestPhoto(settings)
         let after = await exposureState()
+
+        if flashLimitApplied, let device = activeInput?.device {
+            do {
+                try device.lockForConfiguration()
+                device.activeMaxExposureDuration = CMTime.invalid
+                device.unlockForConfiguration()
+            } catch { }
+        }
+
         let actual = result.originalData.flatMap(OriginalFrameExposure.read)
+        let honored = actual.flatMap { exposure in
+            exposure.shutterSeconds.flatMap { shutter in
+                requestedMaxSeconds.map { shutter <= ($0 * 1.08) }
+            }
+        }
         result.diagnostics = CaptureExposureDiagnostics(
             policyRevision: CaptureExposureDiagnostics.policyRevision,
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             appBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
             requestedFlash: ShootingIdentity.flashToken(settings.flashMode),
             prioritization: settings.photoQualityPrioritization == .speed ? "speed" : "quality",
-            manualExposure: proModeEnabled, flashLimitApplied: false, requestedMaximumSeconds: nil,
+            manualExposure: proModeEnabled, flashLimitApplied: flashLimitApplied, requestedMaximumSeconds: requestedMaxSeconds,
             before: before, after: after,
-            exposureStrategy: proModeEnabled ? "user-manual" : "system-auto",
+            exposureStrategy: proModeEnabled ? "user-manual" : (flashLimitApplied ? "flash-clamped-auto" : "system-auto"),
             requestedISO: proModeEnabled ? manualISO : nil, actualExposure: actual,
-            requestedShutterHonored: nil)
+            requestedShutterHonored: honored)
         return result
     }
 
@@ -1463,13 +1492,15 @@ final class ShutterSoundPlayer {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private var buffers: [CCDLook: AVAudioPCMBuffer] = [:]
+    private var flashBuffers: [CCDLook: AVAudioPCMBuffer] = [:]
     private var prepared = false
 
-    func play(for look: CCDLook) {
+    func play(for look: CCDLook, flashed: Bool = false) {
         let enabled = UserDefaults.standard.object(forKey: "shutterSoundEnabled") as? Bool ?? true
         guard enabled else { return }
         prepareIfNeeded()
-        guard let buffer = buffers[look] else { return }
+        let buffer = flashed ? (flashBuffers[look] ?? buffers[look]) : buffers[look]
+        guard let buffer else { return }
         if !engine.isRunning {
             // A Pocket Moment may have deactivated the shared session.
             try? AVAudioSession.sharedInstance().setActive(true)
@@ -1492,7 +1523,34 @@ final class ShutterSoundPlayer {
         try? engine.start()
         for look in CCDLook.allCases {
             buffers[look] = Self.makeBuffer(for: look, format: format)
+            flashBuffers[look] = Self.makeFlushedBuffer(for: look, format: format)
         }
+    }
+
+    private static func makeFlushedBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard let base = makeBuffer(for: look, format: format) else { return nil }
+        let sampleRate = format.sampleRate
+        let whineDuration = 0.28
+        let totalDuration = Double(base.frameLength) / sampleRate + whineDuration
+        let frameCount = AVAudioFrameCount(totalDuration * sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let outChannel = buffer.floatChannelData?[0],
+              let baseChannel = base.floatChannelData?[0] else { return base }
+        buffer.frameLength = frameCount
+        let baseCount = Int(base.frameLength)
+        for i in 0..<baseCount {
+            outChannel[i] = baseChannel[i]
+        }
+        // Synthesise retro capacitor charge whine rising in pitch from 2400 Hz to 7200 Hz
+        for i in baseCount..<Int(frameCount) {
+            let t = Double(i - baseCount) / sampleRate
+            let normalized = t / whineDuration
+            let freq = 2400.0 + 4800.0 * (normalized * normalized)
+            let envelope = sin(normalized * .pi) * 0.14
+            let whine = Float(sin(2 * .pi * freq * t) * envelope)
+            outChannel[i] = whine
+        }
+        return buffer
     }
 
     private static func makeBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
@@ -1503,7 +1561,7 @@ final class ShutterSoundPlayer {
         case .party: (frequency, duration, decay) = (286, 0.062, 58)
         case .chrome: (frequency, duration, decay) = (332, 0.078, 46)
         case .night: (frequency, duration, decay) = (154, 0.135, 26)
-
+        case .negative: (frequency, duration, decay) = (220, 0.095, 38)
         case .mono: (frequency, duration, decay) = (246, 0.085, 42)
         }
         let sampleRate = format.sampleRate
