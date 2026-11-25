@@ -736,8 +736,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             // Ricoh GR Digital Moriyama high-contrast B&W: deep dramatic blacks, sparkling silver midtones.
             knots = [(0.0, 0.012), (0.28, 0.135), (0.52, 0.57), (0.76, 0.91), (1.0, 0.995)]
         case .negative:
-            // Contax T3 + Portra 400 (Gloam T3 calibrated): velvety matte film toe (~15–22/255), dense film midtones, open highlights.
-            knots = [(0.0, 0.042), (0.28, 0.185), (0.54, 0.50), (0.80, 0.83), (1.0, 0.985)]
+            // Contax T3 + Portra 400: lifted velvety film toe (~42–46/255), clean open highlights (~240/255).
+            knots = [(0.0, 0.068), (0.28, 0.22), (0.54, 0.56), (0.80, 0.86), (1.0, 0.99)]
         }
 
         var values = [Float]()
@@ -803,18 +803,18 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
                     switch look {
                     case .amber:
-                        // Canon PowerShot A70 / U2: clean neutral walls, rich sunlit golden-peach skin (R+G, -B), iconic cyan-turquoise sky.
+                        // Canon PowerShot A70 / U2: clean neutral walls, warm sunlit-peach skin without yellow cast, restrained cyan-blue sky.
                         let warmSkin = (midW + highW * 0.72) * warmGate
-                        sr += warmSkin * 0.038 + midW * 0.005 + shadowW * 0.004
-                        sg += warmSkin * 0.025 + midW * 0.002
-                        sb += -(warmSkin * 0.064 + midW * 0.009 + shadowW * 0.006)
-                        // Cyan-turquoise sky shift
-                        sg += skyGate * 0.080
-                        sr -= skyGate * 0.026
-                        // Warm sunlit foliage
-                        sr += foliageGate * 0.020
-                        sg += foliageGate * 0.012
-                        sb -= foliageGate * 0.018
+                        sr += warmSkin * 0.022 + midW * 0.005 + shadowW * 0.004
+                        sg += warmSkin * 0.014 + midW * 0.002
+                        sb += -(warmSkin * 0.034 + midW * 0.009 + shadowW * 0.006)
+                        // Restrained cyan-turquoise sky shift (avoids pushing blue sky -32° into green-cyan)
+                        sg += skyGate * 0.044
+                        sr -= skyGate * 0.014
+                        // Gently warmed foliage
+                        sr += foliageGate * 0.010
+                        sg += foliageGate * 0.008
+                        sb -= foliageGate * 0.008
 
                     case .party:
                         // Canon IXUS direct flash: hard shadow drop-off, crisp xenon white-warm core, punchy colors.
@@ -825,42 +825,46 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                         sr += highW * colorGate * 0.020
                         sg += highW * colorGate * 0.010
                         // Slight turquoise sky retention if used outdoors
-                        sg += skyGate * 0.045
+                        sg += skyGate * 0.032
 
                     case .chrome:
-                        // Sony Cyber-shot: cool cobalt-cyan shadows, crisp icy porcelain highlights.
-                        sr += -(shadowW * 0.024 + highW * 0.012)
-                        sg += shadowW * 0.007 + highW * 0.005
-                        sb += shadowW * 0.042 + highW * 0.024
-                        // Electric blue skies & cool emerald foliage
-                        sb += skyGate * 0.040 + foliageGate * 0.028
-                        sg += skyGate * 0.022
+                        // Sony Cyber-shot W1: crisp contrast, cool cobalt-cyan shadows & porcelain highlights,
+                        // with red-hue protection so pure reds stay punchy W1 red instead of drifting magenta.
+                        let redGate = smoothstep(0.05, 0.22, sr - max(sg, sb))
+                        sr += -(shadowW * 0.018 + highW * 0.008) + redGate * 0.028
+                        sg += shadowW * 0.006 + highW * 0.004 + redGate * 0.014
+                        sb += shadowW * 0.032 + highW * 0.018 - redGate * 0.044
+                        // Punchy cobalt skies & crisp foliage
+                        sb += skyGate * 0.034 + foliageGate * 0.014
+                        sg += skyGate * 0.016
 
                     case .night:
-                        // Fujifilm FinePix F30: unmistakable emerald/cyan-green shadows & cinema atmosphere + amber sodium lights.
-                        sr += -shadowW * 0.026 - midW * 0.014 + highW * colorGate * 0.020
-                        sg += shadowW * 0.036 + midW * 0.016 + highW * colorGate * 0.010
-                        sb += shadowW * 0.005 + midW * 0.004 - highW * colorGate * 0.020
+                        // Fujifilm FinePix F30: cinema emerald/cyan-green locked to shadows so faces stay clean F30 neutral,
+                        // plus rich amber-gold sodium streetlamps in highlights.
+                        let nonWarmMid = midW * (1.0 - warmGate)
+                        sr += -shadowW * 0.028 - nonWarmMid * 0.006 + highW * colorGate * 0.016
+                        sg += shadowW * 0.036 + nonWarmMid * 0.008 + highW * colorGate * 0.008
+                        sb += shadowW * 0.006 + nonWarmMid * 0.002 - highW * colorGate * 0.016
                         // Sodium streetlamps glow rich amber-gold
-                        sr += warmGate * highW * 0.036
+                        sr += warmGate * highW * 0.038
                         sg += warmGate * highW * 0.016
-                        sb -= warmGate * highW * 0.030
+                        sb -= warmGate * highW * 0.032
 
                     case .negative:
-                        // Contax T3 + Portra 400 (Gloam T3 calibrated): clean cool-neutral matte walls (B >= G >= R),
-                        // rich deep golden-bronze skin (strong warmGate -B), clean charcoal-teal shadows (zero purple), deep emerald greens.
-                        let deepShadowDesat = (1.0 - smoothstep(0.0, 0.18, y1)) * 0.65
+                        // Contax T3 + Portra 400: clean neutral walls, warm-peach skin (not yellow),
+                        // classic film cyan sky and cool emerald foliage.
+                        let deepShadowDesat = (1.0 - smoothstep(0.0, 0.16, y1)) * 0.55
                         sr = sr + (y1 - sr) * deepShadowDesat
                         sg = sg + (y1 - sg) * deepShadowDesat
                         sb = sb + (y1 - sb) * deepShadowDesat
-                        let skinWarm = (midW + highW * 0.75) * warmGate
-                        sr += -shadowW * 0.004 + skinWarm * 0.042
-                        sg += shadowW * 0.006 + skinWarm * 0.022
-                        sb += shadowW * 0.002 - skinWarm * 0.084
-                        // Deep cinematic emerald foliage & classic film cyan sky
-                        sr -= foliageGate * 0.020
-                        sg += foliageGate * 0.016 + skyGate * 0.060
-                        sb += foliageGate * 0.026
+                        let skinWarm = (midW + highW * 0.72) * warmGate
+                        sr += -shadowW * 0.003 + skinWarm * 0.022
+                        sg += shadowW * 0.004 + skinWarm * 0.012
+                        sb += shadowW * 0.002 - skinWarm * 0.034
+                        // Portra-calibrated cool emerald foliage & cyan sky
+                        sr -= foliageGate * 0.034
+                        sg += foliageGate * 0.024 + skyGate * 0.056
+                        sb += foliageGate * 0.042
 
                     case .mono:
                         // Ricoh GR Digital: pure neutral silver monochrome (tone curve already provides dramatic contrast).
@@ -1652,8 +1656,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     private var saturation: Double {
-        switch self { case .amber: 1.28; case .party: 1.26; case .chrome: 1.08; case .night: 1.06
-        case .negative: 1.18
+        switch self { case .amber: 1.28; case .party: 1.36; case .chrome: 1.18; case .night: 1.18
+        case .negative: 1.24
         case .mono: 0
         }
     }
@@ -1681,7 +1685,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     private var brightness: Double {
-        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.0; case .night: -0.015
+        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.0; case .night: 0.0
         case .negative: 0.0
         case .mono: 0
         }
@@ -1693,17 +1697,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         switch self {
         case .amber: flashed ? 6080 : 5820
         case .party: flashed ? 6400 : 6250
-        case .chrome: 7600
-        case .night: 7000
-        case .negative: 6700
+        case .chrome: 7150
+        case .night: 6750
+        case .negative: 6550
         case .mono: 6500
         }
     }
 
     private var tint: CGFloat {
         // In Core Image CITemperatureAndTint: positive = green, negative = magenta.
-        switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 9
-        case .negative: 3
+        switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 3
+        case .negative: 1
         case .mono: 0
         }
     }
@@ -1773,17 +1777,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     var whiteClamp: CGFloat {
-        switch self { case .amber: 0.985; case .party: 0.985; case .chrome: 0.94; case .night: 0.985
-        case .negative: 0.985
-        case .mono: 0.985
+        switch self { case .amber: 0.968; case .party: 0.968; case .chrome: 0.94; case .night: 0.968
+        case .negative: 0.968
+        case .mono: 0.968
         }
     }
 
     /// Film density exposure offsets: gentle sculptural density that preserves
     /// night-sky detail and specular sparkle (no 1.5-stop dark crush).
     private var exposureEV: Double {
-        switch self { case .amber: 0.0; case .party: -0.06; case .chrome: -0.04; case .night: -0.10
-        case .negative: -0.18
+        switch self { case .amber: 0.0; case .party: -0.06; case .chrome: -0.04; case .night: -0.04
+        case .negative: -0.04
         case .mono: -0.08
         }
     }

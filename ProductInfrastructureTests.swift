@@ -2176,6 +2176,20 @@ struct LookRenderCheck {
             }
         }
     }
+
+    @Test("Render calibration ColorChecker with every look")
+    func renderColorCheckerCalibration() async throws {
+        let inputURL = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/calibration/previews/colorchecker-ref.png")
+        guard let data = try? Data(contentsOf: inputURL), let image = UIImage(data: data) else { return }
+        let outDir = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/calibration/previews/rendered")
+        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        for look in CCDLook.allCases {
+            guard let rendered = look.render(image, dateStamp: false, sensor: .generic) else { continue }
+            let url = outDir.appendingPathComponent("\(look.shortName)-colorchecker-ref.png")
+            try rendered.pngData()?.write(to: url)
+            print("CALIBRATION_RENDERED \(url.path)")
+        }
+    }
 }
 
 @Suite("N2 skin calibration")
