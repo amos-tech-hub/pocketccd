@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#141412;color:#f1f0e9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:56px 56px 48px;width:1560px}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid rgba(241,240,233,.16);padding-bottom:20px}
+  h1{font-size:30px;letter-spacing:-.02em;font-weight:700}
+  h1 s{text-decoration:none;color:#f0ad3d}
+  .meta{font-size:11px;letter-spacing:.08em;color:rgba(241,240,233,.42);text-align:right;line-height:1.8}
+  .row{display:grid;grid-template-columns:repeat(3,1fr);gap:44px;margin-top:40px}
+  .col{display:flex;flex-direction:column;gap:18px}
+  .lab{display:flex;align-items:baseline;gap:10px}
+  .lab b{font:700 13px ui-monospace,Menlo,monospace;color:#f0ad3d;letter-spacing:.06em}
+  .lab h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .shot{width:100%;aspect-ratio:430/932;border:1px solid rgba(241,240,233,.14);overflow:hidden;background:#000}
+  .shot img{display:block;width:100%}
+  .claim{font-size:14px;line-height:1.62;color:rgba(241,240,233,.86)}
+  ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  li{font-size:12px;line-height:1.55;color:rgba(241,240,233,.56);padding-left:13px;position:relative}
+  li:before{content:"";position:absolute;left:0;top:7px;width:5px;height:1px;background:rgba(240,173,61,.8)}
+  .risk{font-size:11px;line-height:1.55;color:rgba(241,240,233,.36);border-top:1px solid rgba(241,240,233,.1);padding-top:10px}
+  .risk b{color:rgba(241,240,233,.6);font-weight:600}
+  footer{margin-top:36px;border-top:1px solid rgba(241,240,233,.16);padding-top:16px;display:flex;justify-content:space-between;font-size:11px;color:rgba(241,240,233,.34);letter-spacing:.06em}
+</style>
+</head>
+<body>
+<header>
+  <h1>PocketCCD · 首页三方向 <s>／</s> 让第一屏自己说服人</h1>
+  <div class="meta mono">430 × 932 pt · iPhone 17 Pro<br>样片＝本 App 管线渲出的同一张夜间原片<br>机身＝App 内真机素材</div>
+</header>
+
+<div class="row">
+  <div class="col">
+    <div class="lab"><b>A</b><h2>打开就是相机</h2></div>
+    <div class="shot"><img src="A-viewfinder.png" alt=""></div>
+    <div class="claim">没有引导页。一进来就是取景框，画面已经是成片，8 台机身横在下面随手换。</div>
+    <ul>
+      <li>0 步进入拍摄：把「继续」换成快门，取消三页说明</li>
+      <li>「立刻能拍」是相机类 App 的第一卖点</li>
+      <li>机身条压在灯光上，视觉本身就是产品</li>
+    </ul>
+    <div class="risk"><b>代价：</b>没有一句话说清「8 台机身」是什么，靠用户自己滑；对不爱探索的人偏静。</div>
+  </div>
+
+  <div class="col">
+    <div class="lab"><b>B</b><h2>一张照片，八种性格</h2></div>
+    <div class="shot"><img src="B-proof.png" alt=""></div>
+    <div class="claim">同一张夜景切成三块，左边 A7 暖、中间 N2 绿、右边 M1 银盐。一句话把「不是滤镜」证明掉。</div>
+    <ul>
+      <li>用结果说话：三块并排，差异一眼可见，不用解释</li>
+      <li>直接对准竞品痛点（滤镜＝调色板 vs 机身＝性格）</li>
+      <li>一个 CTA 就够：用 A7 拍第一张</li>
+    </ul>
+    <div class="risk"><b>代价：</b>仍是引导页，多一次点击才到取景框；要随包多带一组样片。</div>
+  </div>
+
+  <div class="col">
+    <div class="lab"><b>C</b><h2>先挑一台相机</h2></div>
+    <div class="shot"><img src="C-cabinet.png" alt=""></div>
+    <div class="claim">8 台真机机身摆成柜子，选中的那台亮起，配一句性格和一张它拍的样片。</div>
+    <ul>
+      <li>把「收藏 8 台机身」这件事摆在门口，最像商品</li>
+      <li>真机机身素材是最贵的资产，这里用满</li>
+      <li>选中即有样片，直接导出付费动机</li>
+    </ul>
+    <div class="risk"><b>代价：</b>信息最密，首屏要读字；机身缩略图小，远看像图鉴。</div>
+  </div>
+</div>
+
+<footer>
+  <span>另外三个备选：D 一天一卷（Pocket Roll 时间轴当首页）· E 样片墙（别人的成片滑流）· F 开箱动画（把机身装进卡槽）</span>
+  <span class="mono">REF · 2026-11-25</span>
+</footer>
+</body>
+</html>

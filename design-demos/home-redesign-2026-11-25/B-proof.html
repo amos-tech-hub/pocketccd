@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#191919;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+  .phone{position:relative;width:430px;height:932px;overflow:hidden;background:#0a0a08;color:#f1f0e9}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  .status{height:54px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 6px;font-size:15px;font-weight:600}
+  .status .right{display:flex;align-items:center;gap:6px}
+  .batt{width:25px;height:12px;border:1px solid rgba(241,240,233,.5);border-radius:3.5px;position:relative}
+  .batt:after{content:"";position:absolute;inset:1.6px;width:58%;background:#f1f0e9;border-radius:2px}
+
+  .brandrow{display:flex;align-items:center;justify-content:space-between;padding:12px 24px 14px}
+  .brandrow .b{font-size:9px;font-weight:700;letter-spacing:.24em}
+  .brandrow .n{font-size:9px;font-weight:700;letter-spacing:.16em;color:rgba(241,240,233,.4)}
+
+  /* one exposure, three bodies: each panel is a slice of the same 430-wide frame */
+  .proof{display:flex;height:392px;background:#000}
+  .panel{flex:1;position:relative;background-repeat:no-repeat;background-size:430px 932px}
+  .p1{background-image:url(assets/full-A7.jpg);background-position:0 -352px}
+  .p2{background-image:url(assets/full-N2.jpg);background-position:-143.4px -352px}
+  .p3{background-image:url(assets/full-M1.jpg);background-position:-286.8px -352px}
+  .panel+.panel{border-left:1px solid rgba(10,10,8,.9)}
+  .tag{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 12px;display:flex;align-items:center;gap:6px;
+    background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.86))}
+  .tag i{width:6px;height:6px;border-radius:50%}
+  .tag b{font-size:10px;font-weight:700;letter-spacing:.1em}
+  .tag span{font-size:9px;letter-spacing:.02em;color:rgba(241,240,233,.62);margin-left:auto}
+
+  .proofcap{display:flex;align-items:center;justify-content:space-between;padding:9px 24px 0;font-size:9px;letter-spacing:.14em;color:rgba(241,240,233,.32)}
+
+  .copy{padding:24px 24px 0}
+  .copy h1{font-size:33px;line-height:1.2;font-weight:700;letter-spacing:-.03em}
+  .copy h1 em{font-style:normal;color:#f0ad3d}
+  .copy p{margin-top:13px;font-size:12.5px;line-height:1.7;color:rgba(241,240,233,.56);max-width:326px}
+
+  .facts{display:flex;margin:22px 24px 0;border-top:1px solid rgba(241,240,233,.12);padding-top:13px;gap:0}
+  .fact{flex:1}
+  .fact+.fact{border-left:1px solid rgba(241,240,233,.12);padding-left:13px}
+  .fact b{display:block;font-size:11px;font-weight:700;letter-spacing:.02em}
+  .fact span{display:block;margin-top:4px;font-size:8.5px;letter-spacing:.08em;color:rgba(241,240,233,.32)}
+
+  .bottom{position:absolute;left:0;right:0;bottom:0;padding:0 24px 16px}
+  .dots{display:flex;align-items:center;gap:5px;margin-bottom:14px}
+  .dots i{width:20px;height:2px;background:#f0ad3d}
+  .dots s{width:7px;height:2px;background:rgba(241,240,233,.22)}
+  .cta{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;background:#f0ad3d;color:#141410;font-size:14px;font-weight:700;letter-spacing:.06em}
+  .cta svg{width:15px;height:15px;stroke:#141410;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .fine{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:11px;font-size:9px;letter-spacing:.1em;color:rgba(241,240,233,.3)}
+  .fine i{width:3px;height:3px;border-radius:50%;background:rgba(241,240,233,.24)}
+  .home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:139px;height:5px;border-radius:3px;background:rgba(241,240,233,.42)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status">
+    <span>22:25</span>
+    <div class="right">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="#f1f0e9"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#f1f0e9" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.6 6.9a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1" fill="#f1f0e9" stroke="none"/></svg>
+      <div class="batt"></div>
+    </div>
+  </div>
+
+  <div class="brandrow">
+    <div class="b mono">POCKET CCD</div>
+    <div class="n mono">一台相机 · 一种颜色</div>
+  </div>
+
+  <div class="proof">
+    <div class="panel p1"><div class="tag"><i style="background:#f0ad3d"></i><b class="mono">A7</b><span>暖 2003</span></div></div>
+    <div class="panel p2"><div class="tag"><i style="background:#57d6a6"></i><b class="mono">N2</b><span>绿颗粒</span></div></div>
+    <div class="panel p3"><div class="tag"><i style="background:#d8d8d2"></i><b class="mono">M1</b><span>银盐黑白</span></div></div>
+  </div>
+  <div class="proofcap mono"><span>同一张照片 · 只换了机身</span><span>22:04 夜</span></div>
+
+  <div class="copy">
+    <h1>一张照片，<br><em>八种性格。</em></h1>
+    <p>不是套滤镜。选一台机身，取景框、快门、成片就用同一套颜色——按下之前已经看得见结果。</p>
+  </div>
+
+  <div class="facts">
+    <div class="fact"><b>8 台机身</b><span class="mono">CCD 性格各不相同</span></div>
+    <div class="fact"><b>2 台免费</b><span class="mono">其余一次买断</span></div>
+    <div class="fact"><b>本地处理</b><span class="mono">不上传 · 无账号</span></div>
+  </div>
+
+  <div class="bottom">
+    <div class="dots"><i></i><s></s><s></s></div>
+    <div class="cta">用 A7 拍第一张
+      <svg viewBox="0 0 24 24"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+    </div>
+    <div class="fine"><span>进去就能拍</span><i></i><span>随时跳过</span></div>
+  </div>
+
+  <div class="home"></div>
+</div>
+</body>
+</html>

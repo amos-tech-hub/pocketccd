@@ -1,152 +1,108 @@
 {
-  "locale": "en",
-  "canvases": {
-    "header": [
-      3840,
-      1646
-    ],
-    "search": [
-      1920,
-      1280
-    ],
-    "iphone": [
-      1206,
-      2622
-    ],
-    "duo-outer": [
-      1398,
-      2034
-    ],
-    "duo-inner": [
-      2853,
-      2007
-    ],
-    "ipad": [
-      2064,
-      2752
-    ]
-  },
-  "assets": [
-    {
-      "slot": "header",
-      "path": "creative/header-3840x1646.png",
-      "width": 3840,
-      "height": 1646,
-      "mode": "RGB",
-      "sha256": "3d50ae74ebdd847a3a382b373da3143a7c07d5499df0e6ab89eccb3816d47c74",
-      "title": "Keep the night.",
-      "subtitle": "Pocket cameras · one honest memory",
-      "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
-    },
-    {
-      "slot": "header",
-      "path": "creative/header-3840x1646.jpg",
-      "width": 3840,
-      "height": 1646,
-      "mode": "RGB",
-      "sha256": "f7bd8dce8de6b5f697a62e29596883d3bb8e80e130fe570202f44784c4d71783",
-      "title": "Keep the night.",
-      "subtitle": "Pocket cameras · one honest memory",
-      "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
-    },
-    {
-      "slot": "search",
-      "path": "creative/search-1920x1280.png",
-      "width": 1920,
-      "height": 1280,
-      "mode": "RGB",
-      "sha256": "ceb1d2363246d6975888231a9b5f9de6b7494cc12df1731d8d457e8e30ea5d6f",
-      "title": "Pocket CCD",
-      "subtitle": "A real little digital camera",
-      "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
-    },
-    {
-      "slot": "search",
-      "path": "creative/search-1920x1280.jpg",
-      "width": 1920,
-      "height": 1280,
-      "mode": "RGB",
-      "sha256": "833d05113e993f5bb6068ab3234aabba661f5208654889ccea84b664e5576148",
-      "title": "Pocket CCD",
-      "subtitle": "A real little digital camera",
-      "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/01-result.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "ceae3f5cdac4e5d2188f926adb0e121930a24b3a1a7c6e38f9a48623e9e412a2",
-      "title": "Keep the night",
-      "subtitle": "Direct flash that feels like a real pocket camera",
-      "visual": "A8 finished direct-flash result; the photo is the focus and the result controls remain visibly real."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/02-camera.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "dfb11d65b5e46cba895432dd6403367ab2f56bc4e1453799e98a20fb321c8fc7",
-      "title": "Pick your camera",
-      "subtitle": "Every body, its own character",
-      "visual": "Live camera viewfinder with the A7 · Warm 2003, A8 · Party Flash, C1 · Cold Sharp and N2 · Green Grain camera strip visible; no paywall or price."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/03-flash-party.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "a594589a6c816d2644a7c54b533b35e77d6c71fd803eea433538d924701ddce8",
-      "title": "Never miss the frame",
-      "subtitle": "Flash Party suggests a keeper on your iPhone",
-      "visual": "Flash Party result with the selected frame and alternative-frame control visible; use synthetic or owned faces only."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/04-roll.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "78a324d082488e39f4879abecdeef8dd370681990918743c01065c8672b75a2e",
-      "title": "Make a Pocket Roll",
-      "subtitle": "12 or 24 frames · notes · contact sheets",
-      "visual": "Pocket Roll grid with a safe synthetic demo photo, 01 / 24 progress and remaining-frame placeholders."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/05-moment.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "3c0455f01e5ff62895b541bdc466ebab0352f04a3987ce6ff81dc961c7766e0a",
-      "title": "Save the whole moment",
-      "subtitle": "Photo · Live Photo · two-second video",
-      "visual": "Live camera interface with Pocket Moment selected, clearly showing the two-second capture mode before shooting."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/06-privacy.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "73102c277f61113d912b0ee2481b3c099e696619a7b9c55207f21d4cae104947",
-      "title": "Private by design",
-      "subtitle": "No account · no cloud photo processing",
-      "visual": "In-app Privacy page showing on-device processing and permissions in the real Pocket CCD UI."
-    },
-    {
-      "slot": "iphone",
-      "path": "iphone/en/07-samples.png",
-      "width": 1206,
-      "height": 2622,
-      "mode": "RGB",
-      "sha256": "2fc898e276b22581b8b919ab07be238704d53cebd93700c986afbb31ea52d17b",
-      "title": "Straight out of camera",
-      "subtitle": "A7 in daylight · nothing edited after the shot",
-      "visual": "2×2 grid of four real A7 daylight frames — lake, park portrait, kayaks, beach umbrella — each carrying its in-app date stamp."
-    }
+ "locale": "en",
+ "canvases": {
+  "header": [
+   3840,
+   1646
+  ],
+  "search": [
+   1920,
+   1280
+  ],
+  "iphone": [
+   1206,
+   2622
+  ],
+  "duo-outer": [
+   1398,
+   2034
+  ],
+  "duo-inner": [
+   2853,
+   2007
+  ],
+  "ipad": [
+   2064,
+   2752
   ]
+ },
+ "assets": [
+  {
+   "slot": "header",
+   "path": "creative/header-3840x1646.png",
+   "width": 3840,
+   "height": 1646,
+   "mode": "RGB",
+   "sha256": "a1984100b8a9018f26f716624d55e16fb3dc335206528f3cd3af4cb46fb5412d",
+   "title": "Keep the night.",
+   "subtitle": "Pocket cameras · one honest memory",
+   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
+  },
+  {
+   "slot": "header",
+   "path": "creative/header-3840x1646.jpg",
+   "width": 3840,
+   "height": 1646,
+   "mode": "RGB",
+   "sha256": "6fc0555bed41b212f9340253098e9be17394a635fc07dce6fa1fc7a10f57ac9d",
+   "title": "Keep the night.",
+   "subtitle": "Pocket cameras · one honest memory",
+   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
+  },
+  {
+   "slot": "search",
+   "path": "creative/search-1920x1280.png",
+   "width": 1920,
+   "height": 1280,
+   "mode": "RGB",
+   "sha256": "ceb1d2363246d6975888231a9b5f9de6b7494cc12df1731d8d457e8e30ea5d6f",
+   "title": "Pocket CCD",
+   "subtitle": "A real little digital camera",
+   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
+  },
+  {
+   "slot": "search",
+   "path": "creative/search-1920x1280.jpg",
+   "width": 1920,
+   "height": 1280,
+   "mode": "RGB",
+   "sha256": "833d05113e993f5bb6068ab3234aabba661f5208654889ccea84b664e5576148",
+   "title": "Pocket CCD",
+   "subtitle": "A real little digital camera",
+   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
+  },
+  {
+   "slot": "iphone",
+   "path": "iphone/en/01-warm-green-silver.png",
+   "width": 1206,
+   "height": 2622,
+   "mode": "RGB",
+   "sha256": "50864532250a259a1ee813e01ae5fec3886f32e57c289711e6299b890e13434a",
+   "title": "Warm, green, or silver.",
+   "subtitle": "A7 warm 2003 · N2 green grain · M1 silver mono",
+   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
+  },
+  {
+   "slot": "iphone",
+   "path": "iphone/en/02-flash-cold-glow.png",
+   "width": 1206,
+   "height": 2622,
+   "mode": "RGB",
+   "sha256": "00b6fe6e4bce89f8b41d3f02387da3d114ec02faf59a61b9005eed950d94ebbe",
+   "title": "Flash, cold, or glow.",
+   "subtitle": "A8 party flash · C1 cold sharp · P3 soft glow",
+   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
+  },
+  {
+   "slot": "iphone",
+   "path": "iphone/en/03-film-medium-silver.png",
+   "width": 1206,
+   "height": 2622,
+   "mode": "RGB",
+   "sha256": "f26a9293b7f0f3633c40d38b477c61de045172cb96f181198e822c2814b13d4e",
+   "title": "Film, medium, or silver.",
+   "subtitle": "N1 colour film · H1 medium tone · M1 silver mono",
+   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
+  }
+ ]
 }

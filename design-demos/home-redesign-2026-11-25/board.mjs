@@ -1,0 +1,12 @@
+import { chromium } from '/Users/adam/.dsh/profiles/desktop/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({ channel: 'chrome' });
+const ctx = await browser.newContext({ viewport: { width: 1560, height: 1200 }, deviceScaleFactor: 2 });
+const page = await ctx.newPage();
+await page.goto('file:///Users/adam/code/apple/PocketCCD/.tmp/home9/board.html');
+await page.waitForTimeout(600);
+const h = await page.evaluate(() => document.body.scrollHeight);
+await page.setViewportSize({ width: 1560, height: h });
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'board.png' });
+console.log('height', h);
+await browser.close();

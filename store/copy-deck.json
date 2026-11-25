@@ -1,91 +1,129 @@
 {
-  "approved": true,
-  "locale": "en",
-  "app": {
-    "name": "Pocket CCD",
-    "icon": "../Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+ "approved": true,
+ "locale": "en",
+ "app": {
+  "name": "Pocket CCD",
+  "icon": "../Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+ },
+ "brand": {
+  "bg_top": "#E9E3D5",
+  "bg_bottom": "#D8D0C0",
+  "ink": "#181916",
+  "sub": "#55574F",
+  "accent": "#B0761E"
+ },
+ "creative": {
+  "header": {
+   "headline": "Keep the night.",
+   "subtitle": "Pocket cameras · one honest memory",
+   "pill": "NO SUBSCRIPTION",
+   "left": "captures/iphone/01-camera.png",
+   "right": "captures/iphone/02-result.png",
+   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
   },
-  "brand": {
-    "bg_top": "#E9E3D5",
-    "bg_bottom": "#D8D0C0",
-    "ink": "#181916",
-    "sub": "#55574F",
-    "accent": "#B0761E"
-  },
-  "creative": {
-    "header": {
-      "headline": "Keep the night.",
-      "subtitle": "Pocket cameras · one honest memory",
-      "pill": "NO SUBSCRIPTION",
-      "left": "captures/iphone/01-camera.png",
-      "right": "captures/iphone/02-result.png",
-      "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
-    },
-    "search": {
-      "title": "Pocket CCD",
-      "subtitle": "A real little digital camera",
-      "pill": "ON-DEVICE",
-      "shots": [
-        "captures/iphone/01-camera.png",
-        "captures/iphone/02-result.png",
-        "captures/iphone/04-roll.png"
-      ],
-      "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
-    }
-  },
-  "screens": {
-    "iphone": [
-      {
-        "title": "Keep the night",
-        "subtitle": "Direct flash that feels like a real pocket camera",
-        "visual": "A8 finished direct-flash result; the photo is the focus and the result controls remain visibly real.",
-        "raw": "captures/iphone/02-result.png"
-      },
-      {
-        "title": "Pick your camera",
-        "subtitle": "Every body, its own character",
-        "visual": "Live camera viewfinder with the A7 · Warm 2003, A8 · Party Flash, C1 · Cold Sharp and N2 · Green Grain camera strip visible; no paywall or price.",
-        "raw": "captures/iphone/01-camera.png"
-      },
-      {
-        "title": "Never miss the frame",
-        "subtitle": "Flash Party suggests a keeper on your iPhone",
-        "visual": "Flash Party result with the selected frame and alternative-frame control visible; use synthetic or owned faces only.",
-        "raw": "captures/iphone/03-flash-party.png"
-      },
-      {
-        "title": "Make a Pocket Roll",
-        "subtitle": "12 or 24 frames · notes · contact sheets",
-        "visual": "Pocket Roll grid with a safe synthetic demo photo, 01 / 24 progress and remaining-frame placeholders.",
-        "raw": "captures/iphone/04-roll.png"
-      },
-      {
-        "title": "Save the whole moment",
-        "subtitle": "Photo · Live Photo · two-second video",
-        "visual": "Live camera interface with Pocket Moment selected, clearly showing the two-second capture mode before shooting.",
-        "raw": "captures/iphone/05-moment.png"
-      },
-      {
-        "title": "Private by design",
-        "subtitle": "No account · no cloud photo processing",
-        "visual": "In-app Privacy page showing on-device processing and permissions in the real Pocket CCD UI.",
-        "raw": "captures/iphone/06-privacy.png"
-      },
-      {
-        "kind": "samples",
-        "slug": "samples",
-        "title": "Straight out of camera",
-        "subtitle": "A7 in daylight · nothing edited after the shot",
-        "visual": "2×2 grid of four real A7 daylight frames — lake, park portrait, kayaks, beach umbrella — each carrying its in-app date stamp.",
-        "tile_aspect": 0.8,
-        "note": "Shot on iPhone 16 Plus · 19 Nov 2026",
-        "photos": [
-          { "path": "../pictures/IMG_5610.JPG", "label": "A7 · LAKE · 11:36", "cx": 0.46, "cy": 0.52 },
-          { "path": "../pictures/IMG_5616.JPG", "label": "A7 · PARK · 11:39", "cx": 0.45, "cy": 0.56 },
-          { "path": "../pictures/IMG_5653.JPG", "label": "A7 · KAYAKS · 12:56", "cx": 0.5, "cy": 0.55 },
-          { "path": "../pictures/IMG_5697.JPG", "label": "A7 · BEACH · 14:02", "cx": 0.5, "cy": 0.46 }
-        ]
-      }
-    ]
+  "search": {
+   "title": "Pocket CCD",
+   "subtitle": "A real little digital camera",
+   "pill": "ON-DEVICE",
+   "shots": [
+    "captures/iphone/01-camera.png",
+    "captures/iphone/02-result.png",
+    "captures/iphone/04-roll.png"
+   ],
+   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
   }
+ },
+ "screens": {
+  "iphone": [
+   {
+    "kind": "samples",
+    "slug": "samples",
+    "title": "One night, eight cameras",
+    "subtitle": "One frame, eight bodies, no edits",
+    "visual": "2×4 grid of the same night frame on all eight bodies — A7 warm, A8 party, C1 cold, N2 green, N1 colour film, H1 medium, P3 soft glow, M1 silver mono; each tile keeps the in-app date stamp. No price, no paywall.",
+    "tile_aspect": 0.8,
+    "note": "Shot on iPhone 16 Plus · 25 Nov 2026 · one frame per body",
+    "photos": [
+     {
+      "path": "samples-1125/IMG_6959.jpg",
+      "label": "A7 · WARM 2003",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6960.jpg",
+      "label": "A8 · PARTY FLASH",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6961.jpg",
+      "label": "C1 · COLD SHARP",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6962.jpg",
+      "label": "N2 · GREEN GRAIN",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6964.jpg",
+      "label": "N1 · COLOR FILM",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6965.jpg",
+      "label": "H1 · MEDIUM TONE",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6966.jpg",
+      "label": "P3 · SOFT GLOW",
+      "cx": 0.5,
+      "cy": 0.58
+     },
+     {
+      "path": "samples-1125/IMG_6963.jpg",
+      "label": "M1 · SILVER MONO",
+      "cx": 0.5,
+      "cy": 0.58
+     }
+    ]
+   },
+   {
+    "title": "Keep the night",
+    "subtitle": "Direct flash that feels like a real pocket camera",
+    "visual": "A8 finished direct-flash result; the photo is the focus and the result controls remain visibly real.",
+    "raw": "captures/iphone/02-result.png"
+   },
+   {
+    "title": "Never miss the frame",
+    "subtitle": "Flash Party suggests a keeper on your iPhone",
+    "visual": "Flash Party result with the selected frame and alternative-frame control visible; use synthetic or owned faces only.",
+    "raw": "captures/iphone/03-flash-party.png"
+   },
+   {
+    "title": "Make a Pocket Roll",
+    "subtitle": "12 or 24 frames · notes · contact sheets",
+    "visual": "Pocket Roll grid with a safe synthetic demo photo, 01 / 24 progress and remaining-frame placeholders.",
+    "raw": "captures/iphone/04-roll.png"
+   },
+   {
+    "title": "Save the whole moment",
+    "subtitle": "Photo · Live Photo · two-second video",
+    "visual": "Live camera interface with Pocket Moment selected, clearly showing the two-second capture mode before shooting.",
+    "raw": "captures/iphone/05-moment.png"
+   },
+   {
+    "title": "Private by design",
+    "subtitle": "No account · no cloud photo processing",
+    "visual": "In-app Privacy page showing on-device processing and permissions in the real Pocket CCD UI.",
+    "raw": "captures/iphone/06-privacy.png"
+   }
+  ]
+ }
 }

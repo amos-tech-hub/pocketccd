@@ -18,12 +18,28 @@ store/
     └── render_text.swift       文字渲染辅助
 ```
 
-## 样张屏（07-samples）
+## 三机身对比屏（2026-11-25 起的主方案）
 
-前 6 屏的内嵌画面都是 XCUITest harness 的模拟器截图；第 7 屏反过来，直接用真机成片当素材，
+`tools/make_compare_screens.py` 出 3 张 1206×2622：每张把同一晚的三张真机成片并排成三栏
+（栏内色点 + 代号 + 性格名），标题写三台的性格（Warm, green, or silver. / Flash, cold, or glow. /
+Film, medium, or silver.）。素材是用户自己的八张成片，`--out store/iphone/en` 直接覆盖。
+
+```bash
+$PY store/tools/make_compare_screens.py --out store/iphone/en
+```
+
+## 旧方案：样张屏（01-samples，2026-11-25）
+
+现在的顺序是 6 屏：**01 样张 → 02 成片 → 03 Flash Party → 04 Pocket Roll → 05 Moment → 06 隐私**。
+02–06 的内嵌画面是 XCUITest harness 的模拟器截图；第 1 屏反过来，直接用真机成片当素材，
 证明「这些是相机拍的，不是滤镜」：
 
-- 素材：`../pictures/IMG_5610 / 5616 / 5653 / 5697`（2026-11-19，iPhone 16 Plus，A7 白天）
+- 素材：`../pictures/test2/IMG_6959…6966`（2026-11-25 夜，同一机位，A7/A8/C1/N2/N1/H1/P3/M1 各一张），
+  出图读 `samples-1125/*.jpg`（1600 px 长边，q88）
+- 生成器支持 4 张（2×2）与 8 张（2×4）两种样张屏；8 张时会按可用高度自动定格子尺寸
+- 旧 1.0.1 的 7 屏素材在 `iphone-1_0_1/`、`creative-1_0_1/`
+
+> 旧版本 07-samples 用的是 `../pictures/IMG_5610 / 5616 / 5653 / 5697`（2026-11-19，iPhone 16 Plus，A7 白天）
 - 在 `copy-deck.json` 里以 `kind: "samples"` + `photos[]` 描述，每张可给 `cx/cy` 指定裁切焦点
   （0–1，相对原图），`tile_aspect` 控制格子比例，默认 0.8（4:5）
 - 生成器会裁切填满格子、加白边与投影，不缩放变形；照片本身带日期戳，不做二次加工

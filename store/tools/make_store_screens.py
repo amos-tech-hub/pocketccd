@@ -384,7 +384,7 @@ def compose_screen(slot, item, deck, brand, lang, out_png):
 
 
 def compose_samples(slot, item, deck, brand, lang, out_png):
-    """样张屏：2×2 实拍网格，用于证明「这些是相机拍的，不是滤镜」。"""
+    """样张屏：2 列实拍网格（4 张 2×2 / 8 张 2×4），证明「这些是相机拍的，不是滤镜」。"""
     W, H = CANVAS[slot]
     sheet = Sheet(W, H, brand)
     title = (item.get("title") or "").strip()
@@ -392,8 +392,12 @@ def compose_samples(slot, item, deck, brand, lang, out_png):
     font_path = deck.get("font")
     font_index = int(deck.get("font_index", 0))
     photos = item.get("photos") or []
-    if len(photos) != 4:
-        raise SystemExit("样张屏需要正好 4 张照片，现在是 %d 张" % len(photos))
+    if len(photos) not in (4, 8):
+        raise SystemExit("样张屏需要 4 张或 8 张照片，现在是 %d 张" % len(photos))
+
+    cols = 2
+    rows = len(photos) // cols
+    aspect = float(item.get("tile_aspect", 0.8))
 
     top = H * 0.082
     start = min(W * 0.082, H * 0.058)
@@ -403,26 +407,35 @@ def compose_samples(slot, item, deck, brand, lang, out_png):
 
     margin = W * 0.062
     gap = W * 0.026
-    tile_w = (W - margin * 2 - gap) / 2
-    tile_h = tile_w / float(item.get("tile_aspect", 0.8))
-    cap_h = 40
-    row_h = tile_h + 16 + cap_h
-    grid_h = row_h * 2 + gap * 0.7
+    row_gap = gap * 0.7
+    cap_h = 44
     footer_y = H * 0.885
-    avail_top = bar_bottom + H * 0.045
-    spare = (footer_y - 130) - avail_top - grid_h
-    grid_top = avail_top + max(0, spare) * 0.30
+    avail_top = bar_bottom + H * 0.040
+    avail_h = (footer_y - 130) - avail_top
 
-    cap_font = sheet.font(24, "Semibold", lang, font_path, font_index)
+    # 先按可用高度定格子，再按可用宽度收窄，最后居中
+    tile_h = (avail_h - rows * cap_h - (rows - 1) * row_gap) / rows
+    tile_w = tile_h * aspect
+    max_w = (W - margin * 2 - gap * (cols - 1)) / cols
+    if tile_w > max_w:
+        tile_w = max_w
+        tile_h = tile_w / aspect
+    grid_w = tile_w * cols + gap * (cols - 1)
+    grid_h = tile_h * rows + cap_h * rows + row_gap * (rows - 1)
+    grid_left = (W - grid_w) / 2
+    grid_top = avail_top + max(0, (avail_h - grid_h) * 0.35)
+
+    cap_font = sheet.font(23, "Semibold", lang, font_path, font_index)
     for i, photo in enumerate(photos):
-        col, row = i % 2, i // 2
-        x = margin + col * (tile_w + gap)
-        y = grid_top + row * row_h
+        col, row = i % cols, i // cols
+        x = grid_left + col * (tile_w + gap)
+        y = grid_top + row * (tile_h + cap_h + row_gap)
         sheet.paste_photo(photo["path"], (x, y, tile_w, tile_h),
-                          focus=(photo.get("cx", 0.5), photo.get("cy", 0.5)))
+                          focus=(photo.get("cx", 0.5), photo.get("cy", 0.5)),
+                          border=max(6, tile_w * 0.016))
         label = photo.get("label") or ""
         if label:
-            sheet.text(x + 4, y + tile_h + 16, label, cap_font, hexc(brand["sub"]))
+            sheet.text(x + 4, y + tile_h + 14, label, cap_font, hexc(brand["sub"]))
 
     # 落款：icon + 字标，避免底部大片留白
     data = deck.get("app", {})
@@ -440,8 +453,8 @@ def compose_samples(slot, item, deck, brand, lang, out_png):
 
     note = (item.get("note") or "").strip()
     if note:
-        note_font = sheet.font(24, "Medium", lang, font_path, font_index)
-        sheet.text(W / 2, footer_y + 76, note, note_font, hexc(brand["sub"]), anchor="mt")
+        note_font = sheet.font(23, "Medium", lang, font_path, font_index)
+        sheet.text(W / 2, footer_y + 78, note, note_font, hexc(brand["sub"]), anchor="mt")
 
     sheet.save(out_png)
     return out_png
@@ -628,8 +641,8 @@ def validate(deck):
                 problems.append("%s 缺「画面」描述（文案先行）" % tag)
             if item.get("kind") == "samples":
                 photos = item.get("photos") or []
-                if len(photos) != 4:
-                    problems.append("%s 样张屏需要 4 张照片，现在 %d 张" % (tag, len(photos)))
+                if len(photos) not in (4, 8):
+                    problems.append("%s 样张屏需要 4 张或 8 张照片，现在 %d 张" % (tag, len(photos)))
                 for photo in photos:
                     if not photo.get("path") or not os.path.exists(photo["path"]):
                         problems.append("%s 照片不存在：%s" % (tag, photo.get("path")))
