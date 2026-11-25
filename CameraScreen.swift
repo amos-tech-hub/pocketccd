@@ -1864,8 +1864,10 @@ private struct TopControls: View {
 
     private var importTool: some View {
         PhotosPicker(selection: $pickedItem, matching: .images) {
-            Image(systemName: "photo.on.rectangle")
-                .pocketHUDFont(15, weight: .semibold)
+            // The PhotosPicker label closure is nonisolated; constructing a
+            // small View keeps the MainActor-isolated `pocketHUDFont` call out
+            // of it (Swift 6 warning).
+            HUDIcon(systemName: "photo.on.rectangle")
                 .foregroundStyle(CameraTheme.ink)
                 .frame(width: CameraTheme.control, height: CameraTheme.control)
                 .background(CameraTheme.cameraWell.opacity(0.94))
@@ -2256,6 +2258,17 @@ private struct LookSelector: View {
 /// Renders the real de-branded camera body asset when present in `Assets.xcassets`,
 /// and falls back to a bespoke metallic compact-camera silhouette until all bodies
 /// have photo assets installed.
+private struct HUDIcon: View {
+    let systemName: String
+    var size: CGFloat = 15
+    var weight: Font.Weight = .semibold
+
+    var body: some View {
+        Image(systemName: systemName)
+            .pocketHUDFont(size, weight: weight)
+    }
+}
+
 private struct CameraBodyThumbnail: View {
     let look: CCDLook
 
@@ -2483,6 +2496,30 @@ private struct CompactCameraBodyGraphic: View {
                 ringInner: Color(white: 0.44),
                 glassTint: Color(red: 0.22, green: 0.74, blue: 0.70),
                 cornerRadius: 3.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: true, lensCentered: true
+            )
+        case .medium:
+            BodyStyle(
+                bodyTop: Color(white: 0.20),
+                bodyMid: Color(white: 0.14),
+                bodyBottom: Color(white: 0.09),
+                rimColor: Color(red: 1.0, green: 0.56, blue: 0.18).opacity(0.55),
+                ringOuter: Color(white: 0.76),
+                ringInner: Color(white: 0.36),
+                glassTint: Color(red: 1.0, green: 0.54, blue: 0.18),
+                cornerRadius: 2.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: true, hasSlideSeam: false, twoToneTop: false, lensCentered: true
+            )
+        case .glow:
+            BodyStyle(
+                bodyTop: Color(red: 0.23, green: 0.24, blue: 0.27),
+                bodyMid: Color(red: 0.16, green: 0.17, blue: 0.20),
+                bodyBottom: Color(red: 0.11, green: 0.12, blue: 0.14),
+                rimColor: Color(red: 0.98, green: 0.80, blue: 0.88).opacity(0.45),
+                ringOuter: Color(white: 0.84),
+                ringInner: Color(white: 0.48),
+                glassTint: Color(red: 0.96, green: 0.76, blue: 0.86),
+                cornerRadius: 4.5, wideFlash: false, hasViewfinder: false,
                 hasGrip: false, hasSlideSeam: false, twoToneTop: true, lensCentered: true
             )
         }
@@ -3464,6 +3501,10 @@ enum CameraTheme {
             Color(white: 0.84)
         case .teal:
             Color(red: 0.18, green: 0.72, blue: 0.70)
+        case .copper:
+            Color(red: 0.82, green: 0.52, blue: 0.30)
+        case .rose:
+            Color(red: 0.94, green: 0.55, blue: 0.63)
         }
     }
 }

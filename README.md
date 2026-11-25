@@ -7,7 +7,7 @@ An iPhone-only proof of concept for a paid nostalgic CCD camera app. App Store d
 - Live camera preview
 - Front/back camera switching
 - On/off/auto flash, cycled directly from the camera HUD
-- Five CCD cameras with a model code and a spoken name (A7 · Warm 2003, A8 · Party Flash, C1 · Cold Sharp, N2 · Green Grain, M1 · Silver Mono)
+- Eight CCD cameras with a model code and a spoken name (A7 · Warm 2003, A8 · Party Flash, C1 · Cold Sharp, N2 · Green Grain, M1 · Silver Mono, N1 · Color Film, H1 · Medium Tone, P3 · Soft Glow)
 - Tap-to-focus with a visible focus reticle
 - Pinch-to-zoom with an on-screen zoom readout
 - Exposure compensation from -2 to +2 EV

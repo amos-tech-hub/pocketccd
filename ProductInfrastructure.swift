@@ -241,188 +241,300 @@ final class PurchaseStore {
     }
 }
 
+/// First launch, one screen. The old three-page tour asked people to tap
+/// "Continue" three times before they ever saw a shutter, and its artwork was a
+/// deck of empty body cards — no evidence of what the cameras actually do.
+/// This page shows the product's whole claim in one look: the same night frame
+/// cut into three columns, graded by three different bodies. One action, and it
+/// drops straight into the viewfinder.
 struct PocketOnboardingView: View {
     let completion: () -> Void
-    @State private var page = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    private let pages: [(LocalizedStringKey, LocalizedStringKey)] = [
-        ("Pick a camera, not a filter", "A7 is warm, C1 is crisp, and N2 owns the night. Each keeps the same character from preview to photo."),
-        ("One shutter, five ways to remember", "Take one photo, start Flash Party, make a flash pair, capture a three-beat sequence, or save a two-second Pocket Moment."),
-        ("Your photos become a Pocket Roll", "Every capture joins a 24-frame roll. Add a note, make a contact sheet, or turn the day into a short memory film.")
-    ]
+    /// A7 / N2 / M1 are the three whose difference reads instantly on one night
+    /// frame: warm, green grain, silver mono. Names come from `CCDLook` so a
+    /// rename here can never drift from the rest of the app.
+    private let proofLooks: [CCDLook] = [.amber, .night, .mono]
 
     var body: some View {
-        ZStack {
-            CameraTheme.background.ignoresSafeArea()
-            VStack(spacing: 26) {
-                HStack {
-                    Text("POCKET CCD")
-                        .pocketFont(9, weight: .bold, design: .monospaced)
-                        .tracking(2.4)
-                        .foregroundStyle(CameraTheme.ink)
-                    Spacer()
-                    Button {
-                        ProductMetrics.record(.onboardingCompleted)
-                        completion()
-                    } label: {
-                        Text("SKIP")
-                            .pocketFont(8.5, weight: .bold, design: .monospaced)
-                            .tracking(1.2)
-                            .foregroundStyle(CameraTheme.muted)
-                            .frame(width: CameraTheme.hit, height: CameraTheme.hit)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.top, 8)
+        GeometryReader { proxy in
+            ZStack {
+                CameraTheme.background.ignoresSafeArea()
 
-                Spacer(minLength: 4)
-                OnboardingArtwork(page: page)
-                    .frame(height: 250)
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(pages[page].0)
-                        .pocketFont(30, weight: .bold)
-                        .foregroundStyle(CameraTheme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(pages[page].1)
-                        .pocketFont(13)
-                        .foregroundStyle(CameraTheme.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                // Wide surfaces are the exception on an iPhone-only, portrait
+                // app: a foldable's inner display and anything that reports a
+                // regular width class. Accessibility text sizes always fall
+                // back to the column, which scrolls instead of squeezing two
+                // columns into a phone-sized height.
+                if !dynamicTypeSize.isAccessibilitySize,
+                   (horizontalSizeClass == .regular || proxy.size.width >= 700) {
+                    wideLayout(size: proxy.size)
+                } else {
+                    compactLayout(size: proxy.size)
                 }
-                Spacer(minLength: 4)
-
-                HStack(spacing: 6) {
-                    ForEach(pages.indices, id: \.self) { index in
-                        Rectangle()
-                            .fill(index == page ? CameraTheme.accent : CameraTheme.line)
-                            .frame(width: index == page ? 26 : 8, height: 2)
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                PocketButton(title: page == pages.count - 1 ? "START SHOOTING" : "CONTINUE", filled: true) {
-                    if page == pages.count - 1 {
-                        ProductMetrics.record(.onboardingCompleted)
-                        completion()
-                    } else {
-                        withAnimation(.snappy) { page += 1 }
-                    }
-                }
-                .padding(.bottom, 30)
             }
-            .padding(.horizontal, 22)
-            // Duo / iPad width: a 1540 pt text column is unreadable. Cap the
-            // onboarding copy and keep it centred.
-            .frame(maxWidth: 640)
         }
         .preferredColorScheme(.dark)
     }
-}
 
-private struct OnboardingArtwork: View {
-    let page: Int
-    private let amber = Color(red: 0.94, green: 0.68, blue: 0.24)
+    // MARK: layouts
 
-    var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(CameraTheme.panel)
-                .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
-            switch page {
-            case 0: cameraDeck
-            case 1: captureBeats
-            default: pocketRoll
+    /// Phone: one column, picture first, action pinned to the bottom.
+    private func compactLayout(size: CGSize) -> some View {
+        let stripWidth = min(size.width, 520)
+        // Large text needs the room more than the picture does: at
+        // accessibility sizes the strip gives back a third of the page so the
+        // claim and the three facts stay above the fold.
+        let stripFraction: CGFloat = dynamicTypeSize.isAccessibilitySize ? 0.34 : 0.52
+        let stripHeight = min(stripWidth * 470.0 / 430.0, size.height * stripFraction)
+
+        return ScrollView(.vertical) {
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, 22)
+                    .padding(.top, 6)
+
+                proofStrip(width: stripWidth, height: stripHeight)
+                    .padding(.top, 12)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    proofCaption
+                    titleBlock
+                        .padding(.top, 22)
+                    factRow
+                        .padding(.top, 22)
+                }
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 10)
             }
+            .frame(maxWidth: .infinity)
         }
-        .animation(.easeInOut(duration: 0.25), value: page)
-        .accessibilityHidden(true)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ctaButton
+                .frame(maxWidth: 640)
+                .padding(.horizontal, 22)
+                .padding(.top, 12)
+                .padding(.bottom, 14)
+                .background(CameraTheme.background)
+        }
     }
 
-    private var cameraDeck: some View {
-        // Free bodies sit in the middle; paid bodies fan out symmetrically, so a
-        // newly added body shows up here without touching this view.
-        let free = CCDLook.allCases.filter(\.isFree)
-        let paid = CCDLook.allCases.filter { !$0.isFree }
-        let split = paid.count / 2
-        let ordered = Array(paid.prefix(split)) + free + Array(paid.dropFirst(split))
-        let centre = Double(ordered.count - 1) / 2
-        return HStack(spacing: -22) {
-            ForEach(Array(ordered.enumerated()), id: \.element) { index, look in
-                cameraCard(
-                    name: look.shortName,
-                    color: CameraTheme.color(for: look.accent),
-                    rotation: (Double(index) - centre) * 3.4
-                )
-                .zIndex(look.isFree ? 1 : 0)
+    /// Tablet, foldable and landscape phone: evidence on the left, the claim
+    /// and the single action on the right. The strip keeps its own aspect ratio
+    /// so the three columns stay glued to their labels.
+    private func wideLayout(size: CGSize) -> some View {
+        let pad = max(32, min(size.width * 0.06, 96))
+        let gap = max(24, min(size.width * 0.04, 64))
+        let headerBlock: CGFloat = 34
+        let stripWidth = min(
+            size.width * 0.46,
+            (size.height - pad * 2 - headerBlock) * 430.0 / 470.0,
+            560
+        )
+        let stripHeight = stripWidth * 470.0 / 430.0
+
+        return VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, pad)
+                .padding(.bottom, 28)
+
+            HStack(alignment: .center, spacing: gap) {
+                VStack(alignment: .leading, spacing: 10) {
+                    proofStrip(width: stripWidth, height: stripHeight)
+                    proofCaption
+                }
+                .frame(maxWidth: stripWidth, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    titleBlock
+                    factRow
+                        .padding(.top, 24)
+                    ctaButton
+                        .padding(.top, 40)
+                }
+                .frame(maxWidth: 520, alignment: .leading)
             }
+            .padding(.horizontal, pad)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scaleEffect(0.82)
+        .padding(.vertical, pad * 0.5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
-    private func cameraCard(name: String, color: Color, rotation: Double) -> some View {
-        VStack(spacing: 18) {
-            HStack {
-                Text("POCKET").pocketFont(8, weight: .bold, design: .monospaced)
-                Spacer()
-                Circle().fill(.red).frame(width: 5, height: 5)
-            }
-            ZStack {
-                Circle().stroke(.white.opacity(0.22), lineWidth: 8)
-                Circle().fill(.black).padding(9)
-                Circle().stroke(color, lineWidth: 3).padding(17)
-            }
-            Text(name).font(.headline.monospaced().weight(.black)).foregroundStyle(color)
-        }
-        .padding(12)
-        .frame(width: 96, height: 158)
-        .background(CameraTheme.cameraWell)
-        .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
-        .rotationEffect(.degrees(rotation))
-    }
-
-    private var captureBeats: some View {
-        HStack(spacing: 12) {
-            ForEach(0..<3) { index in
-                Rectangle()
-                    .fill(index == 1 ? amber : CameraTheme.line)
-                    .frame(width: 72, height: 112)
-                    .overlay {
-                        Image(systemName: index == 1 ? "bolt.fill" : "person.2.fill")
-                            .font(.title2)
-                            .foregroundStyle(index == 1 ? .black : .white.opacity(0.65))
-                    }
-                    .offset(y: index == 1 ? -12 : 8)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Text("AMBIENT   FLASH   REACTION")
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("POCKET CCD")
                 .pocketFont(9, weight: .bold, design: .monospaced)
-                .tracking(1)
-                .foregroundStyle(.secondary)
-                .offset(y: 34)
+                .tracking(2.4)
+                .foregroundStyle(CameraTheme.ink)
+            Spacer(minLength: 12)
+            Text("One camera, one color")
+                .pocketFont(9, weight: .bold, design: .monospaced)
+                .tracking(1.4)
+                .foregroundStyle(CameraTheme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
     }
 
-    private var pocketRoll: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("POCKET ROLL 01").font(.caption.monospaced().bold())
-                Spacer()
-                Text("06 / 24").font(.caption.monospacedDigit()).foregroundStyle(amber)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 3), spacing: 5) {
-                ForEach(0..<6) { index in
-                    ZStack {
-                        Rectangle().fill(index == 4 ? amber.opacity(0.85) : .white.opacity(0.13 + Double(index) * 0.025))
-                        Image(systemName: index == 4 ? "sparkles" : "photo")
-                            .foregroundStyle(index == 4 ? .black : .white.opacity(0.45))
+    // MARK: proof
+
+    /// The evidence, not a promise: one exposure, three bodies.
+    private func proofStrip(width: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            Image("OnboardingProof")
+                .resizable()
+                .scaledToFill()
+                .frame(width: width, height: height)
+                .clipped()
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.8)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: width, height: 78)
+            .allowsHitTesting(false)
+
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(Array(proofLooks.enumerated()), id: \.element) { index, look in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color.black.opacity(0.5))
+                            .frame(width: 1)
+                            .frame(maxHeight: .infinity)
                     }
-                    .aspectRatio(1.25, contentMode: .fit)
+                    proofTag(look)
                 }
             }
+            .frame(width: width, height: height, alignment: .bottom)
         }
-        .padding(22)
+        .frame(width: width, height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Same night frame on A7, N2 and M1"))
+    }
+
+    private func proofTag(_ look: CCDLook) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(CameraTheme.color(for: look.accent))
+                    .frame(width: 6, height: 6)
+                Text(look.shortName)
+                    .pocketFont(10, weight: .bold, design: .monospaced)
+                    .foregroundStyle(CameraTheme.ink)
+            }
+            Text(look.personality)
+                .pocketFont(9.5)
+                .foregroundStyle(CameraTheme.ink.opacity(0.7))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var proofCaption: some View {
+        HStack {
+            Text("Same photo, only the body changed")
+                .pocketFont(9, weight: .bold, design: .monospaced)
+                .tracking(1.2)
+                .foregroundStyle(CameraTheme.muted)
+            Spacer(minLength: 10)
+            Text("Sample frame")
+                .pocketFont(9, weight: .bold, design: .monospaced)
+                .tracking(1.2)
+                .foregroundStyle(CameraTheme.muted.opacity(0.6))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .padding(.top, 10)
+    }
+
+    // MARK: copy
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("One photo,")
+                .pocketFont(32, weight: .bold)
+                .foregroundStyle(CameraTheme.ink)
+            Text("eight temperaments.")
+                .pocketFont(32, weight: .bold)
+                .foregroundStyle(CameraTheme.accent)
+            Text("Not a filter. Pick a body and the viewfinder, the shutter and the photo all share one color — you see the result before you press.")
+                .pocketFont(13)
+                .foregroundStyle(CameraTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+        }
+    }
+
+    private var factRow: some View {
+        HStack(alignment: .top, spacing: 0) {
+            fact("8 cameras", detail: "CCD bodies")
+            factDivider
+            fact("2 free", detail: "one-time unlock")
+            factDivider
+            fact("On device", detail: "no account, no upload")
+        }
+        .padding(.top, 15)
+        .overlay(alignment: .top) {
+            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+        }
+    }
+
+    private func fact(_ title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .pocketFont(11, weight: .bold)
+                .foregroundStyle(CameraTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(detail)
+                .pocketFont(8.5, weight: .bold, design: .monospaced)
+                .tracking(0.6)
+                .foregroundStyle(CameraTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, 8)
+    }
+
+    private var factDivider: some View {
+        Rectangle()
+            .fill(CameraTheme.line.opacity(0.45))
+            .frame(width: 1, height: 36)
+    }
+
+    // MARK: action
+
+    private var ctaButton: some View {
+        VStack(spacing: 10) {
+            Button {
+                ProductMetrics.record(.onboardingCompleted)
+                completion()
+            } label: {
+                HStack(spacing: 8) {
+                    Text("Shoot your first photo on A7")
+                        .pocketFont(14, weight: .semibold)
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.black)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(CameraTheme.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Text("Opens straight into the camera")
+                .pocketFont(9, weight: .bold, design: .monospaced)
+                .tracking(1.2)
+                .foregroundStyle(CameraTheme.muted)
+        }
     }
 }
 
@@ -637,6 +749,16 @@ private struct LookPreviewCard: View {
         case .negative:
             LinearGradient(
                 colors: [Color(red: 0.22, green: 0.78, blue: 0.72), Color(red: 0.08, green: 0.24, blue: 0.28)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .medium:
+            LinearGradient(
+                colors: [Color(red: 0.94, green: 0.56, blue: 0.24), Color(red: 0.12, green: 0.13, blue: 0.15)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .glow:
+            LinearGradient(
+                colors: [Color(red: 0.98, green: 0.82, blue: 0.88), Color(red: 0.26, green: 0.30, blue: 0.38)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         case .mono:

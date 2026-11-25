@@ -126,7 +126,7 @@ enum CalibrationScene: String, CaseIterable, Codable, Identifiable {
         case .tungstenRoom: .amber
         case .redWallBounce: .amber
         case .reflectiveGlass: .amber
-        case .flashPortrait: .amber
+        case .flashPortrait: .glow
         case .nightFlash: .night
         case .nightAmbient: .night
         case .neonSign: .night
@@ -135,11 +135,11 @@ enum CalibrationScene: String, CaseIterable, Codable, Identifiable {
         case .rainReflection: .night
         case .concertHaze: .night
         case .candleLight: .night
-        case .skinDaylight: .amber
-        case .skinMixed: .amber
+        case .skinDaylight: .medium
+        case .skinMixed: .glow
         case .splitLight: .chrome
         case .flashDaylight: .amber
-        case .screenGlow: .night
+        case .screenGlow: .glow
         case .carInterior: .amber
         }
     }

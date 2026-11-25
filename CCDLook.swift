@@ -205,6 +205,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     case night = "POCKET N2"
     case mono = "POCKET M1"
     case negative = "POCKET N1"
+    /// Medium-format natural colour: restrained greens, silky highlights, true-to-life skin.
+    case medium = "POCKET H1"
+    /// Translucent clean portrait glow: airy shadows, luminous skin, gentle black-mist bloom.
+    case glow = "POCKET P3"
 
     /// `CIContext` owns expensive GPU/compiler caches and is safe to reuse
     /// across renders. Creating one per shutter press delayed every result.
@@ -293,6 +297,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: 0.35
         case .night: 0.35
         case .negative: 0.30
+        // X2D 100C ColorChecker measured Red #15 at (180,53,57); 0.30 redGuard crushed pure red to 123.
+        case .medium: 0.15
+        case .glow: 0.35
 
         case .mono: 0
         }
@@ -652,7 +659,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// Warms the two red-guard tables for the look the camera is about to use.
     /// The cache keeps at most four entries, so switching bodies does not
-    /// accumulate 4 MB cubes for all six looks.
+    /// accumulate 4 MB cubes for every look.
     static func prewarmRedGuard(for look: CCDLook) {
         Task.detached(priority: .utility) {
             _ = redGuardCube(strength: Float(look.redGuardStrength(flashed: false)))
@@ -764,6 +771,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .negative:
             // Contax T3 + Portra 400: lifted velvety film toe (~42–46/255), clean open highlights (~240/255).
             knots = [(0.0, 0.068), (0.28, 0.22), (0.54, 0.56), (0.80, 0.86), (1.0, 0.99)]
+        case .medium:
+            // Calibrated to Hasselblad X2D 100C ISO 100 HNCS ColorChecker:
+            // open 36/76 shadow detail, faithful 123 midtone, early silky highlight roll-off.
+            knots = [(0.0, 0.024), (0.28, 0.235), (0.54, 0.555), (0.80, 0.840), (1.0, 0.985)]
+        case .glow:
+            // Modern translucent portrait compact: airy lifted shadows, luminous skin midtones, creamy highlights.
+            knots = [(0.0, 0.044), (0.28, 0.262), (0.54, 0.61), (0.80, 0.895), (1.0, 0.994)]
         }
 
         var values = [Float]()
@@ -892,6 +906,34 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                         sg += foliageGate * 0.024 + skyGate * 0.056
                         sb += foliageGate * 0.042
 
+                    case .medium:
+                        // Calibrated to Hasselblad X2D 100C ISO 100 HNCS:
+                        // neutral skin (-1.5°), warm restrained olive-moss foliage (-8.2°), crisp slightly cool sky (-4.1°), lush clean red (+1.8°).
+                        let skinNatural = (midW + highW * 0.55) * warmGate
+                        sr += -shadowW * 0.002 + skinNatural * 0.008
+                        sg += skinNatural * 0.003
+                        sb += shadowW * 0.006 - skinNatural * 0.004
+                        // Real X2D foliage is restrained warm olive-moss (not cool cyan-green)
+                        let foliageDesat = foliageGate * 0.14
+                        sr = sr + (y1 - sr) * foliageDesat + foliageGate * 0.016
+                        sg = sg + (y1 - sg) * foliageDesat - foliageGate * 0.004
+                        sb = sb + (y1 - sb) * foliageDesat - foliageGate * 0.018
+                        // Clean Nordic blue sky (-4° cyan-slate)
+                        sr -= skyGate * 0.010
+                        sg += skyGate * 0.008
+                        sb += skyGate * 0.022
+
+                    case .glow:
+                        // Translucent clean portrait glow: luminous cool-rosy skin (lifts B with R/G
+                        // to clear yellow dullness), fresh airy skies and clean daylight greens.
+                        let luminousSkin = (midW + highW * 0.8) * warmGate
+                        sr += luminousSkin * 0.014
+                        sg += luminousSkin * 0.010
+                        sb += luminousSkin * 0.022
+                        // Fresh airy blue sky & clean bright foliage
+                        sg += skyGate * 0.018 + foliageGate * 0.016
+                        sb += skyGate * 0.026 + foliageGate * 0.008
+
                     case .mono:
                         // Ricoh GR Digital: pure neutral silver monochrome (tone curve already provides dramatic contrast).
                         let monoY = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb
@@ -973,6 +1015,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     var shortName: String {
         switch self { case .amber: "A7"; case .party: "A8"; case .chrome: "C1"; case .night: "N2"
         case .negative: "N1"
+        case .medium: "H1"
+        case .glow: "P3"
         case .mono: "M1"
         }
     }
@@ -995,6 +1039,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: "Cold Sharp"
         case .night: "Green Grain"
         case .negative: "Color Film"
+        case .medium: "Medium Tone"
+        case .glow: "Soft Glow"
 
         case .mono: "Silver Mono"
         }
@@ -1014,6 +1060,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: "snowflake"
         case .night: "moon.stars.fill"
         case .negative: "film.stack.fill"
+        case .medium: "viewfinder.circle.fill"
+        case .glow: "sparkles"
         case .mono: "circle.lefthalf.filled"
         }
     }
@@ -1021,6 +1069,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     var characterCode: String {
         switch self { case .amber: "WARM"; case .party: "FLASH"; case .chrome: "COOL"; case .night: "NIGHT"
         case .negative: "FILM"
+        case .medium: "MEDIUM"
+        case .glow: "GLOW"
         case .mono: "MONO"
         }
     }
@@ -1037,6 +1087,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: "Landscape · City"
         case .night: "Night · Rain"
         case .negative: "Street · Daylight"
+        case .medium: "Portrait · Travel"
+        case .glow: "Selfie · Daily"
 
         case .mono: "Street · Portrait"
         }
@@ -1049,6 +1101,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: String(localized: "SOFT DAY")
         case .night: String(localized: "NO FLASH")
         case .negative: String(localized: "COLOR FILM")
+        case .medium: String(localized: "MEDIUM TONE")
+        case .glow: String(localized: "SOFT GLOW")
 
         case .mono: String(localized: "MONOCHROME")
         }
@@ -1061,6 +1115,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: "C1 DIGITAL PROOF"
         case .night: "N2 NIGHT PROOF"
         case .negative: "N1 NEGATIVE PROOF"
+        case .medium: "H1 MEDIUM PROOF"
+        case .glow: "P3 GLOW PROOF"
 
         case .mono: "M1 SILVER PROOF"
         }
@@ -1073,6 +1129,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: .blue
         case .night: .pink
         case .negative: .teal
+        case .medium: .copper
+        case .glow: .rose
 
         case .mono: .silver
         }
@@ -1085,6 +1143,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: "Cool, crisp early-digital JPEG"
         case .night: "Sodium street light, no flash, green shadows"
         case .negative: "Teal shadows, warm creamy highlights, wide film latitude"
+        case .medium: "Medium-format-inspired colour, silky highlights and true-to-life skin"
+        case .glow: "Luminous translucent skin, airy soft shadows and gentle mist glow"
 
         case .mono: "Neutral black and white, gentle highlights, detailed shadows"
         }
@@ -1579,6 +1639,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var flashVignette: Double {
         switch self { case .amber: 0.28; case .party: 0.36; case .chrome: 0.28; case .night: 0.30
         case .negative: 0.28
+        case .medium: 0.22
+        case .glow: 0.16
         case .mono: 0.28
         }
     }
@@ -1594,6 +1656,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var sharpening: Double {
         switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.10; case .night: 0.0
         case .negative: 0.0
+        case .medium: 0.04
+        case .glow: 0.0
         case .mono: 0.08
         }
     }
@@ -1603,6 +1667,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var noiseReduction: Double {
         switch self { case .amber: 0.032; case .party: 0.024; case .chrome: 0.014; case .night: 0.038
         case .negative: 0.034
+        case .medium: 0.018
+        case .glow: 0.036
         case .mono: 0.018
         }
     }
@@ -1644,6 +1710,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var noiseReductionSharpness: Double {
         switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.04; case .night: 0.0
         case .negative: 0.0
+        case .medium: 0.03
+        case .glow: 0.0
         case .mono: 0.04
         }
     }
@@ -1651,6 +1719,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var redNoise: CGFloat {
         switch self { case .amber: 0.85; case .party: 0.95; case .chrome: 1; case .night: 0.92
         case .negative: 0.88
+        case .medium: 0.92
+        case .glow: 0.85
         case .mono: 1
         }
     }
@@ -1658,6 +1728,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var greenNoise: CGFloat {
         switch self { case .amber: 0.72; case .party: 0.85; case .chrome: 0.82; case .night: 1.18
         case .negative: 0.94
+        case .medium: 0.88
+        case .glow: 0.85
         case .mono: 1
         }
     }
@@ -1665,6 +1737,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var blueNoise: CGFloat {
         switch self { case .amber: 0.78; case .party: 0.90; case .chrome: 1.12; case .night: 1.36
         case .negative: 1.15
+        case .medium: 0.96
+        case .glow: 0.90
         case .mono: 1
         }
     }
@@ -1672,6 +1746,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var banding: CGFloat {
         switch self { case .amber: 0.012; case .party: 0.014; case .chrome: 0.008; case .night: 0.026
         case .negative: 0.005
+        case .medium: 0
+        case .glow: 0
         case .mono: 0
         }
     }
@@ -1683,6 +1759,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: (0.2, 0.55, 0.9)
         case .night: (0.15, 0.78, 0.42)
         case .negative: (0.18, 0.72, 0.65)
+        case .medium: (0, 0, 0)
+        case .glow: (0, 0, 0)
         case .mono: (0, 0, 0)
         }
     }
@@ -1690,6 +1768,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var saturation: Double {
         switch self { case .amber: 1.28; case .party: 1.36; case .chrome: 1.18; case .night: 1.18
         case .negative: 1.24
+        case .medium: 1.10
+        case .glow: 1.14
         case .mono: 0
         }
     }
@@ -1699,6 +1779,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // contrast is applied via luminance-preserving kernels and perceptual S-curves.
         switch self { case .amber: 1.0; case .party: 1.0; case .chrome: 1.0; case .night: 1.0
         case .negative: 1.0
+        case .medium: 1.0
+        case .glow: 1.0
         case .mono: 1.0
         }
     }
@@ -1712,6 +1794,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .night: 1.04
         case .chrome: 1.12
         case .negative: 1.03
+        case .medium: 1.04
+        case .glow: 1.03
         case .mono: 1.12
         }
     }
@@ -1719,6 +1803,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var brightness: Double {
         switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.0; case .night: 0.0
         case .negative: 0.0
+        case .medium: 0.0
+        case .glow: 0.0
         case .mono: 0
         }
     }
@@ -1732,6 +1818,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: 7150
         case .night: 6750
         case .negative: 6550
+        case .medium: 6500
+        case .glow: 6650
         case .mono: 6500
         }
     }
@@ -1740,6 +1828,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // In Core Image CITemperatureAndTint: positive = green, negative = magenta.
         switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 3
         case .negative: 1
+        case .medium: 0
+        case .glow: -2
         case .mono: 0
         }
     }
@@ -1749,6 +1839,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var vignette: Double {
         switch self { case .amber: 0.26; case .party: 0.36; case .chrome: 0.24; case .night: 0.28
         case .negative: 0.30
+        case .medium: 0.22
+        case .glow: 0.16
         case .mono: 0.34
         }
     }
@@ -1756,6 +1848,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var bloomIntensity: Double {
         switch self { case .amber: 0.13; case .party: 0.18; case .chrome: 0.09; case .night: 0.16
         case .negative: 0.14
+        case .medium: 0.08
+        case .glow: 0.18
         case .mono: 0.05
         }
     }
@@ -1763,6 +1857,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var bloomRadius: Double {
         switch self { case .amber: 6; case .party: 5; case .chrome: 3; case .night: 8
         case .negative: 6
+        case .medium: 4
+        case .glow: 7
         case .mono: 3
         }
     }
@@ -1780,6 +1876,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var halationIntensity: Double {
         switch self { case .amber: 0.14; case .party: 0.32; case .chrome: 0.08; case .night: 0.30
         case .negative: 0.20
+        case .medium: 0.06
+        case .glow: 0.05
         case .mono: 0
         }
     }
@@ -1791,6 +1889,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // C1 is the cold sharp body; a mist filter contradicts it. It gets none.
         switch self { case .amber: 0.14; case .party: 0.14; case .chrome: 0; case .night: 0.10
         case .negative: 0.17
+        case .medium: 0.06
+        case .glow: 0.22
         case .mono: 0
         }
     }
@@ -1800,6 +1900,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var grain: CGFloat {
         switch self { case .amber: 0.032; case .party: 0.042; case .chrome: 0.028; case .night: 0.062
         case .negative: 0.036
+        case .medium: 0.018
+        case .glow: 0.012
         case .mono: 0.060
         }
     }
@@ -1811,6 +1913,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     var whiteClamp: CGFloat {
         switch self { case .amber: 0.968; case .party: 0.968; case .chrome: 0.94; case .night: 0.968
         case .negative: 0.968
+        case .medium: 0.968
+        case .glow: 0.968
         case .mono: 0.968
         }
     }
@@ -1820,6 +1924,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var exposureEV: Double {
         switch self { case .amber: 0.0; case .party: -0.06; case .chrome: -0.04; case .night: -0.04
         case .negative: -0.04
+        case .medium: 0.0
+        case .glow: 0.05
         case .mono: -0.08
         }
     }
@@ -1842,6 +1948,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: top = 0.945
         case .night: top = 0.985
         case .negative: top = 0.985
+        case .medium: top = 0.985
+        case .glow: top = 0.985
         case .mono: top = 0.985
         }
         let points: [(CGFloat, CGFloat)] = [(0, 0), (0.25, 0.25), (0.5, 0.5), (0.75, 0.75), (1, top)]
@@ -1958,7 +2066,7 @@ enum CaptureAspectRatio: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum ColorToken: Equatable {
-    case amber, red, blue, pink, silver, teal
+    case amber, red, blue, pink, silver, teal, copper, rose
 }
 
 /// Fixed retro stamp used by both the live preview and the burned-in photo:
@@ -2071,6 +2179,8 @@ private enum DateStampRenderer {
         case .chrome: UIColor(red: 0.68, green: 0.85, blue: 1, alpha: 0.94)
         case .night: UIColor(red: 0.65, green: 1, blue: 0.74, alpha: 0.94)
         case .negative: UIColor(red: 0.35, green: 0.95, blue: 0.88, alpha: 0.94)
+        case .medium: UIColor(red: 1.0, green: 0.56, blue: 0.18, alpha: 0.94)
+        case .glow: UIColor(red: 1.0, green: 0.82, blue: 0.88, alpha: 0.94)
         case .mono: UIColor(white: 0.94, alpha: 0.94)
         }
     }

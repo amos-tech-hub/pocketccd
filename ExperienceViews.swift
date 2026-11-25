@@ -656,9 +656,12 @@ struct PocketRollView: View {
                 isSelecting = false
                 selectedIDs.removeAll()
             }
+            let photoWord = items.count == 1
+                ? String(localized: "photo")
+                : String(localized: "photos")
             let message = savedCount == items.count
-                ? String(localized: "Saved \(savedCount) photos to Photos")
-                : String(localized: "Saved \(savedCount) of \(items.count) photos")
+                ? String(localized: "Saved \(savedCount) \(photoWord) to Photos")
+                : String(localized: "Saved \(savedCount) of \(items.count) \(photoWord)")
             withAnimation(.easeOut(duration: 0.16)) { saveToast = message }
             try? await Task.sleep(for: .seconds(2))
             if saveToast == message {
@@ -1169,32 +1172,42 @@ struct SensorPassportView: View {
     }
 
     private var shadowResponse: String {
-        switch look { case .amber: "Warm amber drift"; case .party: "Neutral flash falloff"; case .chrome: "Cool cyan crunch"; case .night: "Green-magenta noise"
-        case .negative: "Teal base shadow lift"
+        switch look { case .amber: String(localized: "Warm amber drift"); case .party: String(localized: "Neutral flash falloff"); case .chrome: String(localized: "Cool cyan crunch"); case .night: String(localized: "Green-magenta noise")
+        case .negative: String(localized: "Teal base shadow lift")
+        case .medium: String(localized: "Clean deep neutral shadows")
+        case .glow: String(localized: "Airy lifted soft shadows")
         case .mono: String(localized: "Neutral silver shadows")
         }
     }
     private var highlightResponse: String {
-        switch look { case .amber: "Soft warm bloom"; case .party: "Clipped white core"; case .chrome: "Fast channel clip"; case .night: "Soft clip, glowing halos"
-        case .negative: "Creamy highlight shoulder"
+        switch look { case .amber: String(localized: "Soft warm bloom"); case .party: String(localized: "Clipped white core"); case .chrome: String(localized: "Fast channel clip"); case .night: String(localized: "Soft clip, glowing halos")
+        case .negative: String(localized: "Creamy highlight shoulder")
+        case .medium: String(localized: "Silky medium-format roll-off")
+        case .glow: String(localized: "Luminous mist highlight glow")
         case .mono: String(localized: "Soft silver shoulder")
         }
     }
     private var bandingResponse: String {
-        switch look { case .amber: "Low"; case .party: "Medium"; case .chrome: "Medium"; case .night: "Visible at night"
-        case .negative: "Fine film grain"
+        switch look { case .amber: String(localized: "Low"); case .party: String(localized: "Medium"); case .chrome: String(localized: "Medium"); case .night: String(localized: "Visible at night")
+        case .negative: String(localized: "Fine film grain")
+        case .medium: String(localized: "Ultra-fine micro grain")
+        case .glow: String(localized: "Clean modern sensor")
         case .mono: String(localized: "Fine neutral grain")
         }
     }
     private var jpegResponse: String {
-        switch look { case .amber: "Soft family compact"; case .party: "Direct-flash party compact"; case .chrome: "Crisp budget CCD"; case .night: "Noisy night compact"
-        case .negative: "Negative film stock compact"
+        switch look { case .amber: String(localized: "Soft family compact"); case .party: String(localized: "Direct-flash party compact"); case .chrome: String(localized: "Crisp budget CCD"); case .night: String(localized: "Noisy night compact")
+        case .negative: String(localized: "Negative film stock compact")
+        case .medium: String(localized: "Medium-format-inspired colour")
+        case .glow: String(localized: "Translucent portrait compact")
         case .mono: String(localized: "Silver monochrome compact")
         }
     }
     private var whiteBalanceResponse: String {
-        switch look { case .amber: "Warm skin bias"; case .party: "Neutral flash bias"; case .chrome: "Cool daylight bias"; case .night: "Green shadow bias"
-        case .negative: "Subtle cyan-teal bias"
+        switch look { case .amber: String(localized: "Warm skin bias"); case .party: String(localized: "Neutral flash bias"); case .chrome: String(localized: "Cool daylight bias"); case .night: String(localized: "Green shadow bias")
+        case .negative: String(localized: "Subtle cyan-teal bias")
+        case .medium: String(localized: "True-to-life natural balance")
+        case .glow: String(localized: "Cool-rosy translucent bias")
         case .mono: String(localized: "Neutral monochrome")
         }
     }
@@ -1605,7 +1618,7 @@ private struct RollPreviewPage: View, Equatable {
     @State private var isOriginalLoaded = false
     @State private var fullLoadTask: Task<Void, Never>?
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.url == rhs.url && lhs.isCurrent == rhs.isCurrent
     }
 

@@ -4,6 +4,600 @@
     "" : {
 
     },
+    "Warm amber drift" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm amber drift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "温暖琥珀暗部偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "溫暖琥珀暗部偏移"
+          }
+        }
+      }
+    },
+    "Neutral flash falloff" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neutral flash falloff"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中性闪光衰减"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中性閃光衰減"
+          }
+        }
+      }
+    },
+    "Cool cyan crunch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cool cyan crunch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷冽青蓝压暗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷冽青藍壓暗"
+          }
+        }
+      }
+    },
+    "Green-magenta noise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green-magenta noise"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绿品红噪点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綠品紅噪點"
+          }
+        }
+      }
+    },
+    "Teal base shadow lift" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teal base shadow lift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青绿暗部提亮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青綠暗部提亮"
+          }
+        }
+      }
+    },
+    "Soft warm bloom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft warm bloom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和暖色光晕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和暖色光暈"
+          }
+        }
+      }
+    },
+    "Clipped white core" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipped white core"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高光白芯裁切"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高光白芯裁切"
+          }
+        }
+      }
+    },
+    "Fast channel clip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast channel clip"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通道快速裁切"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通道快速裁切"
+          }
+        }
+      }
+    },
+    "Creamy highlight shoulder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creamy highlight shoulder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油般高光肩部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油般高光肩部"
+          }
+        }
+      }
+    },
+    "Low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中"
+          }
+        }
+      }
+    },
+    "Visible at night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible at night"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜景可见"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜景可見"
+          }
+        }
+      }
+    },
+    "Fine film grain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine film grain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "细腻胶片颗粒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "細膩膠片顆粒"
+          }
+        }
+      }
+    },
+    "Soft family compact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft family compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和家庭便携机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和家庭便攜機"
+          }
+        }
+      }
+    },
+    "Direct-flash party compact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct-flash party compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直闪派对便携机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直閃派對便攜機"
+          }
+        }
+      }
+    },
+    "Crisp budget CCD" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crisp budget CCD"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清脆入门 CCD"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清脆入門 CCD"
+          }
+        }
+      }
+    },
+    "Noisy night compact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noisy night compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高噪夜景便携机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高噪夜景便攜機"
+          }
+        }
+      }
+    },
+    "Negative film stock compact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative film stock compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "负片胶片便携机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "負片膠片便攜機"
+          }
+        }
+      }
+    },
+    "Warm skin bias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm skin bias"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暖调肤色偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暖調膚色偏移"
+          }
+        }
+      }
+    },
+    "Neutral flash bias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neutral flash bias"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中性闪光偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中性閃光偏移"
+          }
+        }
+      }
+    },
+    "Cool daylight bias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cool daylight bias"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷调日光偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷調日光偏移"
+          }
+        }
+      }
+    },
+    "Green shadow bias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green shadow bias"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绿色暗部偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綠色暗部偏移"
+          }
+        }
+      }
+    },
+    "Subtle cyan-teal bias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtle cyan-teal bias"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "细微青绿偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "細微青綠偏移"
+          }
+        }
+      }
+    },
+    "photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "张照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "張照片"
+          }
+        }
+      }
+    },
+    "photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "张照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "張照片"
+          }
+        }
+      }
+    },
+    "Saved %lld %@ to Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved %lld %@ to Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存 %lld %@到相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存 %lld %@到相簿"
+          }
+        }
+      }
+    },
+    "Saved %lld of %lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved %lld of %lld %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存 %lld / %lld %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存 %lld / %lld %@"
+          }
+        }
+      }
+    },
     "’26 11 20" : {
 
     },
@@ -197,7 +791,26 @@
       }
     },
     "%lld SELECTED" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld SELECTED"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選 %lld"
+          }
+        }
+      }
     },
     "•" : {
       "localizations" : {
@@ -287,6 +900,28 @@
         }
       }
     },
+    "2 free" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 free"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 台免费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 台免費"
+          }
+        }
+      }
+    },
     "2 SEC" : {
       "localizations" : {
         "en" : {
@@ -353,24 +988,24 @@
         }
       }
     },
-    "06 / 24" : {
+    "8 cameras" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "06 / 24"
+            "value" : "8 cameras"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "06 / 24"
+            "value" : "8 台机身"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "06 / 24"
+            "value" : "8 台機身"
           }
         }
       }
@@ -651,28 +1286,6 @@
         }
       }
     },
-    "A7 is warm, C1 is crisp, and N2 owns the night. Each keeps the same character from preview to photo." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A7 is warm, C1 is crisp, and N2 owns the night. Each keeps the same character from preview to photo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A7 温暖，C1 锐利，N2 属于夜晚。从取景到成片，每一台都保持同一种性格。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A7 溫暖，C1 銳利，N2 屬於夜晚。從取景到成片，每一台都保持同一種性格。"
-          }
-        }
-      }
-    },
     "About" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -877,10 +1490,70 @@
       }
     },
     "AE/AF LOCK" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AE/AF LOCK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AE/AF 锁定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AE/AF 鎖定"
+          }
+        }
+      }
+    },
+    "Airy lifted soft shadows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Airy lifted soft shadows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻盈提亮的柔和暗部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輕盈提亮的柔和暗部"
+          }
+        }
+      }
     },
     "ALL" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ALL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
     },
     "Allow camera access in Settings to take CCD photos." : {
       "extractionState" : "stale",
@@ -1011,28 +1684,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "環境光"
-          }
-        }
-      }
-    },
-    "AMBIENT   FLASH   REACTION" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AMBIENT   FLASH   REACTION"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "环境　闪光　反应"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "環境　閃光　反應"
           }
         }
       }
@@ -1170,7 +1821,26 @@
       }
     },
     "Aspect ratio, %@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aspect ratio, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画幅比例，%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫幅比例，%@"
+          }
+        }
+      }
     },
     "AUTO" : {
       "localizations" : {
@@ -1841,7 +2511,26 @@
       }
     },
     "Cancel selection" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel selection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消選擇"
+          }
+        }
+      }
     },
     "Candle light" : {
       "localizations" : {
@@ -2065,6 +2754,28 @@
         }
       }
     },
+    "CCD bodies" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCD bodies"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCD 性格各不相同"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCD 性格各不相同"
+          }
+        }
+      }
+    },
     "Check availability" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2196,6 +2907,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇這一刻的記錄方式"
+          }
+        }
+      }
+    },
+    "Clean deep neutral shadows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean deep neutral shadows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "干净深邃的中性暗部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乾淨深邃的中性暗部"
+          }
+        }
+      }
+    },
+    "Clean modern sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean modern sensor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "干净现代感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乾淨現代感"
           }
         }
       }
@@ -2758,25 +3513,24 @@
         }
       }
     },
-    "CONTINUE" : {
-      "extractionState" : "stale",
+    "Cool-rosy translucent bias" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CONTINUE"
+            "value" : "Cool-rosy translucent bias"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "继续"
+            "value" : "冷调玫瑰通透偏色"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "繼續"
+            "value" : "冷調玫瑰通透偏色"
           }
         }
       }
@@ -2909,6 +3663,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法打開這張照片。"
+          }
+        }
+      }
+    },
+    "Couldn't restore purchases. Check your connection and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't restore purchases. Check your connection and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法恢复购买，请检查网络后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法恢復購買，請檢查網路後重試。"
           }
         }
       }
@@ -3364,10 +4140,48 @@
       }
     },
     "Delete photo" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除照片"
+          }
+        }
+      }
     },
     "DELETE PHOTO?" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DELETE PHOTO?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除照片？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除照片？"
+          }
+        }
+      }
     },
     "Delete records" : {
       "localizations" : {
@@ -3705,7 +4519,26 @@
       }
     },
     "Double tap to switch aspect ratio" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double tap to switch aspect ratio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点两下切换画幅比例"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輕點兩下切換畫幅比例"
+          }
+        }
+      }
     },
     "DUAL MEMORY" : {
       "extractionState" : "stale",
@@ -3748,6 +4581,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "八個場景，每個三次，全部記錄在本機。"
+          }
+        }
+      }
+    },
+    "eight temperaments." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eight temperaments."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八种性格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八種性格。"
           }
         }
       }
@@ -3842,6 +4697,7 @@
       }
     },
     "Every capture joins a 24-frame roll. Add a note, make a contact sheet, or turn the day into a short memory film." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3931,7 +4787,26 @@
       }
     },
     "EXPORT" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EXPORT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出"
+          }
+        }
+      }
     },
     "Export %@" : {
       "extractionState" : "stale",
@@ -4250,7 +5125,26 @@
       }
     },
     "FILL" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補光"
+          }
+        }
+      }
     },
     "Fine neutral grain" : {
       "localizations" : {
@@ -6012,6 +6906,28 @@
         }
       }
     },
+    "Live Photo saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo saved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实况照片已保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "實況照片已儲存。"
+          }
+        }
+      }
+    },
     "Local backups stay in files you choose" : {
       "localizations" : {
         "en" : {
@@ -6190,6 +7106,50 @@
         }
       }
     },
+    "Luminous mist highlight glow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminous mist highlight glow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透柔光高光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透柔光高光"
+          }
+        }
+      }
+    },
+    "Luminous translucent skin, airy soft shadows and gentle mist glow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminous translucent skin, airy soft shadows and gentle mist glow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透提亮肤色，轻盈柔和暗部与细腻柔光氛围"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透提亮膚色，輕盈柔和暗部與細膩柔光氛圍"
+          }
+        }
+      }
+    },
     "Making your Pocket Day…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6299,6 +7259,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最強"
+          }
+        }
+      }
+    },
+    "Medium Tone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium Tone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中画自然"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中畫自然"
+          }
+        }
+      }
+    },
+    "MEDIUM TONE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MEDIUM TONE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中画自然"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中畫自然"
+          }
+        }
+      }
+    },
+    "Medium-format-inspired colour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium-format-inspired colour"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中画幅风格色彩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中畫幅風格色彩"
+          }
+        }
+      }
+    },
+    "Medium-format-inspired colour, silky highlights and true-to-life skin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium-format-inspired colour, silky highlights and true-to-life skin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中画幅风格色彩，丝滑高光与真实肤色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中畫幅風格色彩，絲滑高光與真實膚色"
           }
         }
       }
@@ -6835,6 +7883,28 @@
         }
       }
     },
+    "no account, no upload" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no account, no upload"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不上传 · 无账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不上傳 · 無帳號"
+          }
+        }
+      }
+    },
     "No answer. Keep both phones on this screen and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7016,7 +8086,48 @@
       }
     },
     "NONE" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NONE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全不选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全不選"
+          }
+        }
+      }
+    },
+    "Not a filter. Pick a body and the viewfinder, the shutter and the photo all share one color — you see the result before you press." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a filter. Pick a body and the viewfinder, the shutter and the photo all share one color — you see the result before you press."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是套滤镜。选一台机身，取景框、快门、成片就用同一套颜色——按下之前已经看得见结果。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是套濾鏡。選一台機身，取景框、快門、成片就用同一套顏色——按下之前已經看得見結果。"
+          }
+        }
+      }
     },
     "Not all photos were safely saved to the roll. Save the photos you want to keep to Photos before closing." : {
       "localizations" : {
@@ -7239,6 +8350,28 @@
         }
       }
     },
+    "On device" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機處理"
+          }
+        }
+      }
+    },
     "On this iPhone" : {
       "localizations" : {
         "en" : {
@@ -7279,6 +8412,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預設端側處理：不要帳號，不接廣告 SDK。"
+          }
+        }
+      }
+    },
+    "One camera, one color" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One camera, one color"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一台相机 · 一种颜色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一台相機 · 一種顏色"
           }
         }
       }
@@ -7350,6 +8505,28 @@
         }
       }
     },
+    "One photo," : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One photo,"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一张照片，"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一張照片，"
+          }
+        }
+      }
+    },
     "One purchase, no subscription" : {
       "localizations" : {
         "en" : {
@@ -7372,28 +8549,6 @@
         }
       }
     },
-    "One shutter, five ways to remember" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One shutter, five ways to remember"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一次快门，五种记录方式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一次快門，五種記錄方式"
-          }
-        }
-      }
-    },
     "One-time purchase" : {
       "localizations" : {
         "en" : {
@@ -7412,6 +8567,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一次性購買"
+          }
+        }
+      }
+    },
+    "one-time unlock" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "one-time unlock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其余一次买断"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其餘一次買斷"
           }
         }
       }
@@ -7571,6 +8748,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "張手快門"
+          }
+        }
+      }
+    },
+    "Opens straight into the camera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens straight into the camera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一下就是取景框"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下就是取景框"
           }
         }
       }
@@ -7933,7 +9132,26 @@
       }
     },
     "Photo deleted" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo deleted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刪除"
+          }
+        }
+      }
     },
     "PHOTO NOT READY" : {
       "localizations" : {
@@ -7998,28 +9216,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相簿權限未開啟"
-          }
-        }
-      }
-    },
-    "Pick a camera, not a filter" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a camera, not a filter"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择一台相机，而不是滤镜"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇一台相機，而不是濾鏡"
           }
         }
       }
@@ -8181,6 +9377,7 @@
       }
     },
     "POCKET" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8854,28 +10051,6 @@
         }
       }
     },
-    "POCKET ROLL 01" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET ROLL 01"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET 胶卷 01"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET 膠捲 01"
-          }
-        }
-      }
-    },
     "POCKET ROLL IS FULL" : {
       "localizations" : {
         "en" : {
@@ -9008,6 +10183,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "人像 · 街拍"
+          }
+        }
+      }
+    },
+    "Portrait · Travel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portrait · Travel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人像 · 旅行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人像 · 旅行"
           }
         }
       }
@@ -9567,6 +10764,29 @@
         }
       }
     },
+    "Restrained medium-format colour, silky highlights and true-to-life skin" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restrained medium-format colour, silky highlights and true-to-life skin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "克制通透的中画幅色彩，柔润高光与自然肤色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "克制通透的中畫幅色彩，柔潤高光與自然膚色"
+          }
+        }
+      }
+    },
     "Resume" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9857,6 +11077,72 @@
         }
       }
     },
+    "Same night frame on A7, N2 and M1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same night frame on A7, N2 and M1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一张夜景在 A7、N2、M1 下的成片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一張夜景在 A7、N2、M1 下的成片"
+          }
+        }
+      }
+    },
+    "Same photo, only the body changed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same photo, only the body changed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一张照片 · 只换了机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一張照片 · 只換了機身"
+          }
+        }
+      }
+    },
+    "Sample frame" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sample frame"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "样片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樣片"
+          }
+        }
+      }
+    },
     "Save" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10086,7 +11372,26 @@
       }
     },
     "SAVE TO PHOTOS (%lld)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SAVE TO PHOTOS (%lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到相册（%lld）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存到相簿（%lld）"
+          }
+        }
+      }
     },
     "Save Video" : {
       "extractionState" : "stale",
@@ -10156,19 +11461,6 @@
           }
         }
       }
-    },
-    "Saved %lld of %lld photos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Saved %1$lld of %2$lld photos"
-          }
-        }
-      }
-    },
-    "Saved %lld photos to Photos" : {
-
     },
     "Saved to Photos" : {
       "extractionState" : "manual",
@@ -10306,7 +11598,26 @@
       }
     },
     "Screen fill light, %@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen fill light, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕补光，%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢幕補光，%@"
+          }
+        }
+      }
     },
     "Screen glow" : {
       "localizations" : {
@@ -10331,7 +11642,26 @@
       }
     },
     "SELECT" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SELECT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇"
+          }
+        }
+      }
     },
     "Select lens, current %@" : {
       "localizations" : {
@@ -10356,7 +11686,48 @@
       }
     },
     "Select photos" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇照片"
+          }
+        }
+      }
+    },
+    "Selfie · Daily" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selfie · Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自拍 · 日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自拍 · 日常"
+          }
+        }
+      }
     },
     "SENSOR" : {
       "extractionState" : "stale",
@@ -10959,6 +12330,28 @@
         }
       }
     },
+    "Shoot your first photo on A7" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shoot your first photo on A7"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 A7 拍第一张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 A7 拍第一張"
+          }
+        }
+      }
+    },
     "SHOOTING" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11139,6 +12532,28 @@
         }
       }
     },
+    "Silky medium-format roll-off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silky medium-format roll-off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丝滑的中画幅高光过渡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絲滑的中畫幅高光過渡"
+          }
+        }
+      }
+    },
     "Silver Mono" : {
       "localizations" : {
         "en" : {
@@ -11234,28 +12649,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skip"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跳过"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跳過"
-          }
-        }
-      }
-    },
-    "SKIP" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SKIP"
           }
         },
         "zh-Hans" : {
@@ -11380,6 +12773,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "柔和日光"
+          }
+        }
+      }
+    },
+    "Soft Glow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft Glow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透柔光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透柔光"
+          }
+        }
+      }
+    },
+    "SOFT GLOW" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SOFT GLOW"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透柔光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透柔光"
           }
         }
       }
@@ -11880,6 +13317,7 @@
       }
     },
     "Take one photo, start Flash Party, make a flash pair, capture a three-beat sequence, or save a two-second Pocket Moment." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11946,7 +13384,26 @@
       }
     },
     "TAP PHOTOS TO SELECT" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TAP PHOTOS TO SELECT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击照片选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點擊照片選擇"
+          }
+        }
+      }
     },
     "Tap the image to focus, pinch to zoom, and open EV when you want a brighter or darker result." : {
       "localizations" : {
@@ -12204,13 +13661,35 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "购买未能完成。"
+            "value" : "购买未完成。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購買未能完成。"
+            "value" : "購買未完成。"
+          }
+        }
+      }
+    },
+    "The purchase couldn't be completed. Check your connection and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase couldn't be completed. Check your connection and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "购买未完成，请检查网络后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購買未完成，請檢查網路後重試。"
           }
         }
       }
@@ -12573,7 +14052,26 @@
       }
     },
     "This removes the photo from the roll on this iPhone." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This removes the photo from the roll on this iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张照片会从这台 iPhone 的胶卷里删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張照片會從這台 iPhone 的膠卷裡刪除。"
+          }
+        }
+      }
     },
     "This roll already has %lld photos, so a new shot would be thrown away. Archive this roll and start a new one to keep shooting." : {
       "localizations" : {
@@ -12731,6 +14229,28 @@
         }
       }
     },
+    "Translucent portrait compact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translucent portrait compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透人像便携机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透人像便攜機"
+          }
+        }
+      }
+    },
     "TRIAL" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12796,6 +14316,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試用照片不會儲存，升級後可保留。"
+          }
+        }
+      }
+    },
+    "True-to-life natural balance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "True-to-life natural balance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实自然白平衡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真實自然白平衡"
           }
         }
       }
@@ -12999,6 +14541,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雙裝置配對拍攝"
+          }
+        }
+      }
+    },
+    "Ultra-fine micro grain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-fine micro grain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极细微颗粒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "極細微顆粒"
           }
         }
       }
@@ -13246,6 +14810,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Video saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video saved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频已保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片已儲存。"
           }
         }
       }
@@ -13582,28 +15168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的照片"
-          }
-        }
-      }
-    },
-    "Your photos become a Pocket Roll" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photos become a Pocket Roll"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照片会成为一卷 Pocket 胶卷"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照片會成為一卷 Pocket 膠卷"
           }
         }
       }

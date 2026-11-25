@@ -176,7 +176,26 @@ final class CameraController: NSObject {
     var issue: CameraIssue?
     var interruptionMessage: LocalizedStringResource?
 
+    #if DEBUG
+    /// UI tests run on the Simulator, where AVFoundation has no camera. This
+    /// launch argument switches prepare/capture to a deterministic stub.
+    nonisolated static var isUITestStub: Bool {
+        ProcessInfo.processInfo.arguments.contains("-PCCDUITestStubCamera")
+    }
+    #endif
+
     func prepare() async {
+        #if DEBUG
+        if Self.isUITestStub {
+            isConfigured = true
+            issue = nil
+            availableLenses = CameraLens.allCases
+            isFlashAvailable = true
+            previewPipeline.update(cameraPosition: .back)
+            return
+        }
+        #endif
+
         if isConfigured {
             issue = nil
             await start()
@@ -270,6 +289,9 @@ final class CameraController: NSObject {
     }
 
     func start() async {
+        #if DEBUG
+        if Self.isUITestStub { issue = nil; return }
+        #endif
         guard isConfigured else { return }
         let didStart = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             sessionQueue.async { [session] in
@@ -285,10 +307,16 @@ final class CameraController: NSObject {
     }
 
     func stop() {
+        #if DEBUG
+        if Self.isUITestStub { return }
+        #endif
         sessionQueue.async { [session] in session.stopRunning() }
     }
 
     func stopAndWait() async {
+        #if DEBUG
+        if Self.isUITestStub { return }
+        #endif
         await withCheckedContinuation { continuation in
             sessionQueue.async { [session] in
                 if session.isRunning { session.stopRunning() }
@@ -341,6 +369,9 @@ final class CameraController: NSObject {
 
     /// Called while the public capture transaction owns `isCapturing`.
     private func captureOne(flashMode overrideFlashMode: AVCaptureDevice.FlashMode?) async throws -> CapturedPhoto {
+        #if DEBUG
+        if Self.isUITestStub { return Self.stubPhoto() }
+        #endif
         // A stopped or interrupted session can silently skip the delegate
         // callback; fail fast instead of locking the shutter forever.
         guard await isSessionRunning() else { throw CameraIssue.captureFailed }
@@ -458,7 +489,10 @@ final class CameraController: NSObject {
 
     /// Reads `session.isRunning` off the session queue.
     private func isSessionRunning() async -> Bool {
-        await withCheckedContinuation { continuation in
+        #if DEBUG
+        if Self.isUITestStub { return true }
+        #endif
+        return await withCheckedContinuation { continuation in
             sessionQueue.async { [session] in
                 continuation.resume(returning: session.isRunning)
             }
@@ -466,6 +500,11 @@ final class CameraController: NSObject {
     }
 
     func captureSequence(flashModes: [AVCaptureDevice.FlashMode?]) async throws -> [(offset: Int, photo: CapturedPhoto)] {
+        #if DEBUG
+        if Self.isUITestStub {
+            return flashModes.enumerated().map { ($0.offset, Self.stubPhoto()) }
+        }
+        #endif
         guard flashModes.count > 1 else {
             return [(0, try await capture(flashMode: flashModes.first ?? nil))]
         }
@@ -1505,6 +1544,7 @@ enum LivePhotoResourceBuilder {
             }
         }
     }
+
 }
 
 extension CameraController: AVCapturePhotoCaptureDelegate {
@@ -1670,6 +1710,10 @@ final class ShutterSoundPlayer {
         case .chrome: (frequency, duration, decay) = (332, 0.078, 46)
         case .night: (frequency, duration, decay) = (154, 0.135, 26)
         case .negative: (frequency, duration, decay) = (220, 0.095, 38)
+        // H1: deep, precise medium-format leaf-shutter click.
+        case .medium: (frequency, duration, decay) = (176, 0.088, 44)
+        // P3: crisp modern compact shutter snap.
+        case .glow: (frequency, duration, decay) = (360, 0.055, 64)
         case .mono: (frequency, duration, decay) = (246, 0.085, 42)
         }
         let sampleRate = format.sampleRate
@@ -1688,3 +1732,35 @@ final class ShutterSoundPlayer {
         return buffer
     }
 }
+
+
+#if DEBUG
+extension CameraController {
+    /// Deterministic frame for the Simulator UI-test stub camera.
+    fileprivate static func stubPhoto() -> CapturedPhoto {
+        let size = CGSize(width: 1200, height: 900)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [
+                UIColor(red: 0.10, green: 0.14, blue: 0.26, alpha: 1).cgColor,
+                UIColor(red: 0.94, green: 0.62, blue: 0.36, alpha: 1).cgColor
+            ] as CFArray
+            if let gradient = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: colors,
+                locations: [0, 1]
+            ) {
+                context.cgContext.drawLinearGradient(
+                    gradient,
+                    start: .zero,
+                    end: CGPoint(x: size.width, y: size.height),
+                    options: []
+                )
+            }
+            UIColor.white.withAlphaComponent(0.82).setFill()
+            context.fill(CGRect(x: 90, y: 90, width: 260, height: 260))
+        }
+        let data = image.jpegData(compressionQuality: 0.9) ?? Data()
+        return CapturedPhoto(image: image, originalData: data, metadata: PhotoFrameMetadata([:]))
+    }
+}
+#endif

@@ -3,9 +3,20 @@ import SwiftUI
 @main
 struct PocketCCDApp: App {
     @AppStorage("didCompleteOnboarding") private var didCompleteOnboarding = false
+    @State private var didFinishOnboardingThisLaunch = false
+
+    private var showsOnboarding: Bool {
+        if ProcessInfo.processInfo.arguments.contains("-PCCDForceOnboarding") {
+            return !didFinishOnboardingThisLaunch
+        }
+        return !didCompleteOnboarding
+    }
 
     init() {
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-PCCDUITestResetState") {
+            Self.resetStateForUITests()
+        }
         // Launch breadcrumb: lets a review pull tell "app never started" apart
         // from "preview never ran" without a console attached.
         if let documents = FileManager.default.urls(for: .documentDirectory,
@@ -22,13 +33,14 @@ struct PocketCCDApp: App {
                 CameraTheme.background.ignoresSafeArea()
 
                 Group {
-                    if didCompleteOnboarding {
-                        NavigationStack {
-                            CameraScreen()
-                        }
-                    } else {
+                    if showsOnboarding {
                         PocketOnboardingView {
                             didCompleteOnboarding = true
+                            didFinishOnboardingThisLaunch = true
+                        }
+                    } else {
+                        NavigationStack {
+                            CameraScreen()
                         }
                     }
                 }
@@ -36,4 +48,19 @@ struct PocketCCDApp: App {
             .preferredColorScheme(.dark)
         }
     }
+
+    #if DEBUG
+    /// UI tests start from a clean container so a previous run's 24-frame roll
+    /// or onboarding flag cannot turn the flow into a different state.
+    private static func resetStateForUITests() {
+        let fileManager = FileManager.default
+        if let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            try? fileManager.removeItem(at: base.appendingPathComponent("PocketRoll"))
+            try? fileManager.removeItem(at: base.appendingPathComponent("PocketCCD Originals"))
+        }
+        if let bundleID = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        }
+    }
+    #endif
 }

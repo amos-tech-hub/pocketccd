@@ -14,3 +14,6 @@ calibration-*.zip
 .derived-*/
 .DS_Store
 **/xcuserdata/
+
+# Local design-skill scratch (taste archive, appearance ledger)
+.huashu-design/

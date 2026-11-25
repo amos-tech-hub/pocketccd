@@ -245,7 +245,7 @@ def main():
     if render_dir.exists():
         print("\n=== PocketCCD Current Looks vs Standard ColorChecker (D65 sRGB) ===")
         pocket_rgb = {}
-        for look_code in ["A7", "A8", "C1", "N2", "N1", "M1"]:
+        for look_code in ["A7", "A8", "C1", "N2", "N1", "M1", "H1", "P3"]:
             p = render_dir / f"{look_code}-colorchecker-ref.png"
             if p.exists():
                 rgb = sample_synthetic(p, centers)

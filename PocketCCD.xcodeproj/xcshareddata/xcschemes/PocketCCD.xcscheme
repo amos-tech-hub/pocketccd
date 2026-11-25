@@ -38,6 +38,15 @@
                ReferencedContainer = "container:PocketCCD.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A00000000000000000000024"
+               BuildableName = "PocketCCDUITests.xctest"
+               ReferencedContainer = "container:PocketCCD.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

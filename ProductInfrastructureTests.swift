@@ -20,7 +20,7 @@ struct ProductAccessTests {
         #expect(ProductAccess.canUse(look, isFullUnlocked: false))
     }
 
-    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono, .negative])
+    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono, .negative, .medium, .glow])
     func paidCamerasAreLocked(look: CCDLook) {
         #expect(!ProductAccess.canUse(look, isFullUnlocked: false))
     }
@@ -149,7 +149,7 @@ struct CameraCopyTests {
     func personalitiesAreShortAndDistinct() {
         // `key` is the source English string, so this is locale-independent.
         let names = CCDLook.allCases.map(\.personality.key)
-        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain", "Silver Mono", "Color Film"])
+        #expect(names == ["Warm 2003", "Party Flash", "Cold Sharp", "Green Grain", "Silver Mono", "Color Film", "Medium Tone", "Soft Glow"])
         #expect(Set(names).count == names.count, "duplicate camera name: \(names)")
         #expect(names.allSatisfy { $0.count <= 12 }, "name too long for one strip card: \(names)")
     }
@@ -2178,8 +2178,10 @@ struct LookRenderCheck {
                 // A real assertion, not a render-only tool: the default export
                 // crops to 4:3 and must stay a non-empty 4:3 image.
                 #expect(rendered.size.width > 0 && rendered.size.height > 0)
+                // `fourThree` is 4:3 landscape and 3:4 portrait; the staged
+                // corpus contains both orientations.
                 let aspect = rendered.size.width / max(rendered.size.height, 1)
-                #expect(abs(aspect - 4.0 / 3.0) < 0.02)
+                #expect(abs(aspect - 4.0 / 3.0) < 0.02 || abs(aspect - 3.0 / 4.0) < 0.02)
                 let url = out.appendingPathComponent("\(look.shortName)-\(file.deletingPathExtension().lastPathComponent).png")
                 try? rendered.pngData()?.write(to: url)
                 print("RENDERED \(url.path)")
@@ -3570,5 +3572,80 @@ struct MomentVideoGeometryTests {
         input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? TestVideoError.encodeFailed }
+    }
+}
+
+@Suite("H1 / P3 acceptance")
+struct NewLookAcceptanceTests {
+    @Test("H1 and P3 are measured against the standard ColorChecker")
+    func calibratedAgainstColorChecker() throws {
+        let url = pocketCCDRoot.appendingPathComponent("calibration/color-science-report.json")
+        let data = try Data(contentsOf: url)
+        let json = try JSONSerialization.jsonObject(with: data)
+        let object = try #require(json as? [String: Any])
+        for code in ["H1", "P3"] {
+            let entry = try #require(object["PocketCCD-\(code)"] as? [String: Any])
+            let de = try #require((entry["de2000_mean"] as? NSNumber)?.doubleValue)
+            #expect(de < 7.0, "\(code) ΔE2000 \(de) is outside the acceptance band")
+            let wbRG = try #require((entry["wb_rg"] as? NSNumber)?.doubleValue)
+            let wbBG = try #require((entry["wb_bg"] as? NSNumber)?.doubleValue)
+            #expect(wbRG > 0.95 && wbRG < 1.05, "\(code) red/green white balance drifted")
+            #expect(wbBG > 0.95 && wbBG < 1.05, "\(code) blue/green white balance drifted")
+            let white = try #require((entry["white_luma"] as? NSNumber)?.doubleValue)
+            #expect(white >= 225 && white <= 252, "\(code) white patch \(white) is outside 225...252")
+        }
+    }
+
+    @Test("Every camera body ships its thumbnail asset")
+    func bodyAssetsArePackaged() {
+        let bundle = Bundle(for: CameraController.self)
+        for look in CCDLook.allCases {
+            let image = UIImage(named: look.bodyAssetName, in: bundle, compatibleWith: nil)
+                ?? UIImage(named: look.bodyAssetName)
+            #expect(image != nil, "missing body asset \(look.bodyAssetName)")
+        }
+    }
+
+    @Test("H1 and P3 keep skin and neutral patches inside their bands")
+    func skinAndNeutralBands() throws {
+        for look in [CCDLook.medium, .glow] {
+            let skin = try Self.rendered(look: look, red: 0.62, green: 0.42, blue: 0.35)
+            let skinRatio = skin.red / max(skin.green, 0.001)
+            #expect(skinRatio > 1.2 && skinRatio < 1.7,
+                    "\(look.shortName) skin R/G \(skinRatio) is outside 1.2...1.7")
+
+            let gray = try Self.rendered(look: look, red: 0.5, green: 0.5, blue: 0.5)
+
+            let spread = max(gray.red, max(gray.green, gray.blue))
+                - min(gray.red, min(gray.green, gray.blue))
+            #expect(spread < 0.03, "\(look.shortName) neutral patch spread \(spread) is tinted")
+        }
+    }
+
+    private static func rendered(
+        look: CCDLook,
+        red: CGFloat,
+        green: CGFloat,
+        blue: CGFloat
+    ) throws -> (red: Double, green: Double, blue: Double) {
+        let patch = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128)).image { context in
+            UIColor(red: red, green: green, blue: blue, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+        }
+        let output = try #require(look.render(patch, dateStamp: false, sensor: .generic))
+        let cg = try #require(output.cgImage)
+        let data = try #require(cg.dataProvider?.data)
+        let bytes = try #require(CFDataGetBytePtr(data))
+        var sums = (r: 0.0, g: 0.0, b: 0.0)
+        let count = Double(cg.width * cg.height)
+        for y in 0..<cg.height {
+            for x in 0..<cg.width {
+                let offset = y * cg.bytesPerRow + x * 4
+                sums.r += Double(bytes[offset]) / 255
+                sums.g += Double(bytes[offset + 1]) / 255
+                sums.b += Double(bytes[offset + 2]) / 255
+            }
+        }
+        return (sums.r / count, sums.g / count, sums.b / count)
     }
 }
