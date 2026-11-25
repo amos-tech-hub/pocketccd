@@ -1202,19 +1202,36 @@ struct SensorPassportView: View {
 }
 
 
+private final class ZoomableScrollView: UIScrollView {
+    weak var imageView: UIImageView?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let imageView, zoomScale <= minimumZoomScale + 0.01 else { return }
+        if imageView.frame != bounds {
+            imageView.frame = bounds
+            contentSize = bounds.size
+        }
+    }
+}
+
 /// Photo viewer with real pinch-zoom: anchored double-tap, panning while zoomed,
 /// and rubber-banding back to fit. Backed by UIScrollView so the image fills the
 /// screen instead of growing past clipped bounds.
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
     var maximumZoom: CGFloat = 6
+    var shouldResetZoom: Bool = false
+    var onZoomIn: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> UIScrollView {
-        let scroll = UIScrollView()
+        let scroll = ZoomableScrollView()
         scroll.delegate = context.coordinator
         scroll.minimumZoomScale = 1
         scroll.maximumZoomScale = maximumZoom
         scroll.bouncesZoom = true
+        scroll.alwaysBounceHorizontal = false
+        scroll.alwaysBounceVertical = false
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         scroll.backgroundColor = .clear
@@ -1222,10 +1239,11 @@ struct ZoomableImage: UIViewRepresentable {
 
         let imageView = UIImageView(image: image)
         imageView.contentMode = .scaleAspectFit
-        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         imageView.frame = scroll.bounds
         scroll.addSubview(imageView)
+        scroll.imageView = imageView
         context.coordinator.imageView = imageView
+        context.coordinator.onZoomIn = onZoomIn
 
         let doubleTap = UITapGestureRecognizer(
             target: context.coordinator,
@@ -1237,15 +1255,33 @@ struct ZoomableImage: UIViewRepresentable {
     }
 
     func updateUIView(_ scroll: UIScrollView, context: Context) {
-        context.coordinator.imageView?.image = image
+        context.coordinator.onZoomIn = onZoomIn
+        if context.coordinator.imageView?.image !== image {
+            context.coordinator.imageView?.image = image
+        }
+        if shouldResetZoom, scroll.zoomScale > scroll.minimumZoomScale + 0.01 {
+            scroll.setZoomScale(scroll.minimumZoomScale, animated: false)
+            context.coordinator.didNotifyZoomIn = false
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
         weak var imageView: UIImageView?
+        var onZoomIn: (() -> Void)?
+        var didNotifyZoomIn = false
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            if scrollView.zoomScale > 1.5, !didNotifyZoomIn {
+                didNotifyZoomIn = true
+                onZoomIn?()
+            } else if scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01 {
+                didNotifyZoomIn = false
+            }
+        }
 
         @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
             guard let scroll = gesture.view as? UIScrollView, let imageView else { return }
@@ -1266,6 +1302,62 @@ struct ZoomableImage: UIViewRepresentable {
     }
 }
 
+/// Dedicated pre-decoded cache for full-screen roll preview pages so swiping
+/// left/right never blocks the main thread on JPEG decompression or re-decodes
+/// recently viewed neighbours.
+private enum RollPreviewImageCache {
+    static let maxPixel: CGFloat = 1600
+
+    private final class Storage: @unchecked Sendable {
+        let cache: NSCache<NSString, UIImage>
+        private var memoryObserver: NSObjectProtocol?
+
+        init() {
+            let cache = NSCache<NSString, UIImage>()
+            cache.countLimit = 12
+            cache.totalCostLimit = 96 * 1024 * 1024
+            self.cache = cache
+            memoryObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.cache.removeAllObjects()
+            }
+        }
+
+        deinit {
+            if let memoryObserver { NotificationCenter.default.removeObserver(memoryObserver) }
+        }
+    }
+
+    private static let storage = Storage()
+
+    static func cached(url: URL) -> UIImage? {
+        storage.cache.object(forKey: url.lastPathComponent as NSString)
+    }
+
+    static func decode(url: URL) -> UIImage? {
+        let key = url.lastPathComponent as NSString
+        if let hit = storage.cache.object(forKey: key) { return hit }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        let raw = UIImage(cgImage: cg)
+        let prepared = raw.preparingForDisplay() ?? raw
+        let cost = cg.bytesPerRow * cg.height
+        storage.cache.setObject(prepared, forKey: key, cost: cost)
+        return prepared
+    }
+}
+
 /// Full-screen view of one frame in the roll. A paged TabView gives the swipe
 /// its own tracking and settle animation instead of swapping the image on a
 /// gesture end.
@@ -1274,10 +1366,11 @@ private struct RollPhotoPreview: View {
     let archiveID: UUID?
     @Environment(\.dismiss) private var dismiss
     @State private var items: [RollEntry]
-    @State private var index: Int
+    @State private var selectedID: UUID
     @State private var sharePayload: RollSharePayload?
     @State private var note: String?
     @State private var noteTask: Task<Void, Never>?
+    @State private var prefetchTask: Task<Void, Never>?
     @State private var isSaving = false
     @State private var savedIDs: Set<UUID> = []
     @State private var showDeleteConfirm = false
@@ -1286,12 +1379,16 @@ private struct RollPhotoPreview: View {
         self.store = store
         self.archiveID = archiveID
         _items = State(initialValue: entries)
-        _index = State(initialValue: entries.firstIndex(of: start) ?? 0)
+        _selectedID = State(initialValue: start.id)
+    }
+
+    private var currentIndex: Int {
+        items.firstIndex(where: { $0.id == selectedID }) ?? 0
     }
 
     private var currentEntry: RollEntry? {
         guard !items.isEmpty else { return nil }
-        return items[min(max(index, 0), items.count - 1)]
+        return items[currentIndex]
     }
 
     var body: some View {
@@ -1312,7 +1409,7 @@ private struct RollPhotoPreview: View {
                         }
                         Spacer(minLength: 4)
                         VStack(spacing: 2) {
-                            Text(verbatim: "\(entry.cameraRawValue)  \(min(index + 1, items.count))/\(items.count)")
+                            Text(verbatim: "\(entry.cameraRawValue)  \(min(currentIndex + 1, items.count))/\(items.count)")
                                 .foregroundStyle(CameraTheme.ink)
                             Text(entry.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
                                 .foregroundStyle(CameraTheme.muted)
@@ -1328,10 +1425,14 @@ private struct RollPhotoPreview: View {
                     .background(CameraTheme.panel)
                     .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
 
-                    TabView(selection: $index) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
-                            RollPreviewPage(url: store.thumbnailURL(for: item))
-                                .tag(offset)
+                    TabView(selection: $selectedID) {
+                        ForEach(items) { item in
+                            RollPreviewPage(
+                                url: store.thumbnailURL(for: item),
+                                isCurrent: item.id == selectedID
+                            )
+                            .equatable()
+                            .tag(item.id)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
@@ -1392,6 +1493,9 @@ private struct RollPhotoPreview: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear { prefetchNeighbours(around: currentIndex) }
+        .onChange(of: selectedID) { _, _ in prefetchNeighbours(around: currentIndex) }
+        .onDisappear { prefetchTask?.cancel() }
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(items: payload.items, onComplete: { _ in sharePayload = nil })
         }
@@ -1449,14 +1553,34 @@ private struct RollPhotoPreview: View {
         }
     }
 
+    private func prefetchNeighbours(around center: Int) {
+        prefetchTask?.cancel()
+        let offsets = [0, 1, -1, 2, -2]
+        let urls: [URL] = offsets.compactMap { delta in
+            let idx = center + delta
+            guard items.indices.contains(idx) else { return nil }
+            let url = store.thumbnailURL(for: items[idx])
+            return RollPreviewImageCache.cached(url: url) == nil ? url : nil
+        }
+        guard !urls.isEmpty else { return }
+        prefetchTask = Task.detached(priority: .userInitiated) {
+            for url in urls {
+                if Task.isCancelled { break }
+                _ = RollPreviewImageCache.decode(url: url)
+            }
+        }
+    }
+
     private func deleteCurrent() {
         guard let entry = currentEntry else { return }
+        let oldIndex = currentIndex
         store.deleteEntry(entry, in: archiveID)
         items.removeAll { $0.id == entry.id }
         if items.isEmpty {
             dismiss()
         } else {
-            index = min(index, items.count - 1)
+            let nextIndex = min(oldIndex, items.count - 1)
+            selectedID = items[nextIndex].id
             showNote(String(localized: "Photo deleted"))
         }
     }
@@ -1474,33 +1598,83 @@ private struct RollPhotoPreview: View {
 
 /// One page of the roll preview. Downsampled on load: a full 12 MP decode is
 /// ~48 MB per page and a paged view keeps neighbours alive.
-private struct RollPreviewPage: View {
+private struct RollPreviewPage: View, Equatable {
     let url: URL
+    let isCurrent: Bool
     @State private var image: UIImage?
+    @State private var isPreviewReady = false
+    @State private var isOriginalLoaded = false
+    @State private var fullLoadTask: Task<Void, Never>?
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.url == rhs.url && lhs.isCurrent == rhs.isCurrent
+    }
+
+    init(url: URL, isCurrent: Bool) {
+        self.url = url
+        self.isCurrent = isCurrent
+        if let full = RollPreviewImageCache.cached(url: url) {
+            _image = State(initialValue: full)
+            _isPreviewReady = State(initialValue: true)
+        } else if let thumb = RollThumbnailCache.cached(url: url, maxPixel: 720) {
+            _image = State(initialValue: thumb)
+            _isPreviewReady = State(initialValue: false)
+        } else {
+            _image = State(initialValue: nil)
+            _isPreviewReady = State(initialValue: false)
+        }
+    }
 
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(10)
+                ZoomableImage(
+                    image: image,
+                    maximumZoom: 5,
+                    shouldResetZoom: !isCurrent,
+                    onZoomIn: loadOriginalForZoom
+                )
+                .padding(10)
             } else {
                 ProgressView().tint(.white)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onDisappear { fullLoadTask?.cancel() }
         .task(id: url) {
-            image = await Task.detached(priority: .userInitiated) {
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-                let options: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 2400,
-                    kCGImageSourceCreateThumbnailWithTransform: true
-                ]
-                guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-                return UIImage(cgImage: cg)
+            if isPreviewReady { return }
+            if let cached = RollPreviewImageCache.cached(url: url) {
+                image = cached
+                isPreviewReady = true
+                return
+            }
+            let decoded = await Task.detached(priority: .userInitiated) {
+                RollPreviewImageCache.decode(url: url)
             }.value
+            if let decoded, !isOriginalLoaded {
+                image = decoded
+                isPreviewReady = true
+            }
+        }
+    }
+
+    /// Upgrade from the 1600 px swipe-optimized image to full resolution only
+    /// when the user actually zooms in past 1.5x, keeping 1x swiping instant.
+    private func loadOriginalForZoom() {
+        guard !isOriginalLoaded, fullLoadTask == nil else { return }
+        let targetURL = url
+        fullLoadTask = Task {
+            let full = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+                guard let raw = UIImage(contentsOfFile: targetURL.path) else { return nil }
+                return raw.preparingForDisplay() ?? raw
+            }.value
+            guard !Task.isCancelled else { return }
+            if let full {
+                image = full
+                isOriginalLoaded = true
+                isPreviewReady = true
+            }
+            fullLoadTask = nil
         }
     }
 }
