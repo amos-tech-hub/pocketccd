@@ -82,15 +82,26 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
 
                 let session = AVCaptureMultiCamSession()
                 session.beginConfiguration()
-                defer { session.commitConfiguration() }
                 session.sessionPreset = .photo
+
+                // Every failure path must commit the open configuration and
+                // leave the cached fields empty; the old code kept a broken
+                // fixture that made the next attempt fail forever.
+                func abort() {
+                    session.commitConfiguration()
+                    self.session = nil
+                    self.rearOutput = nil
+                    self.frontOutput = nil
+                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                }
+
                 guard
                     let rearDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                     let frontDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
                     let rearInput = try? AVCaptureDeviceInput(device: rearDevice),
                     let frontInput = try? AVCaptureDeviceInput(device: frontDevice)
                 else {
-                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                    abort()
                     return
                 }
 
@@ -98,7 +109,7 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
                 let frontOutput = AVCapturePhotoOutput()
                 guard session.canAddInput(rearInput), session.canAddInput(frontInput),
                       session.canAddOutput(rearOutput), session.canAddOutput(frontOutput) else {
-                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                    abort()
                     return
                 }
                 session.addInputWithNoConnections(rearInput)
@@ -108,25 +119,43 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
 
                 guard let rearPort = rearInput.ports.first(where: { $0.mediaType == .video }),
                       let frontPort = frontInput.ports.first(where: { $0.mediaType == .video }) else {
-                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                    abort()
                     return
                 }
                 let rearConnection = AVCaptureConnection(inputPorts: [rearPort], output: rearOutput)
                 let frontConnection = AVCaptureConnection(inputPorts: [frontPort], output: frontOutput)
                 guard session.canAddConnection(rearConnection), session.canAddConnection(frontConnection) else {
-                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                    abort()
                     return
                 }
                 session.addConnection(rearConnection)
                 session.addConnection(frontConnection)
-                self.session = session
-                self.rearOutput = rearOutput
-                self.frontOutput = frontOutput
-                session.startRunning()
-                guard session.isRunning else {
+
+                // Commit before starting. MultiCam evaluates the configuration
+                // as a whole, and an over-budget session can throw an ObjC
+                // exception that Swift cannot catch. Check the advertised costs
+                // and fall back to the sequential path instead of crashing.
+                session.commitConfiguration()
+                guard session.hardwareCost < 1.0, session.systemPressureCost < 1.0 else {
+                    self.session = nil
+                    self.rearOutput = nil
+                    self.frontOutput = nil
                     continuation.resume(throwing: CameraIssue.configurationFailed)
                     return
                 }
+
+                session.startRunning()
+                guard session.isRunning else {
+                    session.stopRunning()
+                    self.session = nil
+                    self.rearOutput = nil
+                    self.frontOutput = nil
+                    continuation.resume(throwing: CameraIssue.configurationFailed)
+                    return
+                }
+                self.session = session
+                self.rearOutput = rearOutput
+                self.frontOutput = frontOutput
                 continuation.resume()
             }
         }

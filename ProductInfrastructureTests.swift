@@ -5,6 +5,10 @@ import UIKit
 import UniformTypeIdentifiers
 @testable import PocketCCD
 
+/// Fixture paths used by the render checks. Derived from this file so the
+/// suite works on any checkout, not just /Users/adam/...
+private let pocketCCDRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+
 private func isolatedRollDefaults(for root: URL) -> UserDefaults {
     UserDefaults(suiteName: "PocketCCD.RollTests." + root.lastPathComponent)!
 }
@@ -97,13 +101,14 @@ struct ImagingQualityGateTests {
         #expect(chroma < 0.08, "Shadow chroma exploded on \(look.shortName): rgb=(\(r), \(g), \(b))")
     }
 
-    @Test("Flash shutter duration clamp protects minimum 1/45s exposure duration")
+    @Test("Flash shutter clamp caps only formats that can reach 1/45s")
     func flashShutterClampEnforcesMinimum() {
-        let requested = CMTime(value: 1, timescale: 15) // 1/15s low-light
-        let minClamp = CMTime(value: 1, timescale: 45) // 1/45s
-        let effective = min(requested, minClamp)
-        #expect(effective == minClamp)
-        #expect(effective.seconds <= 1.0 / 45.0 + 1e-6)
+        let target = CMTime(value: 1, timescale: 45)
+        // The production rule, not a copy of `min` computed inside the test.
+        #expect(CameraController.flashExposureLimit(formatMax: CMTime(value: 1, timescale: 30)) == target)
+        #expect(CameraController.flashExposureLimit(formatMax: target) == target)
+        // A format whose longest exposure is shorter than 1/45 s cannot be capped there.
+        #expect(CameraController.flashExposureLimit(formatMax: CMTime(value: 1, timescale: 60)) == nil)
     }
 
     @Test("Every camera body has valid persona and unique shortName", arguments: CCDLook.allCases)
@@ -2162,7 +2167,7 @@ struct LookCalibrationTests {
 struct LookRenderCheck {
     @Test("Render every staged sample with every look")
     func renderStagedSamples() async throws {
-        let dir = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in")
+        let dir = pocketCCDRoot.appendingPathComponent(".tmp/render-in")
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil),
               !files.isEmpty else { return }
         let out = FileManager.default.temporaryDirectory
@@ -2170,6 +2175,11 @@ struct LookRenderCheck {
             guard let data = try? Data(contentsOf: file), let image = UIImage(data: data) else { continue }
             for look in CCDLook.allCases {
                 guard let rendered = look.render(image, dateStamp: false, sensor: .generic) else { continue }
+                // A real assertion, not a render-only tool: the default export
+                // crops to 4:3 and must stay a non-empty 4:3 image.
+                #expect(rendered.size.width > 0 && rendered.size.height > 0)
+                let aspect = rendered.size.width / max(rendered.size.height, 1)
+                #expect(abs(aspect - 4.0 / 3.0) < 0.02)
                 let url = out.appendingPathComponent("\(look.shortName)-\(file.deletingPathExtension().lastPathComponent).png")
                 try? rendered.pngData()?.write(to: url)
                 print("RENDERED \(url.path)")
@@ -2179,12 +2189,16 @@ struct LookRenderCheck {
 
     @Test("Render calibration ColorChecker with every look")
     func renderColorCheckerCalibration() async throws {
-        let inputURL = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/calibration/previews/colorchecker-ref.png")
+        let inputURL = pocketCCDRoot.appendingPathComponent("calibration/previews/colorchecker-ref.png")
         guard let data = try? Data(contentsOf: inputURL), let image = UIImage(data: data) else { return }
-        let outDir = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/calibration/previews/rendered")
+        let outDir = pocketCCDRoot.appendingPathComponent("calibration/previews/rendered")
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         for look in CCDLook.allCases {
-            guard let rendered = look.render(image, dateStamp: false, sensor: .generic) else { continue }
+            guard let rendered = look.render(image, dateStamp: false, sensor: .generic) else {
+                Issue.record("ColorChecker render failed for \(look.shortName)")
+                continue
+            }
+            #expect(rendered.size.width > 0 && rendered.size.height > 0)
             let url = outDir.appendingPathComponent("\(look.shortName)-colorchecker-ref.png")
             try rendered.pngData()?.write(to: url)
             print("CALIBRATION_RENDERED \(url.path)")
@@ -2264,7 +2278,7 @@ struct SkinAcrossLooksTests {
 struct ImagingStageCalibrationTests {
     @Test("Render identical originals with individual effects disabled")
     func renderAblations() throws {
-        let input = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in")
+        let input = pocketCCDRoot.appendingPathComponent(".tmp/render-in")
         let variants: [(String, CCDLook.RenderEffects)] = [
             ("all", .all),
             ("no-red-guard", .all.subtracting(.redGuard)),
@@ -2475,9 +2489,9 @@ struct CaptureQualityPipelineTests {
     }
 
     @Test("The 1121 indoor portrait does not gain excessive skin saturation",
-          .enabled(if: FileManager.default.fileExists(atPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in/new1121-6319.jpg")))
+          .enabled(if: FileManager.default.fileExists(atPath: pocketCCDRoot.appendingPathComponent(".tmp/render-in/new1121-6319.jpg").path)))
     func realPortraitWarmProtection() throws {
-        let url = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in/new1121-6319.jpg")
+        let url = pocketCCDRoot.appendingPathComponent(".tmp/render-in/new1121-6319.jpg")
         let image = try #require(UIImage(contentsOfFile: url.path))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -2509,7 +2523,7 @@ struct CaptureQualityPipelineTests {
         let extent = CGRect(x: 12, y: 20, width: 96, height: 128)
         let source = CIImage(color: CIColor(red: 0.4, green: 0.3, blue: 0.2)).cropped(to: extent)
         let result = MomentVideoRenderer.processedFrame(source, look: .amber, sensor: .generic,
-                                                       conditions: .init(iso: 400))
+                                                       conditions: .init(iso: 400), isFront: false)
         #expect(!result.extent.isInfinite)
         #expect(result.extent == extent)
         let rendered = try #require(ImagingColorPipeline.displayImage(result, using: ImagingColorPipeline.makeContext()))
@@ -2847,7 +2861,7 @@ struct RollWriteAndDualRecoveryTests {
 struct RoomPortraitStageCalibration {
     @Test("Render new room and dark originals through individual grading stages")
     func stages() throws {
-        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/render-in")
+        let root = pocketCCDRoot.appendingPathComponent(".tmp/render-in")
         let variants: [(String, CCDLook.RenderEffects)] = [
             ("all", .all), ("no-red", .all.subtracting(.redGuard)),
             ("no-saturation", .all.subtracting(.saturation)), ("no-temperature", .all.subtracting(.temperature)),
@@ -2908,7 +2922,7 @@ struct NightShadowPreservationTests {
 struct FlashPortraitStageCalibration {
     @Test("Compare flash portrait colour and falloff stages on captured originals")
     func stages() throws {
-        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/recheck-1121")
+        let root = pocketCCDRoot.appendingPathComponent(".tmp/recheck-1121")
         for folder in ["20261121-230542-e0d341", "20261121-231841-f7f325", "20261121-233337-244236"] {
             let url = root.appendingPathComponent(folder + "/frame-1-flash.jpg")
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
@@ -3015,7 +3029,7 @@ struct PhotoCaptureCompletionTests {
 struct RealPhoto1122Regression {
     @Test("Render flash skin and high-contrast buildings from actual originals")
     func samples() throws {
-        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let root = pocketCCDRoot.appendingPathComponent(".tmp/review-1122")
         let index = root.appendingPathComponent("index.json")
         guard FileManager.default.fileExists(atPath: index.path) else { return }
         let entries = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [[String: Any]])
@@ -3068,7 +3082,7 @@ struct RealPhoto1122Regression {
 struct NightDetailStageCalibration {
     @Test("Separate N2 glow, denoise and colour on real originals")
     func stages() throws {
-        let root = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let root = pocketCCDRoot.appendingPathComponent(".tmp/review-1122")
         let sources = [("6469", "20261122-095226-3647bf"), ("6463", "20261122-094834-7ecd88"), ("6472", "20261122-102441-514edc")]
         let variants: [(String, CCDLook.RenderEffects)] = [
             ("all", .all), ("no-bloom", .all.subtracting(.bloom)),
@@ -3190,7 +3204,7 @@ struct MonochromeCameraTests {
 
     @Test("Render M1 portrait, buildings and low light from real originals")
     func realOriginals() throws {
-        let local = URL(fileURLWithPath: "/Users/adam/code/apple/PocketCCD/.tmp/review-1122")
+        let local = pocketCCDRoot.appendingPathComponent(".tmp/review-1122")
         let device = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PocketCCD Validation", isDirectory: true)
         let root = FileManager.default.fileExists(atPath: local.path) ? local : device
@@ -3247,5 +3261,64 @@ struct MonochromeLiveDeviceTests {
             await camera.stopAndWait()
             throw error
         }
+    }
+}
+
+@Suite("Pocket Roll backup")
+@MainActor
+struct PocketRollBackupTests {
+    @Test("Backup restores a re-adopted frame whose file name is not its UUID")
+    func adoptedFrameSurvivesRoundTrip() async throws {
+        let sourceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-BackupSource-\(UUID().uuidString)", isDirectory: true)
+        let targetRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-BackupTarget-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "PocketCCD.BackupTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer {
+            try? FileManager.default.removeItem(at: sourceRoot)
+            try? FileManager.default.removeItem(at: targetRoot)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        try FileManager.default.createDirectory(at: sourceRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: targetRoot, withIntermediateDirectories: true)
+
+        let store = RollStore(root: sourceRoot, defaults: defaults)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 40)).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 32, height: 40))
+        }
+        let added = await store.add(image, camera: .amber, mode: .standard,
+                                    createdAt: .now, qualityScore: 0.5)
+        #expect(added != nil)
+        let backupURL = try #require(await store.exportBackup())
+        defer { try? FileManager.default.removeItem(at: backupURL) }
+        let originalData = try Data(contentsOf: backupURL)
+
+        // Simulate a frame recovered by `adoptUnindexedFrames`: it keeps its
+        // on-disk name while carrying a new UUID. The old import rule rejected
+        // the whole archive for exactly this case.
+        let json = try JSONSerialization.jsonObject(with: originalData)
+        var object = try #require(json as? [String: Any])
+        var entries = try #require(object["currentEntries"] as? [[String: Any]])
+        let canonicalName = try #require(entries.first?["fileName"] as? String)
+        entries[0]["fileName"] = "IMG_0001.jpg"
+        object["currentEntries"] = entries
+        var images = try #require(object["imageDataByFileName"] as? [String: Any])
+        guard let imagePayload = images.removeValue(forKey: canonicalName) else {
+            Issue.record("backup has no image payload for \(canonicalName)")
+            return
+        }
+        images["IMG_0001.jpg"] = imagePayload
+        object["imageDataByFileName"] = images
+        let adoptedData = try JSONSerialization.data(withJSONObject: object)
+
+        let restored = RollStore(root: targetRoot, defaults: defaults)
+        let count = try await restored.importBackup(data: adoptedData)
+        #expect(count == 1)
+        #expect(restored.entries.first?.fileName == "IMG_0001.jpg")
+        #expect(FileManager.default.fileExists(
+            atPath: targetRoot.appendingPathComponent("IMG_0001.jpg").path
+        ))
     }
 }

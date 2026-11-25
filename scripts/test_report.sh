@@ -13,12 +13,17 @@ DEST="${1:-platform=iOS Simulator,name=PocketCCD Store iPhone 17 Pro}"
 LOG="${TMPDIR:-/tmp}/pocketccd-test-$(date +%Y%m%d-%H%M%S).log"
 
 START=$(date +%s)
+# Keep the summary useful on failure, but never mask the xcodebuild status:
+# the previous `|| true` made this script exit 0 even when the suite was red.
+set +e
 xcodebuild test \
   -project PocketCCD.xcodeproj \
   -scheme PocketCCD \
   -destination "$DEST" \
   -derivedDataPath .build/DerivedData \
-  CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$LOG" | grep -E 'Test Suite|Executed [0-9]+ test|error:|TEST (SUCCEEDED|FAILED)' || true
+  CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$LOG" | grep -E 'Test Suite|Executed [0-9]+ test|error:|TEST (SUCCEEDED|FAILED)'
+RC=${PIPESTATUS[0]}
+set -e
 END=$(date +%s)
 
 echo
@@ -37,3 +42,4 @@ echo "log:      $LOG"
 if [ "$((END - START))" -lt 60 ]; then
   echo "warning:  under a minute — check that the frame-dependent suites were not skipped"
 fi
+exit "$RC"

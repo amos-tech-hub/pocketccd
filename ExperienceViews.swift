@@ -502,6 +502,10 @@ struct PocketRollView: View {
         // Adaptive columns so a Duo-width roll does not stay three huge tiles
         // across 1500 pt.
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 6)]
+        // A recovered index can legitimately hold more frames than the
+        // configured roll size. Clamp instead of building a reversed Range,
+        // which traps at runtime (`20 ..< 12`).
+        let emptySlots = max(store.capacity - frames.count, 0)
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(frames) { entry in
                 let isSelected = selectedIDs.contains(entry.id)
@@ -550,15 +554,15 @@ struct PocketRollView: View {
             }
             // Every remaining slot is drawn, so a short roll reads as a contact
             // sheet with room left rather than a half-empty page.
-            ForEach(entries.count ..< store.capacity, id: \.self) { slot in
+            ForEach(0..<emptySlots, id: \.self) { slot in
                 Color.clear
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .overlay {
-                        if slot == entries.count {
+                        if slot == 0 {
                             VStack(spacing: 6) {
                                 Text("+")
                                     .pocketFont(16, weight: .light, design: .monospaced)
-                                Text("\(store.capacity - entries.count) MORE")
+                                Text("\(emptySlots) MORE")
                                     .pocketFont(7, weight: .bold, design: .monospaced)
                                     .tracking(1.2)
                             }
@@ -567,7 +571,7 @@ struct PocketRollView: View {
                     }
                     .overlay {
                         Rectangle().stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            .foregroundStyle(CameraTheme.line.opacity(slot == entries.count ? 1 : 0.55))
+                            .foregroundStyle(CameraTheme.line.opacity(slot == 0 ? 1 : 0.55))
                     }
             }
         }

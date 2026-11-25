@@ -297,6 +297,23 @@ final class CameraController: NSObject {
         }
     }
 
+    /// Restarts the session if a navigation push or a background transition
+    /// stopped it, and waits briefly for `isRunning` to become true. Entry
+    /// points that fire a shutter right after dismissing a sheet use this so
+    /// they do not race the view's own restart.
+    func ensureRunning() async {
+        guard isConfigured else {
+            await prepare()
+            return
+        }
+        if await isSessionRunning() { return }
+        await start()
+        for _ in 0..<10 {
+            if await isSessionRunning() { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     /// Uses the processed uncompressed buffer when available, avoiding a
     /// JPEG/HEIC decode. This is ISP output, not sensor RAW.
     private nonisolated static func decodedCapture(
@@ -340,16 +357,34 @@ final class CameraController: NSObject {
 
         var flashLimitApplied = false
         var requestedMaxSeconds: Double? = nil
+        var flashLimitedDevice: AVCaptureDevice?
         let targetMaxShutter = CMTime(value: 1, timescale: 45)
+        // `activeMaxExposureDuration` is sticky hardware state. Restore it on
+        // every exit path: the old inline restore was skipped when
+        // `requestPhoto` timed out, was cancelled, or threw, leaving the camera
+        // permanently capped at 1/45 s and every later frame underexposed.
+        defer {
+            if let flashLimitedDevice {
+                do {
+                    try flashLimitedDevice.lockForConfiguration()
+                    flashLimitedDevice.activeMaxExposureDuration = .invalid
+                    flashLimitedDevice.unlockForConfiguration()
+                } catch { }
+            }
+        }
 
         if expectsFlash, !proModeEnabled, let device = activeInput?.device,
            device.isExposureModeSupported(.continuousAutoExposure) {
             do {
                 try device.lockForConfiguration()
-                if device.activeFormat.maxExposureDuration >= targetMaxShutter {
-                    device.activeMaxExposureDuration = targetMaxShutter
+                if let limit = Self.flashExposureLimit(
+                    formatMax: device.activeFormat.maxExposureDuration,
+                    target: targetMaxShutter
+                ) {
+                    device.activeMaxExposureDuration = limit
                     flashLimitApplied = true
-                    requestedMaxSeconds = CMTimeGetSeconds(targetMaxShutter)
+                    flashLimitedDevice = device
+                    requestedMaxSeconds = CMTimeGetSeconds(limit)
                 }
                 device.unlockForConfiguration()
             } catch { }
@@ -360,14 +395,6 @@ final class CameraController: NSObject {
         let before = collectDiagnostics ? await exposureState() : nil
         var result = try await requestPhoto(settings)
         let after = collectDiagnostics ? await exposureState() : nil
-
-        if flashLimitApplied, let device = activeInput?.device {
-            do {
-                try device.lockForConfiguration()
-                device.activeMaxExposureDuration = CMTime.invalid
-                device.unlockForConfiguration()
-            } catch { }
-        }
 
         if collectDiagnostics {
             let actual = result.originalData.flatMap(OriginalFrameExposure.read)
@@ -579,7 +606,7 @@ final class CameraController: NSObject {
     func switchCamera() async {
         let newPosition: AVCaptureDevice.Position = cameraPosition == .back ? .front : .back
         let result: AVCaptureDeviceInput? = await withCheckedContinuation { continuation in
-            sessionQueue.async { [session, activeInput] in
+            sessionQueue.async { [session] in
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera,
                                                             for: .video,
                                                             position: newPosition),
@@ -588,11 +615,18 @@ final class CameraController: NSObject {
                     return
                 }
 
+                // Read the session's inputs, not a value captured before the
+                // await: two quick taps used to remove an already-removed input
+                // and then add a second video input, leaving the session black.
+                let previousInputs = session.inputs.compactMap { $0 as? AVCaptureDeviceInput }
+                    .filter { $0.device.hasMediaType(.video) }
                 session.beginConfiguration()
                 defer { session.commitConfiguration() }
-                if let activeInput { session.removeInput(activeInput) }
+                for input in previousInputs { session.removeInput(input) }
                 guard session.canAddInput(newInput) else {
-                    if let activeInput, session.canAddInput(activeInput) { session.addInput(activeInput) }
+                    for input in previousInputs where session.canAddInput(input) {
+                        session.addInput(input)
+                    }
                     continuation.resume(returning: nil)
                     return
                 }
@@ -1092,7 +1126,12 @@ final class CameraController: NSObject {
             }
         }
         activeAudioInput = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let audioSession = AVAudioSession.sharedInstance()
+        try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+        // Returning to `.ambient` matters: the shutter-sound engine keeps
+        // running and would otherwise stay on the recording route, ducking
+        // other apps and changing how the shutter sounds.
+        try? audioSession.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
     }
 
     nonisolated static func qualityPrioritization(
@@ -1170,17 +1209,21 @@ final class CameraController: NSObject {
         position: AVCaptureDevice.Position
     ) async -> AVCaptureDeviceInput? {
         await withCheckedContinuation { continuation in
-            sessionQueue.async { [session, activeInput] in
+            sessionQueue.async { [session] in
                 guard let device,
                       let newInput = try? AVCaptureDeviceInput(device: device) else {
                     continuation.resume(returning: nil)
                     return
                 }
+                let previousInputs = session.inputs.compactMap { $0 as? AVCaptureDeviceInput }
+                    .filter { $0.device.hasMediaType(.video) }
                 session.beginConfiguration()
                 defer { session.commitConfiguration() }
-                if let activeInput { session.removeInput(activeInput) }
+                for input in previousInputs { session.removeInput(input) }
                 guard session.canAddInput(newInput) else {
-                    if let activeInput, session.canAddInput(activeInput) { session.addInput(activeInput) }
+                    for input in previousInputs where session.canAddInput(input) {
+                        session.addInput(input)
+                    }
                     continuation.resume(returning: nil)
                     return
                 }
@@ -1209,6 +1252,15 @@ final class CameraController: NSObject {
                 device.unlockForConfiguration()
             } catch { }
         }
+    }
+
+    /// The flash path caps auto exposure at 1/45 s to protect the tube and
+    /// avoid motion smear. Pure so the rule is testable without a device.
+    nonisolated static func flashExposureLimit(
+        formatMax: CMTime,
+        target: CMTime = CMTime(value: 1, timescale: 45)
+    ) -> CMTime? {
+        formatMax >= target ? target : nil
     }
 
     nonisolated private func clampedDuration(seconds: Double, device: AVCaptureDevice) -> CMTime {

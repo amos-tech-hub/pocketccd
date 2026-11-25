@@ -96,6 +96,13 @@ actor OriginalFrameArchive {
                 ?? fileManager.temporaryDirectory
             root = base.appendingPathComponent("PocketCCD Originals", isDirectory: true)
         }
+        // Diagnostics data, not user content: keep up to 1.5 GB of sensor
+        // originals out of iCloud backups.
+        try? fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        var mutableRoot = root
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? mutableRoot.setResourceValues(values)
     }
 
     // MARK: - Writing

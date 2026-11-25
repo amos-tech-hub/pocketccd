@@ -21,6 +21,10 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var gestureHandler: (@MainActor @Sendable () -> Void)?
     private var lastGestureTime: CFTimeInterval = 0
     private var stableGestureFrames = 0
+    /// Hand-pose inference runs on its own queue so a 12 MP Vision request can
+    /// never stall the preview render queue. One request in flight at a time.
+    private let visionQueue = DispatchQueue(label: "work.doublenine.pocketccd.handpose", qos: .utility)
+    private var handPoseInFlight = false
     private var flashMode: AVCaptureDevice.FlashMode = .off
     private var colorAnchor: CaptureColorAnchor?
     private var consistencyStrength: CGFloat = 0
@@ -45,7 +49,12 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     override init() {
         super.init()
-        CCDLook.prewarmCubes()
+        // A 64³ red-guard table is 4 MB; eagerly building a dozen of them on
+        // the main thread blocked the first camera frame. The caches are
+        // lock-protected, so warming them off-main is safe.
+        Task.detached(priority: .utility) {
+            CCDLook.prewarmCubes()
+        }
     }
 
     func update(device: AVCaptureDevice) {
@@ -213,7 +222,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         let previewSource = previewScale < 1
             ? source.transformed(by: CGAffineTransform(scaleX: previewScale, y: previewScale))
             : source
-        detectOpenHand(in: buffer, orientation: orientation, now: now)
+        detectOpenHand(in: previewSource, now: now)
         let t0 = CACurrentMediaTime()
         let flash = flashStrength(for: previewSource, now: now, mode: state.flashMode)
         let conditions = CaptureImagingConditions(
@@ -349,30 +358,64 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         let meteringHandler: (@MainActor @Sendable (SceneMetering, String) -> Void)?
     }
 
-    private func detectOpenHand(
-        in buffer: CVPixelBuffer,
-        orientation: CGImagePropertyOrientation,
-        now: CFTimeInterval
-    ) {
+    /// A tiny immutable copy of the downscaled frame. `CGImage` has no
+    /// Sendable annotation but this value is never mutated after init.
+    private final class HandPoseFrame: @unchecked Sendable {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+
+    private func detectOpenHand(in image: CIImage, now: CFTimeInterval) {
         let enabled = lock.withLock { gestureEnabled }
         guard enabled, now - lastGestureTime > 0.22 else { return }
+        // Do not spend a GPU→CPU readback only to discover that Vision is
+        // still busy with the previous request. Only the preview queue enters
+        // this function, so a pre-check followed by the flag write is safe.
+        let busy = lock.withLock { handPoseInFlight }
+        guard !busy else { return }
         lastGestureTime = now
 
-        let request = VNDetectHumanHandPoseRequest()
-        request.maximumHandCount = 1
-        try? VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation).perform([request])
-        guard let hand = request.results?.first,
-              let points = try? hand.recognizedPoints(.all) else {
-            stableGestureFrames = 0
-            return
+        // Vision used to receive the full 4032×3024 sample buffer on the
+        // preview queue. A 320 px proxy is plenty for a hand pose and keeps
+        // the request around a millisecond.
+        let extent = image.extent
+        guard extent.width > 1, extent.height > 1 else { return }
+        let scale = min(1, 320 / max(extent.width, extent.height))
+        let proxy = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cgImage = context.createCGImage(proxy, from: proxy.extent) else { return }
+        let frame = HandPoseFrame(cgImage)
+        lock.withLock { handPoseInFlight = true }
+
+        visionQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.lock.withLock { self.handPoseInFlight = false } }
+            let request = VNDetectHumanHandPoseRequest()
+            request.maximumHandCount = 1
+            try? VNImageRequestHandler(cgImage: frame.image, orientation: .up).perform([request])
+            let visibleTips: Int
+            if let hand = request.results?.first,
+               let points = try? hand.recognizedPoints(.all) {
+                let tips: [VNHumanHandPoseObservation.JointName] = [
+                    .thumbTip, .indexTip, .middleTip, .ringTip, .littleTip
+                ]
+                visibleTips = tips.filter { (points[$0]?.confidence ?? 0) > 0.55 }.count
+            } else {
+                visibleTips = 0
+            }
+            let shouldFire = self.lock.withLock { () -> Bool in
+                if visibleTips >= 4 {
+                    self.stableGestureFrames += 1
+                } else {
+                    self.stableGestureFrames = 0
+                }
+                guard self.stableGestureFrames >= 3 else { return false }
+                self.stableGestureFrames = 0
+                return true
+            }
+            guard shouldFire,
+                  let handler = self.lock.withLock({ self.gestureHandler }) else { return }
+            DispatchQueue.main.async { handler() }
         }
-        let tips: [VNHumanHandPoseObservation.JointName] = [.thumbTip, .indexTip, .middleTip, .ringTip, .littleTip]
-        let visibleTips = tips.filter { (points[$0]?.confidence ?? 0) > 0.55 }.count
-        stableGestureFrames = visibleTips >= 4 ? stableGestureFrames + 1 : 0
-        guard stableGestureFrames >= 3 else { return }
-        stableGestureFrames = 0
-        let handler = lock.withLock { gestureHandler }
-        DispatchQueue.main.async { handler?() }
     }
 }
 

@@ -28,6 +28,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_pocketccd-shot._tcp</string>
+		<string>_pocketccd-shot._udp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Pocket CCD uses the camera to create nostalgic digital-camera photos.</string>

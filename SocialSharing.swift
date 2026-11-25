@@ -77,6 +77,11 @@ enum InstagramStoriesSharer {
                 continuation.resume(returning: success)
             }
         }
+        if !opened {
+            // The handoff failed, so do not leave the finished photo on the
+            // general pasteboard for the rest of the expiry window.
+            UIPasteboard.general.items = []
+        }
         return opened ? nil : .instagramUnavailable
     }
 }

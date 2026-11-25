@@ -40,9 +40,11 @@ final class PairedCaptureService: NSObject {
         // The inbound half can complete without the session ever reaching
         // .connected (seen on two same-model phones): if nothing is connected
         // shortly after accepting, dial back to the peer ourselves.
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard let self, connectedPeers.isEmpty, let peer = discoveredPeers.first else { return }
+        acceptFallbackTask?.cancel()
+        acceptFallbackTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            guard !Task.isCancelled, let self,
+                  connectedPeers.isEmpty, let peer = discoveredPeers.first else { return }
             browser.invitePeer(peer, to: session, withContext: nil, timeout: 20)
         }
     }
@@ -70,16 +72,42 @@ final class PairedCaptureService: NSObject {
     }
     func start() {
         pairingHint = nil
+        acceptFallbackTask?.cancel()
+        acceptFallbackTask = nil
         advertiser.startAdvertisingPeer()
         browser.startBrowsingForPeers()
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard let self, discoveredPeers.isEmpty, connectedPeers.isEmpty else { return }
+        startHintTask?.cancel()
+        startHintTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard !Task.isCancelled, let self,
+                  discoveredPeers.isEmpty, connectedPeers.isEmpty else { return }
             pairingHint = String(localized: "No nearby phone found. Check Local Network access in Settings, and keep both phones on this screen.")
         }
     }
-    func stop() { advertiser.stopAdvertisingPeer(); browser.stopBrowsingForPeers() }
+    /// Leaves the page means leaving the pairing. Without `disconnect()` the
+    /// session stayed live after dismissal: the other phone could still push a
+    /// shutter press or an image into this app.
+    func stop() {
+        connectTimeout?.cancel()
+        connectTimeout = nil
+        startHintTask?.cancel()
+        startHintTask = nil
+        acceptFallbackTask?.cancel()
+        acceptFallbackTask = nil
+        advertiser.stopAdvertisingPeer()
+        browser.stopBrowsingForPeers()
+        // `connectedPeers` can still be empty while the session is
+        // `.connecting`; disconnect unconditionally so no handshake survives
+        // the page being dismissed.
+        session.disconnect()
+        connectedPeers = []
+        discoveredPeers = []
+        receivedImage = nil
+        pairingHint = nil
+    }
     private var connectTimeout: Task<Void, Never>?
+    private var startHintTask: Task<Void, Never>?
+    private var acceptFallbackTask: Task<Void, Never>?
 
     func connect(to peer: MCPeerID) {
         pairingHint = String(localized: "Waiting for the other phone to accept…")
@@ -94,8 +122,8 @@ final class PairedCaptureService: NSObject {
         browser.invitePeer(peer, to: session, withContext: nil, timeout: 20)
         connectTimeout?.cancel()
         connectTimeout = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(22))
-            guard let self, connectedPeers.isEmpty else { return }
+            do { try await Task.sleep(for: .seconds(22)) } catch { return }
+            guard !Task.isCancelled, let self, connectedPeers.isEmpty else { return }
             if attempts > 1 {
                 self.invite(peer, attempts: attempts - 1)
             } else {
@@ -187,6 +215,9 @@ extension PairedCaptureService: MCSessionDelegate, MCNearbyServiceAdvertiserDele
         Task { @MainActor [weak self] in
             guard let self, !discoveredPeers.contains(peer.value) else { return }
             discoveredPeers.append(peer.value)
+            if connectedPeers.isEmpty {
+                pairingHint = nil
+            }
         }
     }
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {

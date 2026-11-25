@@ -74,6 +74,7 @@ final class PurchaseStore {
     private(set) var isFullUnlocked = false
     private(set) var isLoading = false
     private(set) var isRestoring = false
+    private(set) var isPurchasing = false
     /// `nil` until the store has answered once. A failed product request proves
     /// nothing about entitlements, so it must not be read as "no purchase".
     private(set) var storeReachable: Bool?
@@ -136,14 +137,24 @@ final class PurchaseStore {
 
     func refreshEntitlements() async {
         let evidence = await Self.entitlementEvidence()
-        let availability: StoreAvailability = storeReachable == true ? .reachable : .unreachable
+        // "The store answered" means the product request succeeded *and*
+        // returned a product. A reachable store with an empty product list
+        // (configuration lag, account switch) proves nothing about ownership.
+        let availability: StoreAvailability = (storeReachable == true && fullProduct != nil)
+            ? .reachable : .unreachable
+        let cached = UserDefaults.standard.bool(forKey: Self.unlockCacheKey)
         let unlocked = EntitlementPolicy.isUnlocked(
             evidence: evidence,
             availability: availability,
-            cached: UserDefaults.standard.bool(forKey: Self.unlockCacheKey)
+            cached: cached
         )
         isFullUnlocked = unlocked
-        UserDefaults.standard.set(unlocked, forKey: Self.unlockCacheKey)
+        // Only an explicit revocation, or a verified active purchase, may
+        // rewrite the cache. A transient empty `currentEntitlements` used to
+        // lock paying users out and destroy their last known state.
+        if unlocked || evidence == .revoked {
+            UserDefaults.standard.set(unlocked, forKey: Self.unlockCacheKey)
+        }
     }
 
     private static func entitlementEvidence() async -> EntitlementEvidence {
@@ -166,6 +177,9 @@ final class PurchaseStore {
     }
 
     func purchaseFullUnlock() async {
+        guard !isPurchasing else { return }
+        isPurchasing = true
+        defer { isPurchasing = false }
         if fullProduct == nil { await loadProduct() }
         guard let fullProduct else {
             if storeReachable != true {
@@ -194,7 +208,9 @@ final class PurchaseStore {
                 purchaseMessage = String(localized: "The purchase couldn't be completed.")
             }
         } catch {
-            purchaseMessage = error.localizedDescription
+            // StoreKit's raw error is usually English system copy and often
+            // says nothing actionable; keep the user-facing message localized.
+            purchaseMessage = String(localized: "The purchase couldn't be completed. Check your connection and try again.")
         }
     }
 
@@ -212,7 +228,7 @@ final class PurchaseStore {
                 ? String(localized: "Your purchase was restored.")
                 : String(localized: "No previous Pocket CCD Full purchase was found.")
         } catch {
-            purchaseMessage = error.localizedDescription
+            purchaseMessage = String(localized: "Couldn't restore purchases. Check your connection and try again.")
         }
     }
 
@@ -469,7 +485,7 @@ struct UpgradeView: View {
                                 PocketButton(title: purchaseTitle, filled: true) {
                                     Task { await store.purchaseFullUnlock() }
                                 }
-                                .disabled(store.isLoading)
+                                .disabled(store.isLoading || store.isPurchasing)
                                 Button {
                                     Task { await store.restorePurchases() }
                                 } label: {
