@@ -217,6 +217,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// `lumaContrast` was decorative and every A8 shadow stayed at that knee.
     private static let lumaCubeLock = NSLock()
     nonisolated(unsafe) private static var lumaCubeCache: [LumaGrade: Data] = [:]
+    nonisolated(unsafe) private static var lumaCubeOrder: [LumaGrade] = []
 
     private struct LumaGrade: Hashable {
         let strength: Double
@@ -240,6 +241,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         defer { lumaCubeLock.unlock() }
         if let cached = lumaCubeCache[grade] { return cached }
 
+        // 64³ is required here too: the tone/skin ratios move measurably with
+        // a 33³ grid. Keep the quality and cap the cache instead.
         let dimension = 64
         var values = [Float]()
         values.reserveCapacity(dimension * dimension * dimension * 4)
@@ -263,6 +266,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
         let data = values.withUnsafeBytes { Data($0) }
         lumaCubeCache[grade] = data
+        lumaCubeOrder.append(grade)
+        while lumaCubeCache.count > 4, let oldest = lumaCubeOrder.first {
+            lumaCubeOrder.removeFirst()
+            lumaCubeCache.removeValue(forKey: oldest)
+        }
         return data
     }
 
@@ -295,6 +303,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private static let redGuardLimit: Float = 0.22
 
     nonisolated(unsafe) private static var redGuardCubes: [RedGuardGrade: Data] = [:]
+    nonisolated(unsafe) private static var redGuardOrder: [RedGuardGrade] = []
     private struct RedGuardGrade: Hashable {
         let strength: Float
         let smoothHighlights: Bool
@@ -303,6 +312,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// Cube for one strength. Night gets a weaker guard so sodium light keeps
     /// its colour, while flash portraits keep the full correction.
+    /// 64³ is required: the guard's knee is narrow enough that a 33³ grid
+    /// shifted skin ratios outside their reviewed bands.
     static let redGuardDimension = 64
 
     /// Monotonic chroma compression: increasing red cannot turn a highlight grey.
@@ -376,6 +387,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
         let data = values.withUnsafeBytes { Data($0) }
         redGuardCubes[grade] = data
+        redGuardOrder.append(grade)
+        // Preview only needs the selected look's ambient + flash tables.
+        // Keeping every look's 4 MB cube around cost ~48 MB; cap the cache.
+        while redGuardCubes.count > 4, let oldest = redGuardOrder.first {
+            redGuardOrder.removeFirst()
+            redGuardCubes.removeValue(forKey: oldest)
+        }
         return data
     }
 
@@ -629,6 +647,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         for look in allCases {
             _ = cameraCharacterCube(for: look)
             _ = shoulderCube(white: CGFloat(look.whiteClamp))
+        }
+    }
+
+    /// Warms the two red-guard tables for the look the camera is about to use.
+    /// The cache keeps at most four entries, so switching bodies does not
+    /// accumulate 4 MB cubes for all six looks.
+    static func prewarmRedGuard(for look: CCDLook) {
+        Task.detached(priority: .utility) {
             _ = redGuardCube(strength: Float(look.redGuardStrength(flashed: false)))
             _ = redGuardCube(strength: Float(look.redGuardStrength(flashed: true)),
                              smoothHighlights: look == .amber || look == .party)
@@ -1106,8 +1132,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     func videoFrame(_ input: CIImage, sensor: SensorIdentity,
+                    balanceGain: Double? = nil,
                     conditions: CaptureImagingConditions = .init()) -> CIImage {
-        processed(input, sensorSeed: sensor.seed, conditions: conditions).cropped(to: input.extent)
+        // A Moment is one clip, not a sequence of stills: measuring the scene
+        // on every frame made blue gain jump between 0.92 and 1.08 and the
+        // colour visibly breathe. The caller measures the first frame once and
+        // passes that gain for the whole export.
+        processed(input, sensorSeed: sensor.seed, balanceGain: balanceGain,
+                  conditions: conditions).cropped(to: input.extent)
     }
 
     /// Stage controls for calibration; defaults match the normal camera path.

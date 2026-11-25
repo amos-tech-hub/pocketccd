@@ -3291,7 +3291,7 @@ struct PocketRollBackupTests {
         let added = await store.add(image, camera: .amber, mode: .standard,
                                     createdAt: .now, qualityScore: 0.5)
         #expect(added != nil)
-        let backupURL = try #require(await store.exportBackup())
+        let backupURL = try #require(await store.exportBackup(format: .v1))
         defer { try? FileManager.default.removeItem(at: backupURL) }
         let originalData = try Data(contentsOf: backupURL)
 
@@ -3320,5 +3320,255 @@ struct PocketRollBackupTests {
         #expect(FileManager.default.fileExists(
             atPath: targetRoot.appendingPathComponent("IMG_0001.jpg").path
         ))
+    }
+
+    @Test("Legacy v1 backup still imports through the URL API")
+    func legacyURLImport() async throws {
+        let sourceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-LegacySource-\(UUID().uuidString)", isDirectory: true)
+        let targetRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-LegacyTarget-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "PocketCCD.LegacyTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer {
+            try? FileManager.default.removeItem(at: sourceRoot)
+            try? FileManager.default.removeItem(at: targetRoot)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        try FileManager.default.createDirectory(at: sourceRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: targetRoot, withIntermediateDirectories: true)
+
+        let store = RollStore(root: sourceRoot, defaults: defaults)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 24)).image { context in
+            UIColor.green.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 20, height: 24))
+        }
+        _ = await store.add(image, camera: .amber, mode: .standard, createdAt: .now, qualityScore: 0.5)
+        let backupURL = try #require(await store.exportBackup(format: .v1))
+        defer { try? FileManager.default.removeItem(at: backupURL) }
+
+        let restored = RollStore(root: targetRoot, defaults: defaults)
+        let count = try await restored.importBackup(from: backupURL)
+        #expect(count == 1)
+        #expect(restored.entries.count == 1)
+    }
+
+    @Test("Streaming backup writes JSON Lines and restores every frame")
+    func streamingRoundTrip() async throws {
+        let sourceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-StreamSource-\(UUID().uuidString)", isDirectory: true)
+        let targetRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketCCD-StreamTarget-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "PocketCCD.StreamTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer {
+            try? FileManager.default.removeItem(at: sourceRoot)
+            try? FileManager.default.removeItem(at: targetRoot)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        try FileManager.default.createDirectory(at: sourceRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: targetRoot, withIntermediateDirectories: true)
+
+        let store = RollStore(root: sourceRoot, defaults: defaults)
+        for index in 0..<2 {
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32)).image { context in
+                (index == 0 ? UIColor.red : UIColor.blue).setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
+            }
+            let added = await store.add(image, camera: .amber, mode: .standard,
+                                        createdAt: .now, qualityScore: 0.5)
+            #expect(added != nil)
+        }
+        let backupURL = try #require(await store.exportBackup())
+        defer { try? FileManager.default.removeItem(at: backupURL) }
+        let text = try String(contentsOf: backupURL, encoding: .utf8)
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+        #expect(lines.count == 3) // header + two image records
+        #expect(lines.first?.contains("\"formatVersion\":2") == true)
+
+        let restored = RollStore(root: targetRoot, defaults: defaults)
+        let count = try await restored.importBackup(from: backupURL)
+        #expect(count == 2)
+        #expect(restored.entries.count == 2)
+        for entry in restored.entries {
+            #expect(FileManager.default.fileExists(
+                atPath: targetRoot.appendingPathComponent(entry.fileName).path
+            ))
+        }
+    }
+}
+
+@Suite("Moment video geometry")
+struct MomentVideoGeometryTests {
+    enum TestVideoError: Error { case setup, encodeFailed }
+
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: true])
+
+    @Test("Full Moment render crops the graded clip to the selected ratio")
+    func fullRenderCropsClip() async throws {
+        let source = FileManager.default.temporaryDirectory
+            .appendingPathComponent("moment-render-\(UUID().uuidString).mov")
+        try await Self.writeTestVideo(to: source, size: CGSize(width: 320, height: 240))
+
+        let output = try await MomentVideoRenderer.render(
+            sourceURL: source,
+            look: .amber,
+            sensor: .generic,
+            balanceGain: 1.0,
+            aspectRatio: .sixteenNine,
+            focalCrop: 1,
+            conditions: .init(),
+            isFront: false
+        )
+        defer { try? FileManager.default.removeItem(at: output) }
+
+        let asset = AVURLAsset(url: output)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let size = try await track.load(.naturalSize)
+        #expect(Int(size.width) == 320)
+        #expect(Int(size.height) == 180)
+        let duration = try await asset.load(.duration)
+        #expect(duration.seconds > 0.5)
+    }
+
+    @Test("A rotated portrait recording keeps its orientation after cropping")
+    func cropsRotatedVideo() async throws {
+        let source = FileManager.default.temporaryDirectory
+            .appendingPathComponent("moment-rotated-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: source) }
+        try await Self.writeTestVideo(
+            to: source,
+            size: CGSize(width: 320, height: 240),
+            transform: CGAffineTransform(rotationAngle: .pi / 2)
+        )
+
+        let asset = AVURLAsset(url: source)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let natural = try await track.load(.naturalSize)
+        let preferred = try await track.load(.preferredTransform)
+        let display = CGRect(origin: .zero, size: natural).applying(preferred).standardized
+        #expect(Int(display.width) == 240)
+        #expect(Int(display.height) == 320)
+
+        let cropped = try #require(await MomentVideoRenderer.croppedVideoIfNeeded(
+            sourceURL: source, aspectRatio: .square, focalCrop: 1
+        ))
+        defer { try? FileManager.default.removeItem(at: cropped) }
+        let croppedAsset = AVURLAsset(url: cropped)
+        let croppedTrack = try #require(try await croppedAsset.loadTracks(withMediaType: .video).first)
+        let size = try await croppedTrack.load(.naturalSize)
+        #expect(Int(size.width) == 240)
+        #expect(Int(size.height) == 240)
+
+        let generator = AVAssetImageGenerator(asset: croppedAsset)
+        generator.appliesPreferredTrackTransform = true
+        let (image, _) = try await generator.image(at: CMTime(value: 1, timescale: 10))
+        // Rotating the 320×240 source 90° clockwise puts its red top edge on
+        // the right. A 1:1 crop therefore must be red on the right, blue left.
+        let left = Self.pixel(in: image, x: 20, y: image.height / 2)
+        let right = Self.pixel(in: image, x: image.width - 20, y: image.height / 2)
+        #expect(right.red > right.blue)
+        #expect(left.blue > left.red)
+    }
+
+    @Test("A 4:3 recording crops to a 16:9 frame without shifting the image")
+    func cropsToSixteenNine() async throws {
+        let source = FileManager.default.temporaryDirectory
+            .appendingPathComponent("moment-crop-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: source) }
+        try await Self.writeTestVideo(to: source, size: CGSize(width: 320, height: 240))
+
+        let sourceAsset = AVURLAsset(url: source)
+        let sourceDuration = try await sourceAsset.load(.duration)
+        #expect(sourceDuration.seconds > 0.5)
+
+        let cropped = try #require(await MomentVideoRenderer.croppedVideoIfNeeded(
+            sourceURL: source, aspectRatio: .sixteenNine, focalCrop: 1
+        ))
+        defer { try? FileManager.default.removeItem(at: cropped) }
+
+        let asset = AVURLAsset(url: cropped)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let size = try await track.load(.naturalSize)
+        #expect(Int(size.width) == 320)
+        #expect(Int(size.height) == 180)
+
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: cropped))
+        generator.appliesPreferredTrackTransform = true
+        let (image, _) = try await generator.image(at: CMTime(value: 1, timescale: 10))
+        let top = Self.pixel(in: image, x: image.width / 2, y: image.height / 5)
+        let bottom = Self.pixel(in: image, x: image.width / 2, y: image.height * 4 / 5)
+        // Source top half is red, bottom half blue; a correct crop keeps them
+        // that way. A flipped/skewed transform would swap the channels.
+        #expect(top.red > top.blue)
+        #expect(bottom.blue > bottom.red)
+    }
+
+    private static func pixel(in image: CGImage, x: Int, y: Int) -> (red: UInt8, green: UInt8, blue: UInt8) {
+        let width = image.width
+        let height = image.height
+        var data = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(
+            data: &data, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return (0, 0, 0) }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // CGBitmapContext memory rows run top-to-bottom.
+        let row = y
+        let index = (row * width + x) * 4
+        return (data[index], data[index + 1], data[index + 2])
+    }
+
+    private static func writeTestVideo(
+        to url: URL,
+        size: CGSize,
+        transform: CGAffineTransform = .identity
+    ) async throws {
+        try? FileManager.default.removeItem(at: url)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Int(size.width),
+            AVVideoHeightKey: Int(size.height)
+        ])
+        input.expectsMediaDataInRealTime = false
+        input.transform = transform
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: input,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: Int(size.width),
+                kCVPixelBufferHeightKey as String: Int(size.height)
+            ]
+        )
+        guard writer.canAdd(input) else { throw TestVideoError.setup }
+        writer.add(input)
+        guard writer.startWriting() else { throw writer.error ?? TestVideoError.setup }
+        writer.startSession(atSourceTime: .zero)
+        guard let pool = adaptor.pixelBufferPool else { throw TestVideoError.setup }
+
+        let width = Int(size.width)
+        let height = Int(size.height)
+        for frame in 0..<10 {
+            var optionalBuffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &optionalBuffer)
+            guard let buffer = optionalBuffer else { throw TestVideoError.setup }
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            let blue = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: bounds)
+            let red = CIImage(color: CIColor(red: 1, green: 0, blue: 0))
+                .cropped(to: CGRect(x: 0, y: height / 2, width: width, height: height / 2))
+            Self.ciContext.render(red.composited(over: blue), to: buffer,
+                                  bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+            while !input.isReadyForMoreMediaData {
+                try await Task.sleep(for: .milliseconds(2))
+            }
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10)) else {
+                throw writer.error ?? TestVideoError.encodeFailed
+            }
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
+        guard writer.status == .completed else { throw writer.error ?? TestVideoError.encodeFailed }
     }
 }

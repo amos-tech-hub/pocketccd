@@ -99,6 +99,20 @@ private struct PocketRollBackup: Codable {
     let imageDataByFileName: [String: Data]
 }
 
+private struct PocketRollBackupHeader: Codable {
+    let formatVersion: Int
+    let exportedAt: Date
+    let currentTitle: String
+    let currentNote: String
+    let currentEntries: [RollEntry]
+    let archives: [RollArchive]
+}
+
+private struct PocketRollBackupImage: Codable {
+    let fileName: String
+    let data: Data
+}
+
 private struct PreparedBackupImport {
     let currentEntries: [RollEntry]
     let archives: [RollArchive]
@@ -427,32 +441,99 @@ final class RollStore {
         )
     }
 
-    func exportBackup() async -> URL? {
+    enum BackupFormat {
+        /// Legacy single JSON document. Kept for testing the v1 importer and
+        /// for anyone who needs the old on-disk shape.
+        case v1
+        /// JSON Lines: one header line, then one image record per line. The
+        /// file is written and read incrementally, so a large roll no longer
+        /// materializes hundreds of megabytes of base64 at once.
+        case v2
+    }
+
+    func exportBackup(format: BackupFormat = .v2) async -> URL? {
         let currentEntries = entries
         let archivedRolls = archives
         let title = currentTitle
         let note = currentNote
         let rollDirectory = directory
         return await Task.detached(priority: .utility) {
-            guard let data = Self.backupData(
-                entries: currentEntries,
-                archives: archivedRolls,
-                title: title,
-                note: note,
-                directory: rollDirectory
-            ) else { return nil }
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd-HHmmss"
+            // A second-resolution timestamp collided when two exports ran in
+            // the same second (and let one export delete the other's file).
+            let suffix = String(UUID().uuidString.prefix(6)).lowercased()
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("PocketCCD-Backup-\(formatter.string(from: .now))")
+                .appendingPathComponent("PocketCCD-Backup-\(formatter.string(from: .now))-\(suffix)")
                 .appendingPathExtension("pocketccdbackup")
-            do {
-                try data.write(to: url, options: .atomic)
+
+            switch format {
+            case .v2:
+                guard Self.writeStreamingBackup(
+                    entries: currentEntries,
+                    archives: archivedRolls,
+                    title: title,
+                    note: note,
+                    directory: rollDirectory,
+                    to: url
+                ) else { return nil }
                 return url
-            } catch {
-                return nil
+            case .v1:
+                guard let data = Self.backupData(
+                    entries: currentEntries,
+                    archives: archivedRolls,
+                    title: title,
+                    note: note,
+                    directory: rollDirectory
+                ) else { return nil }
+                do {
+                    try data.write(to: url, options: .atomic)
+                    return url
+                } catch {
+                    return nil
+                }
             }
         }.value
+    }
+
+    private nonisolated static func writeStreamingBackup(
+        entries: [RollEntry],
+        archives: [RollArchive],
+        title: String,
+        note: String,
+        directory: URL,
+        to url: URL
+    ) -> Bool {
+        let header = PocketRollBackupHeader(
+            formatVersion: 2,
+            exportedAt: .now,
+            currentTitle: title,
+            currentNote: note,
+            currentEntries: entries,
+            archives: archives
+        )
+        guard let headerData = try? JSONEncoder().encode(header),
+              FileManager.default.createFile(atPath: url.path, contents: nil),
+              let handle = try? FileHandle(forWritingTo: url) else { return false }
+        defer { try? handle.close() }
+        do {
+            try handle.write(contentsOf: headerData)
+            try handle.write(contentsOf: Data([0x0A]))
+            var writtenNames = Set<String>()
+            for entry in entries + archives.flatMap(\.entries) {
+                guard writtenNames.insert(entry.fileName).inserted else { continue }
+                let fileURL = directory.appendingPathComponent(entry.fileName)
+                guard let imageData = try? Data(contentsOf: fileURL) else { continue }
+                let record = PocketRollBackupImage(fileName: entry.fileName, data: imageData)
+                let line = try JSONEncoder().encode(record)
+                try handle.write(contentsOf: line)
+                try handle.write(contentsOf: Data([0x0A]))
+            }
+            return true
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return false
+        }
     }
 
     private nonisolated static func backupData(
@@ -496,7 +577,30 @@ final class RollStore {
                 directory: rollDirectory
             )
         }.value
+        return try applyPreparedImport(prepared)
+    }
 
+    /// Streaming import. v2 backups are read one line at a time, so only one
+    /// photo is resident in memory; v1 files fall back to the legacy decoder.
+    @discardableResult
+    func importBackup(from url: URL) async throws -> Int {
+        let knownEntryIDs = Set((entries + archives.flatMap(\.entries)).map(\.id))
+        let knownArchiveIDs = Set(archives.map(\.id))
+        let availableSlots = max(Self.capacity - entries.count, 0)
+        let rollDirectory = directory
+        let prepared = try await Task.detached(priority: .utility) {
+            try Self.prepareStreamingImport(
+                url: url,
+                knownEntryIDs: knownEntryIDs,
+                knownArchiveIDs: knownArchiveIDs,
+                availableSlots: availableSlots,
+                directory: rollDirectory
+            )
+        }.value
+        return try applyPreparedImport(prepared)
+    }
+
+    private func applyPreparedImport(_ prepared: PreparedBackupImport) throws -> Int {
         let previousEntries = entries
         let previousArchives = archives
         entries.append(contentsOf: prepared.currentEntries)
@@ -519,8 +623,8 @@ final class RollStore {
         availableSlots: Int,
         directory: URL
     ) throws -> PreparedBackupImport {
-        // The current JSON format materializes the payload in memory. Reject an
-        // unexpectedly large external file before decoding duplicates its data.
+        // The legacy single-document format materializes the payload in
+        // memory. New exports use the streaming format below.
         guard data.count <= 500_000_000 else { throw PocketRollBackupError.invalidContents }
         guard let backup = try? JSONDecoder().decode(PocketRollBackup.self, from: data) else {
             throw PocketRollBackupError.unreadable
@@ -528,43 +632,151 @@ final class RollStore {
         guard backup.formatVersion == 1 else { throw PocketRollBackupError.unsupportedVersion }
 
         let suppliedEntries = backup.currentEntries + backup.archives.flatMap(\.entries)
-        guard suppliedEntries.count <= 500,
-              Set(suppliedEntries.map(\.id)).count == suppliedEntries.count,
-              // iOS runs on a case-insensitive volume: `A.jpg` and `a.jpg`
-              // would overwrite each other during restore.
-              Set(suppliedEntries.map { $0.fileName.lowercased() }).count == suppliedEntries.count,
-              suppliedEntries.allSatisfy(Self.hasSafeFileName),
-              backup.imageDataByFileName.values.allSatisfy({ $0.count <= 50_000_000 }) else {
+        try validateBackupEntries(suppliedEntries)
+        guard backup.imageDataByFileName.values.allSatisfy({ $0.count <= 50_000_000 }) else {
             throw PocketRollBackupError.invalidContents
         }
 
-        let newCurrent = backup.currentEntries.filter { !knownEntryIDs.contains($0.id) }
+        var writtenURLs: [URL] = []
+        do {
+            for entry in suppliedEntries where !knownEntryIDs.contains(entry.id) {
+                let destination = directory.appendingPathComponent(entry.fileName)
+                guard !FileManager.default.fileExists(atPath: destination.path),
+                      let imageData = backup.imageDataByFileName[entry.fileName] else { continue }
+                try imageData.write(to: destination, options: .atomic)
+                writtenURLs.append(destination)
+            }
+            return try mergeBackup(
+                currentEntries: backup.currentEntries,
+                archives: backup.archives,
+                title: backup.currentTitle,
+                note: backup.currentNote,
+                exportedAt: backup.exportedAt,
+                knownEntryIDs: knownEntryIDs,
+                knownArchiveIDs: knownArchiveIDs,
+                availableSlots: availableSlots,
+                imageExists: { fileName in
+                    FileManager.default.fileExists(
+                        atPath: directory.appendingPathComponent(fileName).path
+                    )
+                }
+            )
+        } catch {
+            for url in writtenURLs { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+    }
+
+    /// Reads a v2 backup one line at a time. Only the current photo's base64
+    /// payload is resident, so a 500 MB roll does not need 1.5 GB of RAM.
+    private nonisolated static func prepareStreamingImport(
+        url: URL,
+        knownEntryIDs: Set<UUID>,
+        knownArchiveIDs: Set<UUID>,
+        availableSlots: Int,
+        directory: URL
+    ) throws -> PreparedBackupImport {
+        let reader = try BackupLineReader(url: url, maxLineBytes: 80_000_000)
+        guard let headerLine = try reader.nextLine() else { throw PocketRollBackupError.unreadable }
+        guard let header = try? JSONDecoder().decode(PocketRollBackupHeader.self, from: headerLine),
+              header.formatVersion == 2 else {
+            // A v1 document is a single JSON object; fall back to the legacy
+            // path so old backups keep restoring.
+            let data = try Data(contentsOf: url, options: .mappedIfSafe)
+            return try prepareBackupImport(
+                data: data,
+                knownEntryIDs: knownEntryIDs,
+                knownArchiveIDs: knownArchiveIDs,
+                availableSlots: availableSlots,
+                directory: directory
+            )
+        }
+
+        let suppliedEntries = header.currentEntries + header.archives.flatMap(\.entries)
+        try validateBackupEntries(suppliedEntries)
+        let referenced = Set(suppliedEntries.map(\.fileName))
+        var writtenURLs: [URL] = []
+
+        do {
+            var seen = Set<String>()
+            var totalBytes = 0
+            while let line = try reader.nextLine() {
+                guard !line.isEmpty else { continue }
+                guard let record = try? JSONDecoder().decode(PocketRollBackupImage.self, from: line),
+                      referenced.contains(record.fileName),
+                      seen.insert(record.fileName).inserted,
+                      record.data.count <= 50_000_000 else {
+                    throw PocketRollBackupError.invalidContents
+                }
+                totalBytes += record.data.count
+                guard totalBytes <= 1_500_000_000 else { throw PocketRollBackupError.invalidContents }
+                let destination = directory.appendingPathComponent(record.fileName)
+                if !FileManager.default.fileExists(atPath: destination.path) {
+                    try record.data.write(to: destination, options: .atomic)
+                    writtenURLs.append(destination)
+                }
+            }
+            return try mergeBackup(
+                currentEntries: header.currentEntries,
+                archives: header.archives,
+                title: header.currentTitle,
+                note: header.currentNote,
+                exportedAt: header.exportedAt,
+                knownEntryIDs: knownEntryIDs,
+                knownArchiveIDs: knownArchiveIDs,
+                availableSlots: availableSlots,
+                imageExists: { fileName in
+                    FileManager.default.fileExists(
+                        atPath: directory.appendingPathComponent(fileName).path
+                    )
+                }
+            )
+        } catch {
+            for url in writtenURLs { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+    }
+
+    private nonisolated static func validateBackupEntries(_ supplied: [RollEntry]) throws {
+        guard supplied.count <= 500,
+              Set(supplied.map(\.id)).count == supplied.count,
+              // iOS runs on a case-insensitive volume: `A.jpg` and `a.jpg`
+              // would overwrite each other during restore.
+              Set(supplied.map { $0.fileName.lowercased() }).count == supplied.count,
+              supplied.allSatisfy(Self.hasSafeFileName) else {
+            throw PocketRollBackupError.invalidContents
+        }
+    }
+
+    /// Shared merge/overflow/archive logic for both on-disk formats.
+    private nonisolated static func mergeBackup(
+        currentEntries: [RollEntry],
+        archives: [RollArchive],
+        title: String,
+        note: String,
+        exportedAt: Date,
+        knownEntryIDs: Set<UUID>,
+        knownArchiveIDs: Set<UUID>,
+        availableSlots: Int,
+        imageExists: (String) -> Bool
+    ) throws -> PreparedBackupImport {
+        let newCurrent = currentEntries.filter { !knownEntryIDs.contains($0.id) }
         let restoredCurrent = Array(newCurrent.prefix(availableSlots))
         let overflow = Array(newCurrent.dropFirst(availableSlots))
-        var restoredArchives = backup.archives.filter { !knownArchiveIDs.contains($0.id) }
+        var restoredArchives = archives.filter { !knownArchiveIDs.contains($0.id) }
         if !overflow.isEmpty {
             restoredArchives.insert(RollArchive(
                 id: UUID(),
-                createdAt: overflow.map(\.createdAt).min() ?? backup.exportedAt,
+                createdAt: overflow.map(\.createdAt).min() ?? exportedAt,
                 entries: overflow,
-                title: backup.currentTitle.nilIfBlank,
-                note: backup.currentNote.nilIfBlank
+                title: title.nilIfBlank,
+                note: note.nilIfBlank
             ), at: 0)
         }
         // Overflow is already represented by the archive inserted above; do
         // not count or write those entries a second time.
         let acceptedEntries = restoredCurrent + restoredArchives.flatMap(\.entries)
-        let usableEntries = acceptedEntries.filter { entry in
-            guard let imageData = backup.imageDataByFileName[entry.fileName] else { return false }
-            let destination = directory.appendingPathComponent(entry.fileName)
-            if FileManager.default.fileExists(atPath: destination.path) { return true }
-            do {
-                try imageData.write(to: destination, options: .atomic)
-                return true
-            } catch {
-                return false
-            }
-        }
+        let usableEntries = acceptedEntries.filter { imageExists($0.fileName) }
         guard !usableEntries.isEmpty else { throw PocketRollBackupError.noUsablePhotos }
         let usableIDs = Set(usableEntries.map(\.id))
         let current = restoredCurrent.filter { usableIDs.contains($0.id) }
@@ -582,10 +794,47 @@ final class RollStore {
         return PreparedBackupImport(
             currentEntries: current,
             archives: usableArchives,
-            title: backup.currentTitle,
-            note: backup.currentNote,
+            title: title,
+            note: note,
             usableCount: usableEntries.count
         )
+    }
+
+    private final class BackupLineReader {
+        private let handle: FileHandle
+        private let maxLineBytes: Int
+        private var buffer = Data()
+        private var reachedEOF = false
+
+        init(url: URL, maxLineBytes: Int) throws {
+            handle = try FileHandle(forReadingFrom: url)
+            self.maxLineBytes = maxLineBytes
+        }
+
+        deinit { try? handle.close() }
+
+        func nextLine() throws -> Data? {
+            while true {
+                if let newline = buffer.firstIndex(of: 0x0A) {
+                    let line = Data(buffer[buffer.startIndex..<newline])
+                    buffer.removeSubrange(buffer.startIndex...newline)
+                    return line
+                }
+                if reachedEOF {
+                    guard !buffer.isEmpty else { return nil }
+                    let line = buffer
+                    buffer.removeAll(keepingCapacity: false)
+                    return line
+                }
+                let chunk = try handle.read(upToCount: 1 << 20) ?? Data()
+                if chunk.isEmpty {
+                    reachedEOF = true
+                    continue
+                }
+                buffer.append(chunk)
+                if buffer.count > maxLineBytes { throw PocketRollBackupError.invalidContents }
+            }
+        }
     }
 
     /// Backup filenames are untrusted input. The old rule required exactly

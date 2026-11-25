@@ -54,6 +54,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         // lock-protected, so warming them off-main is safe.
         Task.detached(priority: .utility) {
             CCDLook.prewarmCubes()
+            CCDLook.prewarmRedGuard(for: .amber)
         }
     }
 
@@ -79,9 +80,14 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private let autoFlashOffLuma = 0.24
 
     func update(look: CCDLook) {
-        lock.withLock {
-            if self.look != look { configurationRevision += 1 }
+        let changed = lock.withLock { () -> Bool in
+            guard self.look != look else { return false }
+            configurationRevision += 1
             self.look = look
+            return true
+        }
+        if changed {
+            CCDLook.prewarmRedGuard(for: look)
         }
     }
 

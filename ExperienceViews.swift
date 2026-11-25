@@ -608,10 +608,9 @@ struct PocketRollView: View {
             Task {
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
                 do {
-                    let data = try await Task.detached(priority: .utility) {
-                        try Data(contentsOf: url, options: .mappedIfSafe)
-                    }.value
-                    let count = try await store.importBackup(data: data)
+                    // Streaming import: the store reads one photo at a time
+                    // instead of materializing the whole backup in memory.
+                    let count = try await store.importBackup(from: url)
                     backupStatus = String(localized: "Restored \(count) photos without replacing existing rolls.")
                 } catch {
                     backupStatus = error.localizedDescription

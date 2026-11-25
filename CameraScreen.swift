@@ -949,6 +949,7 @@ struct CameraScreen: View {
         let sensor = activeSensor
         let stamp = dateStampEnabled
         let stampFormat = dateStampFormat
+        let focalCrop = CGFloat(focalLengthRaw) / 35.0
         let rawVideoURL = try await camera.recordMoment()
         // Candidates come from the untouched recording: the rendered movie
         // already carries the CCD recipe, and re-rendering its frames applied
@@ -960,10 +961,16 @@ struct CameraScreen: View {
         generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 30)
         var renderedImages: [UIImage] = []
         var rollAnchor: CaptureColorAnchor?
+        var videoBalanceGain: Double?
         for seconds in [0.35, 1.0, 1.65] {
             let (cgImage, _) = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600))
             let capturedStill = UIImage(cgImage: cgImage)
             let still = shouldMirror ? capturedStill.mirroredForSelfie() : capturedStill
+            if videoBalanceGain == nil, let measured = CIImage(image: still) {
+                // One measurement for the whole clip; matching the still path
+                // and preventing per-frame white-balance flicker.
+                videoBalanceGain = CCDLook.sceneBlueGain(measured)
+            }
             if rollAnchor == nil {
                 let sample = await Task.detached(priority: .userInitiated) {
                     CaptureColorAnchor.measure(still, aspectRatio: ratio)
@@ -982,6 +989,7 @@ struct CameraScreen: View {
                 consistencyStrength: 0.14,
                 stampDate: capturedAt,
                 stampFormat: stampFormat,
+                focalCrop: focalCrop,
                 conditions: conditions
             ) else { continue }
             renderedImages.append(rendered)
@@ -995,6 +1003,9 @@ struct CameraScreen: View {
             sourceURL: rawVideoURL,
             look: look,
             sensor: sensor,
+            balanceGain: videoBalanceGain,
+            aspectRatio: ratio,
+            focalCrop: focalCrop,
             conditions: conditions,
             isFront: shouldMirror
         )
@@ -4156,12 +4167,14 @@ enum MomentVideoRenderer {
     }
 
     static func processedFrame(_ source: CIImage, look: CCDLook, sensor: SensorIdentity,
+                               balanceGain: Double? = nil,
                                conditions: CaptureImagingConditions, isFront: Bool) -> CIImage {
         // Keep a finite canvas for size-dependent glow/grain. Individual blur
         // stages clamp their own edges; clamping the whole source here would
         // give the look an infinite extent and invalid effect radii.
         let image = isFront ? mirrored(source) : source
-        return look.videoFrame(image, sensor: sensor, conditions: conditions).cropped(to: image.extent)
+        return look.videoFrame(image, sensor: sensor, balanceGain: balanceGain,
+                               conditions: conditions).cropped(to: image.extent)
     }
 
     /// The still path mirrors front-camera frames; the movie used to skip it,
@@ -4175,12 +4188,29 @@ enum MomentVideoRenderer {
     }
 
     static func render(sourceURL: URL, look: CCDLook, sensor: SensorIdentity,
+                       balanceGain: Double? = nil,
+                       aspectRatio: CaptureAspectRatio = .fourThree,
+                       focalCrop: CGFloat = 1,
                        conditions: CaptureImagingConditions = .init(),
                        isFront: Bool = false) async throws -> URL {
         defer { try? FileManager.default.removeItem(at: sourceURL) }
-        let asset = AVURLAsset(url: sourceURL)
+        // Crop first, then grade: the look's pixel-scale bloom/grain should be
+        // computed against the final frame, and the 16:9 / 1:1 / 50 mm framing
+        // must match the stills from the same Moment.
+        let workingURL = try await croppedVideoIfNeeded(
+            sourceURL: sourceURL,
+            aspectRatio: aspectRatio,
+            focalCrop: focalCrop
+        ) ?? sourceURL
+        defer {
+            if workingURL != sourceURL {
+                try? FileManager.default.removeItem(at: workingURL)
+            }
+        }
+        let asset = AVURLAsset(url: workingURL)
         let composition = AVVideoComposition(asset: asset) { request in
             request.finish(with: processedFrame(request.sourceImage, look: look, sensor: sensor,
+                                                balanceGain: balanceGain,
                                                 conditions: conditions, isFront: isFront), context: nil)
         }
         let outputURL = FileManager.default.temporaryDirectory
@@ -4190,6 +4220,71 @@ enum MomentVideoRenderer {
         defer {
             if !completed { try? FileManager.default.removeItem(at: outputURL) }
         }
+        try await export(asset: asset, composition: composition, to: outputURL)
+        completed = true
+        return outputURL
+    }
+
+    /// Crops the recording to the selected aspect / focal length. Returns nil
+    /// when the source is already the target framing, so the common 4:3 path
+    /// still pays for a single export.
+    static func croppedVideoIfNeeded(
+        sourceURL: URL,
+        aspectRatio: CaptureAspectRatio,
+        focalCrop: CGFloat
+    ) async throws -> URL? {
+        let asset = AVURLAsset(url: sourceURL)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
+        let natural = try await track.load(.naturalSize)
+        let preferred = try await track.load(.preferredTransform)
+        let transformed = CGRect(origin: .zero, size: natural).applying(preferred).standardized
+        let displaySize = CGSize(width: abs(transformed.width), height: abs(transformed.height))
+        guard displaySize.width > 1, displaySize.height > 1 else { return nil }
+        let displayRect = CGRect(origin: .zero, size: displaySize)
+        let crop = aspectRatio.cropRect(in: displayRect, focalCrop: focalCrop)
+        guard crop.width < displaySize.width - 1 || crop.height < displaySize.height - 1 else { return nil }
+
+        // H.264 wants even dimensions.
+        let renderSize = CGSize(
+            width: max(2, (crop.width / 2).rounded(.down) * 2),
+            height: max(2, (crop.height / 2).rounded(.down) * 2)
+        )
+        let composition = AVMutableVideoComposition()
+        composition.renderSize = renderSize
+        let nominalRate = try await track.load(.nominalFrameRate)
+        let fps = nominalRate > 0 ? Int(nominalRate.rounded()) : 30
+        composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = CMTimeRange(start: .zero, duration: try await asset.load(.duration))
+        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
+        // Normalize the preferred transform so the displayed frame starts at
+        // (0, 0), then move the crop rectangle to the composition origin.
+        var transform = preferred
+        if transformed.minX != 0 || transformed.minY != 0 {
+            transform = transform.concatenating(
+                CGAffineTransform(translationX: -transformed.minX, y: -transformed.minY)
+            )
+        }
+        transform = transform.concatenating(
+            CGAffineTransform(translationX: -crop.minX, y: -crop.minY)
+        )
+        layer.setTransform(transform, at: .zero)
+        instruction.layerInstructions = [layer]
+        composition.instructions = [instruction]
+
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PocketMoment-Crop-\(UUID().uuidString)")
+            .appendingPathExtension("mov")
+        do {
+            try await export(asset: asset, composition: composition, to: outputURL)
+        } catch {
+            try? FileManager.default.removeItem(at: outputURL)
+            throw error
+        }
+        return outputURL
+    }
+
+    private static func export(asset: AVAsset, composition: AVVideoComposition, to outputURL: URL) async throws {
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
             throw CameraIssue.captureFailed
         }
@@ -4209,8 +4304,6 @@ enum MomentVideoRenderer {
                 }
             }
         }
-        completed = true
-        return outputURL
     }
 }
 
