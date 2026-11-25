@@ -26,6 +26,7 @@ struct CameraScreen: View {
     @AppStorage("cameraFocalLength") private var focalLengthRaw = 35
     @AppStorage("dateStampFormat") private var dateStampFormatRaw = "dayMonthYear"
     @AppStorage("autoSaveEnabled") private var autoSaveEnabled = false
+    @AppStorage("capturePreviewEnabled") private var capturePreviewEnabled = false
     @AppStorage("captureMode") private var captureMode = CaptureMode.standard
     @AppStorage("gestureShutterEnabled") private var gestureShutterEnabled = false
     @AppStorage("delayedRollEnabled") private var delayedRollEnabled = false
@@ -48,6 +49,8 @@ struct CameraScreen: View {
     @State private var statusMessage: LocalizedStringResource?
     @State private var showResult = false
     @State private var focusPoint: CGPoint?
+    @State private var focusDismissTask: Task<Void, Never>?
+    @State private var isDraggingViewfinderEV = false
     @State private var shutterFlash = false
     @State private var selfieFillLight: (screen: UIScreen, brightness: CGFloat)?
     @State private var timerMode = CaptureTimer.off
@@ -61,6 +64,7 @@ struct CameraScreen: View {
     @State private var autoSavingResultID: UUID?
     @State private var captureProgress: (current: Int, total: Int)?
     @State private var isProcessingCapture = false
+    @State private var inFlightRollWrites = 0
     @State private var toastMessage: LocalizedStringResource?
     @State private var purchaseStore = PurchaseStore.shared
     @State private var showUpgrade = false
@@ -96,18 +100,23 @@ struct CameraScreen: View {
                     pickedItem: $pickedItem,
                     flashMode: displayedFlashMode,
                     isFlashAvailable: camera.cameraPosition == .front ? captureMode == .standard : camera.isFlashAvailable,
+                    isFrontCamera: camera.cameraPosition == .front,
                     availableLenses: camera.availableLenses,
                     selectedLens: camera.selectedLens,
                     exposureBias: camera.exposureBias,
                     isCapturing: camera.isCapturing || captureProgress != nil || isProcessingCapture,
                     isFullUnlocked: purchaseStore.isFullUnlocked,
-                    aspectRatio: aspectRatio,
                     lastThumbnail: lastCaptureThumbnail,
                     onLockedLook: { showUpgrade = true },
                     onFlash: toggleFlash,
-                    onSwitchCamera: { Task { await camera.switchCamera() } },
+                    onSwitchCamera: {
+                        focusDismissTask?.cancel()
+                        focusPoint = nil
+                        Task { await camera.switchCamera() }
+                    },
                     onLens: { lens in Task { await camera.switchLens(to: lens) } },
                     onExposure: camera.setExposureBias,
+                    onExposureInteraction: { camera.previewPipeline.setInteraction(active: $0) },
                     rollCount: rollStore.entries.count,
                     onRoll: { showRoll = true },
                     onSettings: { showSettings = true },
@@ -276,6 +285,13 @@ struct CameraScreen: View {
             countdownTask?.cancel()
             camera.stop()
         }
+        .onChange(of: rollStore.entries.last?.id) { _, _ in
+            if let entry = rollStore.entries.last {
+                lastCaptureThumbnail = rollStore.thumbnail(for: entry, maxPixel: 160)
+            } else {
+                lastCaptureThumbnail = nil
+            }
+        }
         .onChange(of: pickedItem) { _, item in importPhoto(item) }
         .fullScreenCover(isPresented: $showResult, onDismiss: {
             if let videoURL = captureResult?.momentVideoURL {
@@ -294,6 +310,7 @@ struct CameraScreen: View {
                 dateStampEnabled: $dateStampEnabled,
                 aspectRatio: $aspectRatio,
                 autoSaveEnabled: $autoSaveEnabled,
+                capturePreviewEnabled: $capturePreviewEnabled,
                 gestureShutterEnabled: $gestureShutterEnabled,
                 delayedRollEnabled: $delayedRollEnabled,
                 rollCapacity: $rollCapacity,
@@ -363,6 +380,9 @@ struct CameraScreen: View {
             consistencyStrength: captureMode.consistencyStrength,
             gridEnabled: gridEnabled,
             focusPoint: focusPoint,
+            isAEAFlocked: camera.isAEAFlocked,
+            exposureBias: camera.exposureBias,
+            isDraggingExposure: isDraggingViewfinderEV,
             zoomFactor: camera.zoomFactor,
             calibrationScene: calibrationStore.activeScene,
             calibrationCount: calibrationStore.activeScene.map { calibrationStore.count(for: $0) } ?? 0,
@@ -372,9 +392,19 @@ struct CameraScreen: View {
             vintageLcdPreviewEnabled: vintageLcdPreviewEnabled,
             isTrial: isTrialLook,
             onFocus: focus,
+            onLockAEAF: lockAEAF,
             onZoom: camera.adjustZoom,
+            onExposureDrag: handleViewfinderExposureDrag,
+            onCycleAspectRatio: cycleAspectRatio,
             availableArea: viewfinderArea
         )
+    }
+
+    private func cycleAspectRatio() {
+        let all = CaptureAspectRatio.allCases
+        guard let index = all.firstIndex(of: aspectRatio) else { return }
+        aspectRatio = all[(index + 1) % all.count]
+        UISelectionFeedbackGenerator().selectionChanged()
     }
 
     private var displayedFlashMode: AVCaptureDevice.FlashMode {
@@ -473,7 +503,7 @@ struct CameraScreen: View {
     /// fires, the flash pops, and only a toast afterwards admits that nothing
     /// was saved. Ask before the flash instead.
     private func rollIsFullInsteadOfCapture() -> Bool {
-        guard rollStore.isFull else { return false }
+        guard rollStore.isFull || (rollStore.entries.count + inFlightRollWrites >= rollStore.capacity) else { return false }
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
         showRollFull = true
         return true
@@ -576,12 +606,85 @@ struct CameraScreen: View {
             withAnimation(.easeIn(duration: 0.16)) { shutterFlash = false }
         }
         let isTrial = !ProductAccess.canUse(selectedLook, isFullUnlocked: purchaseStore.isFullUnlocked)
+        let fastBackgroundPath = captureMode == .standard && !isTrial && (!capturePreviewEnabled || delayedRollEnabled)
+        if fastBackgroundPath {
+            captureFastStandardInBackground()
+            return
+        }
         Task {
             defer { isProcessingCapture = false }
             do {
                 let result = try await performCapture(isTrial: isTrial)
                 await presentResult(result, wasTrial: isTrial)
             } catch {
+                statusMessage = "Couldn’t take this photo."
+            }
+        }
+    }
+
+    /// Fast point-and-shoot path when Capture Preview is off: unlocks the
+    /// shutter as soon as AVFoundation delivers the exposure, then runs CCD
+    /// rendering and roll persistence in the background without Vision scoring.
+    private func captureFastStandardInBackground() {
+        let capturedAt = Date()
+        let look = selectedLook
+        let shouldMirror = camera.cameraPosition == .front
+        let focalCrop = CGFloat(focalLengthRaw) / 35.0
+        let stampFormat = dateStampFormat
+        let ratio = aspectRatio
+        let sensor = activeSensor
+        let stamp = dateStampEnabled
+        let hasHardwareFlash = camera.cameraPosition == .back && camera.isFlashAvailable
+        let useSelfieFill = camera.cameraPosition == .front && displayedFlashMode == .on
+        inFlightRollWrites += 1
+
+        Task {
+            var exposureReleased = false
+            do {
+                let photo: CapturedPhoto
+                if useSelfieFill && beginSelfieFillLight() {
+                    defer { endSelfieFillLight() }
+                    try await Task.sleep(for: .milliseconds(250))
+                    guard selfieFillLight != nil else { throw CameraIssue.captureFailed }
+                    photo = try await camera.capture(flashMode: .off)
+                } else {
+                    photo = try await camera.capture(flashMode: nil)
+                }
+                // Hardware exposure is complete; unlock the shutter immediately
+                // while rendering and disk writes finish in the background.
+                isProcessingCapture = false
+                exposureReleased = true
+
+                if ProductAccess.canUse(look, isFullUnlocked: purchaseStore.isFullUnlocked) {
+                    archiveOriginalFrames([(0, photo)], plan: [(.standard, nil)], at: capturedAt, look: look, mode: .standard)
+                }
+
+                let didFlash = hasHardwareFlash && Self.flashFired(in: photo.originalData)
+                let rendered = try await Task.detached(priority: .userInitiated) { () throws -> UIImage in
+                    let normalized = shouldMirror ? photo.image.mirroredForSelfie() : photo.image
+                    guard let output = look.render(
+                        normalized,
+                        dateStamp: stamp,
+                        aspectRatio: ratio,
+                        sensor: sensor,
+                        colorAnchor: nil,
+                        consistencyStrength: 0,
+                        stampDate: capturedAt,
+                        flash: didFlash ? 1 : 0,
+                        focalCrop: focalCrop,
+                        dateStampFormat: stampFormat,
+                        conditions: photo.metadata.imagingConditions
+                    ) else { throw CameraIssue.captureFailed }
+                    return output
+                }.value
+
+                let frame = CapturedFrame(image: rendered, role: .standard, assessment: .empty, metadata: photo.metadata)
+                let result = CaptureResult(mode: .standard, camera: look, createdAt: capturedAt, frames: [frame], suggestedIndex: 0)
+                await presentResult(result, wasTrial: false)
+                inFlightRollWrites = max(0, inFlightRollWrites - 1)
+            } catch {
+                if !exposureReleased { isProcessingCapture = false }
+                inFlightRollWrites = max(0, inFlightRollWrites - 1)
                 statusMessage = "Couldn’t take this photo."
             }
         }
@@ -860,9 +963,35 @@ struct CameraScreen: View {
             try? await Task.sleep(for: .milliseconds(600))
             camera.previewPipeline.setInteraction(active: false)
         }
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.1))
-            if focusPoint == viewPoint { focusPoint = nil }
+        scheduleFocusDismiss(after: .milliseconds(1600), matching: viewPoint)
+    }
+
+    private func lockAEAF(at devicePoint: CGPoint, viewPoint: CGPoint) {
+        focusDismissTask?.cancel()
+        camera.lockFocusAndExposure(at: devicePoint)
+        focusPoint = viewPoint
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    private func handleViewfinderExposureDrag(delta: CGFloat, active: Bool) {
+        isDraggingViewfinderEV = active
+        if active {
+            focusDismissTask?.cancel()
+            if delta != 0 {
+                let updated = min(max(camera.exposureBias + Float(delta), -2), 2)
+                camera.setExposureBias(updated)
+            }
+        } else if !camera.isAEAFlocked, let point = focusPoint {
+            scheduleFocusDismiss(after: .milliseconds(1200), matching: point)
+        }
+    }
+
+    private func scheduleFocusDismiss(after delay: Duration, matching point: CGPoint) {
+        focusDismissTask?.cancel()
+        focusDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, !camera.isAEAFlocked, !isDraggingViewfinderEV else { return }
+            if focusPoint == point { focusPoint = nil }
         }
     }
 
@@ -954,15 +1083,16 @@ struct CameraScreen: View {
             let thumb = result.suggestedFrame.image.preparingThumbnail(of: CGSize(width: 96, height: 96))
             lastCaptureThumbnail = thumb ?? result.suggestedFrame.image
         }
-        // Delayed development: the frame goes straight into the roll and the
-        // result sheet is skipped until the user develops it. A trial frame is
-        // never stored at all.
+        // Photos go straight into the Pocket Roll by default unless Capture
+        // Preview is turned on in Settings. Trial frames (not stored in roll)
+        // and Moment clips (temporary video) still open the preview sheet.
         let isDelayed = delayedRollEnabled && result.mode != .moment && !isTrial
+        let shouldShowPreview = isTrial || result.mode == .moment || (capturePreviewEnabled && !isDelayed)
         resultWasSaved = false
         rollSaveFailed = false
         isAutoSavingResult = autoSaveEnabled && !isTrial
         autoSavingResultID = isAutoSavingResult ? result.id : nil
-        if !isDelayed {
+        if shouldShowPreview {
             captureResult = result
             showResult = true
         }
@@ -992,8 +1122,6 @@ struct CameraScreen: View {
                 // encoding. A failed roll write must leave a direct-save copy.
                 captureResult = result
                 showResult = true
-            } else if isDelayed {
-                showToast("Saved to the roll. Develop it later.")
             }
         }
     }
@@ -1109,6 +1237,9 @@ private struct CameraViewport: View {
     let consistencyStrength: CGFloat
     let gridEnabled: Bool
     let focusPoint: CGPoint?
+    let isAEAFlocked: Bool
+    let exposureBias: Float
+    let isDraggingExposure: Bool
     let zoomFactor: CGFloat
     let calibrationScene: CalibrationScene?
     let calibrationCount: Int
@@ -1118,7 +1249,10 @@ private struct CameraViewport: View {
     let vintageLcdPreviewEnabled: Bool
     let isTrial: Bool
     let onFocus: (CGPoint, CGPoint) -> Void
+    let onLockAEAF: (CGPoint, CGPoint) -> Void
     let onZoom: (CGFloat) -> Void
+    let onExposureDrag: (CGFloat, Bool) -> Void
+    let onCycleAspectRatio: () -> Void
 
     /// Height of the middle slot the chrome leaves between the status chip and
     /// the control panel, in the shared `cameraSpace`. `.zero` until the first
@@ -1156,7 +1290,12 @@ private struct CameraViewport: View {
                 onFocus: { devicePoint, viewPoint in
                     onFocus(devicePoint, viewPoint)
                 },
-                onZoom: onZoom
+                onLockAEAF: { devicePoint, viewPoint in
+                    onLockAEAF(devicePoint, viewPoint)
+                },
+                onZoom: onZoom,
+                onExposureDrag: onExposureDrag,
+                canDragExposure: focusPoint != nil
             )
                 .transaction { transaction in
                     transaction.animation = nil
@@ -1209,6 +1348,22 @@ private struct CameraViewport: View {
                     }
                 }
                 .clipped()
+                .overlay(alignment: .top) {
+                    HStack(spacing: 6) {
+                        ViewfinderAspectChip(aspectRatio: aspectRatio, action: onCycleAspectRatio)
+                        if isAEAFlocked {
+                            Text("AE/AF LOCK")
+                                .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
+                                .tracking(0.9)
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 7)
+                                .frame(height: 22)
+                                .background(CameraTheme.accent)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .padding(.top, 10)
+                }
                 .overlay(alignment: .bottomLeading) {
                     if let calibrationScene {
                         CalibrationCaptureBadge(scene: calibrationScene, count: calibrationCount)
@@ -1216,20 +1371,27 @@ private struct CameraViewport: View {
                 }
                 .overlay {
                     if let focusPoint {
-                        FocusReticle()
-                            .position(focusPoint)
+                        FocusReticle(
+                            isLocked: isAEAFlocked,
+                            exposureBias: exposureBias,
+                            showExposureIndicator: isDraggingExposure || abs(exposureBias) > 0.05
+                        )
+                        .position(focusPoint)
+                        .allowsHitTesting(false)
                     }
                 }
-                .overlay(alignment: .bottomTrailing) {
+                .overlay(alignment: .bottom) {
                     if zoomFactor > 1.01 {
-                        Text(zoomFactor, format: .number.precision(.fractionLength(1)))
+                        Text(verbatim: "\(Double(zoomFactor).formatted(.number.precision(.fractionLength(1))))×")
                             .pocketHUDFont(9, weight: .bold, design: .monospaced)
                             .tracking(1)
+                            .foregroundStyle(CameraTheme.ink)
                             .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .background(.black.opacity(0.6))
-                            .overlay { Rectangle().stroke(.white.opacity(0.2), lineWidth: 1) }
-                            .padding(14)
+                            .frame(height: 22)
+                            .background(.black.opacity(0.56))
+                            .overlay { Rectangle().stroke(.white.opacity(0.22), lineWidth: 0.75) }
+                            .padding(.bottom, 12)
+                            .allowsHitTesting(false)
                     }
                 }
                 .position(
@@ -1264,7 +1426,7 @@ private struct CompositionGrid: View {
                     path.addLine(to: CGPoint(x: proxy.size.width, y: y))
                 }
             }
-            .stroke(.white.opacity(0.3), lineWidth: 0.6)
+            .stroke(.white.opacity(0.20), lineWidth: 0.6)
         }
         .allowsHitTesting(false)
     }
@@ -1313,44 +1475,73 @@ private struct ViewfinderCorners: View {
                 path.addLine(to: CGPoint(x: maxX, y: maxY))
                 path.addLine(to: CGPoint(x: maxX, y: maxY - length))
             }
-            .stroke(.white.opacity(0.74), style: StrokeStyle(lineWidth: 1, lineCap: .square))
+            .stroke(.white.opacity(0.50), style: StrokeStyle(lineWidth: 1, lineCap: .square))
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-private struct ViewfinderStatus: View {
-    let look: CCDLook
+private struct ViewfinderAspectChip: View {
     let aspectRatio: CaptureAspectRatio
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 7) {
-            Circle()
-                .fill(CameraTheme.color(for: look.accent))
-                .frame(width: 5, height: 5)
-            Text(verbatim: "\(look.shortName)  ·  \(aspectRatio.rawValue)")
+        Button(action: action) {
+            Text(verbatim: aspectRatio.rawValue)
                 .pocketHUDFont(9, weight: .bold, design: .monospaced)
                 .tracking(0.9)
                 .foregroundStyle(CameraTheme.ink)
+                .padding(.horizontal, 9)
+                .frame(height: 22)
+                .background(.black.opacity(0.52))
+                .overlay { Rectangle().stroke(.white.opacity(0.24), lineWidth: 0.75) }
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, 9)
-        .frame(height: 26)
-        .background(.black.opacity(0.72))
-        .overlay { Rectangle().stroke(.white.opacity(0.26), lineWidth: 1) }
-        .allowsHitTesting(false)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Aspect ratio, \(aspectRatio.rawValue)")
+        .accessibilityHint("Double tap to switch aspect ratio")
     }
 }
 
 private struct FocusReticle: View {
+    let isLocked: Bool
+    let exposureBias: Float
+    let showExposureIndicator: Bool
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 2)
-                .stroke(CameraTheme.accent, lineWidth: 1.5)
+                .stroke(CameraTheme.accent, lineWidth: isLocked ? 2 : 1.5)
                 .frame(width: 64, height: 64)
+            if isLocked {
+                RoundedRectangle(cornerRadius: 1)
+                    .stroke(CameraTheme.accent.opacity(0.75), lineWidth: 0.8)
+                    .frame(width: 56, height: 56)
+            }
             Circle()
                 .fill(CameraTheme.accent)
                 .frame(width: 3, height: 3)
+
+            if showExposureIndicator {
+                let normalized = CGFloat(min(max((exposureBias + 2) / 4, 0), 1))
+                VStack(spacing: 4) {
+                    ZStack(alignment: .bottom) {
+                        Rectangle()
+                            .fill(.white.opacity(0.25))
+                            .frame(width: 1.5, height: 56)
+                        Image(systemName: "sun.max.fill")
+                            .pocketHUDFont(10, weight: .bold)
+                            .foregroundStyle(CameraTheme.accent)
+                            .offset(y: -(normalized * 44) + 22)
+                    }
+                    .frame(height: 56)
+                    Text(verbatim: (exposureBias >= 0 ? "+" : "") + exposureBias.formatted(.number.precision(.fractionLength(1))))
+                        .pocketHUDFont(7.5, weight: .bold, design: .monospaced)
+                        .foregroundStyle(CameraTheme.accent)
+                }
+                .offset(x: 48)
+            }
         }
         .shadow(color: .black.opacity(0.5), radius: 2)
         .transition(.opacity)
@@ -1364,18 +1555,19 @@ private struct CameraChrome: View {
     @Binding var pickedItem: PhotosPickerItem?
     let flashMode: AVCaptureDevice.FlashMode
     let isFlashAvailable: Bool
+    let isFrontCamera: Bool
     let availableLenses: [CameraLens]
     let selectedLens: CameraLens
     let exposureBias: Float
     let isCapturing: Bool
     let isFullUnlocked: Bool
-    let aspectRatio: CaptureAspectRatio
     let lastThumbnail: UIImage?
     let onLockedLook: () -> Void
     let onFlash: () -> Void
     let onSwitchCamera: () -> Void
     let onLens: (CameraLens) -> Void
     let onExposure: (Float) -> Void
+    let onExposureInteraction: (Bool) -> Void
     let rollCount: Int
     let onRoll: () -> Void
     let onSettings: () -> Void
@@ -1385,28 +1577,18 @@ private struct CameraChrome: View {
         VStack(spacing: 0) {
             TopControls(timerMode: $timerMode,
                         captureMode: $captureMode,
+                        pickedItem: $pickedItem,
                         flashMode: flashMode,
                         isFlashAvailable: isFlashAvailable,
-                        rollCount: rollCount,
+                        isFrontCamera: isFrontCamera,
                         onFlash: onFlash,
                         onSwitchCamera: onSwitchCamera,
-                        onRoll: onRoll,
                         onSettings: onSettings)
                 // Duo / iPad landscape: keep the camera chrome in a phone-wide
                 // column instead of spreading the tools across 1540 pt.
                 .frame(maxWidth: 900)
                 .frame(maxWidth: .infinity)
-
-            HStack {
-                ViewfinderStatus(look: selectedLook, aspectRatio: aspectRatio)
-                Spacer(minLength: 0)
-            }
-            // 12 matches TopControls so the chip's left edge lines up with the
-            // flash button; the bottom 6 keeps it off the frame instead of
-            // sitting on it.
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
+                .padding(.bottom, 6)
 
             // The corner brackets and the date stamp now live inside
             // `CameraViewport`, drawn against the photo's real rect. This slot
@@ -1430,15 +1612,20 @@ private struct CameraChrome: View {
                 .padding(.top, 8)
                 .padding(.bottom, 6)
 
-                CompactExposureControl(value: exposureBias, onChange: onExposure)
+                CompactExposureControl(
+                    value: exposureBias,
+                    onChange: onExposure,
+                    onInteractionChange: onExposureInteraction
+                )
                     .padding(.bottom, 2)
 
-                ShutterControls(pickedItem: $pickedItem,
-                                thumbnail: lastThumbnail,
+                ShutterControls(thumbnail: lastThumbnail,
+                                rollCount: rollCount,
                                 look: selectedLook,
                                 availableLenses: availableLenses,
                                 selectedLens: selectedLens,
                                 isCapturing: isCapturing,
+                                onRoll: onRoll,
                                 onLens: onLens,
                                 onShutter: onShutter)
             }
@@ -1458,7 +1645,9 @@ private struct CameraChrome: View {
 private struct CompactExposureControl: View {
     let value: Float
     let onChange: (Float) -> Void
+    let onInteractionChange: (Bool) -> Void
     @State private var isExpanded = false
+    @State private var isDragging = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -1479,8 +1668,18 @@ private struct CompactExposureControl: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { gesture in
+                                if !isDragging {
+                                    isDragging = true
+                                    onInteractionChange(true)
+                                }
                                 let fraction = min(max(gesture.location.x / width, 0), 1)
                                 onChange(Float(fraction * 4 - 2))
+                            }
+                            .onEnded { _ in
+                                if isDragging {
+                                    isDragging = false
+                                    onInteractionChange(false)
+                                }
                             }
                     )
                 }
@@ -1517,12 +1716,12 @@ private struct CompactExposureControl: View {
 private struct TopControls: View {
     @Binding var timerMode: CaptureTimer
     @Binding var captureMode: CaptureMode
+    @Binding var pickedItem: PhotosPickerItem?
     let flashMode: AVCaptureDevice.FlashMode
     let isFlashAvailable: Bool
-    let rollCount: Int
+    let isFrontCamera: Bool
     let onFlash: () -> Void
     let onSwitchCamera: () -> Void
-    let onRoll: () -> Void
     let onSettings: () -> Void
     @State private var showCaptureModes = false
 
@@ -1534,10 +1733,14 @@ private struct TopControls: View {
         controls
             .padding(.horizontal, 12)
             .padding(.top, 5)
-            .fullScreenCover(isPresented: $showCaptureModes) {
+            .sheet(isPresented: $showCaptureModes) {
                 CaptureModePicker(selection: $captureMode, timerMode: $timerMode) {
                     showCaptureModes = false
                 }
+                .presentationDetents([.height(430)])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(0)
+                .presentationBackground(CameraTheme.panel)
             }
     }
 
@@ -1547,9 +1750,24 @@ private struct TopControls: View {
             captureModeButton
             Spacer(minLength: 0)
             squareTool("camera.rotate.fill", label: "Switch camera", action: onSwitchCamera)
-            squareTool("film.stack", label: "Pocket Roll, \(rollCount) photos", badge: rollCount, action: onRoll)
+            importTool
             squareTool("slider.horizontal.3", label: "Open camera settings", action: onSettings)
         }
+    }
+
+    private var importTool: some View {
+        PhotosPicker(selection: $pickedItem, matching: .images) {
+            Image(systemName: "photo.on.rectangle")
+                .pocketHUDFont(15, weight: .semibold)
+                .foregroundStyle(CameraTheme.ink)
+                .frame(width: CameraTheme.control, height: CameraTheme.control)
+                .background(CameraTheme.cameraWell.opacity(0.94))
+                .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                .frame(width: CameraTheme.hit, height: CameraTheme.hit, alignment: .center)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Import photo")
     }
 
     private var flashButton: some View {
@@ -1575,7 +1793,7 @@ private struct TopControls: View {
             .buttonStyle(.plain)
             .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.45)
             .disabled(!(isFlashAvailable && captureMode == .standard))
-            .accessibilityLabel("Flash, \(flashLabel)")
+            .accessibilityLabel(isFrontCamera ? "Screen fill light, \(flashLabel)" : "Flash, \(flashLabel)")
     }
 
     private var captureModeButton: some View {
@@ -1644,6 +1862,9 @@ private struct TopControls: View {
 
     private var flashLabel: String {
         guard isFlashAvailable else { return String(localized: "N/A") }
+        if isFrontCamera && captureMode == .standard {
+            return flashMode == .on ? String(localized: "FILL") : String(localized: "OFF")
+        }
         return switch captureMode {
         case .standard:
             switch flashMode {
@@ -1659,6 +1880,9 @@ private struct TopControls: View {
 
     private var flashSymbol: String {
         guard isFlashAvailable else { return "bolt.slash" }
+        if isFrontCamera && captureMode == .standard {
+            return flashMode == .on ? "sun.max.fill" : "sun.max"
+        }
         return switch captureMode {
         case .standard:
             switch flashMode {
@@ -1707,8 +1931,8 @@ private struct CaptureModePicker: View {
                 .frame(width: CameraTheme.hit, height: CameraTheme.hit)
             }
             .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
 
             HStack(spacing: 6) {
                 ForEach(CaptureTimer.allCases) { mode in
@@ -1720,7 +1944,7 @@ private struct CaptureModePicker: View {
                             .tracking(1)
                             .foregroundStyle(timerMode == mode ? .black : CameraTheme.muted)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 34)
+                            .frame(height: 32)
                             .background(timerMode == mode ? CameraTheme.accent : CameraTheme.cameraWell)
                             .overlay {
                                 Rectangle().stroke(timerMode == mode ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
@@ -1730,7 +1954,7 @@ private struct CaptureModePicker: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.bottom, 12)
+            .padding(.bottom, 10)
 
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
@@ -1750,20 +1974,12 @@ private struct CaptureModePicker: View {
                 .foregroundStyle(CameraTheme.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
-                .padding(.top, 14)
-
-            Spacer(minLength: 12)
-
-            Text("TIMER APPLIES TO EVERY MODE")
-                .pocketHUDFont(7, weight: .semibold, design: .monospaced)
-                .tracking(1.6)
-                .foregroundStyle(CameraTheme.muted.opacity(0.7))
-                .padding(.top, 12)
-                .padding(.bottom, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CameraTheme.background.ignoresSafeArea())
+        .background(CameraTheme.panel.ignoresSafeArea())
         .foregroundStyle(CameraTheme.ink)
         .preferredColorScheme(.dark)
     }
@@ -1778,7 +1994,7 @@ private struct CaptureModePicker: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     Image(systemName: symbol(for: mode))
-                        .pocketHUDFont(16, weight: .semibold)
+                        .pocketHUDFont(15, weight: .semibold)
                         .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.muted)
                     Spacer(minLength: 0)
                     if isSelected {
@@ -1788,20 +2004,20 @@ private struct CaptureModePicker: View {
                     }
                 }
                 Text(mode.title)
-                    .pocketHUDFont(10, weight: .bold, design: .monospaced)
+                    .pocketHUDFont(9.5, weight: .bold, design: .monospaced)
                     .tracking(1)
                     .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink)
-                    .padding(.top, 9)
+                    .padding(.top, 6)
                 Text(detail(for: mode))
                     .pocketHUDFont(7.5, weight: .semibold, design: .monospaced)
-                    .tracking(0.4)
+                    .tracking(0.3)
                     .foregroundStyle(CameraTheme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .padding(.top, 4)
+                    .padding(.top, 3)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
+            .padding(9)
+            .frame(maxWidth: .infinity, minHeight: 80, alignment: .topLeading)
             .background(CameraTheme.cameraWell)
             .overlay {
                 Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line.opacity(0.7), lineWidth: 1)
@@ -1860,46 +2076,51 @@ private struct LookSelector: View {
                                 // frame is never stored. Selection is no longer blocked.
                                 withAnimation(.easeOut(duration: 0.16)) { selection = look }
                             } label: {
-                                HStack(spacing: 7) {
-                                    Circle()
-                                        .fill(isSelected ? CameraTheme.accent : CameraTheme.muted.opacity(0.5))
-                                        .frame(width: 6, height: 6)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                VStack(spacing: 3) {
+                                    ZStack(alignment: .topTrailing) {
+                                        CameraBodyThumbnail(look: look)
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: 38)
+                                        if isLocked {
+                                            Text("TRIAL")
+                                                .pocketHUDFont(5.5, weight: .bold, design: .monospaced)
+                                                .tracking(0.5)
+                                                .foregroundStyle(CameraTheme.accent)
+                                                .padding(.horizontal, 3.5)
+                                                .frame(height: 12)
+                                                .background(.black.opacity(0.78))
+                                                .overlay {
+                                                    Rectangle().stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.6)
+                                                }
+                                                .padding(.top, 3)
+                                                .padding(.trailing, 3)
+                                        }
+                                    }
+
+                                    HStack(spacing: 4) {
+                                        Circle()
+                                            .fill(isSelected ? CameraTheme.color(for: look.accent) : CameraTheme.muted.opacity(0.45))
+                                            .frame(width: 4.5, height: 4.5)
                                         Text(look.shortName)
                                             .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
-                                            .tracking(0.9)
+                                            .tracking(0.7)
                                             .lineLimit(1)
                                         Text(look.personality)
-                                            .pocketHUDFont(6.8, weight: .semibold, design: .monospaced)
-                                            .tracking(0.5)
+                                            .pocketHUDFont(6.5, weight: .semibold, design: .monospaced)
+                                            .tracking(0.3)
                                             .textCase(.uppercase)
                                             .lineLimit(1)
-                                            .minimumScaleFactor(0.7)
-                                        Text(look.sceneTag)
-                                            .pocketHUDFont(5.6, weight: .medium, design: .monospaced)
-                                            .tracking(0.3)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.7)
-                                            .opacity(0.72)
+                                            .minimumScaleFactor(0.72)
+                                            .opacity(isSelected ? 0.92 : 0.65)
                                     }
-                                    Spacer(minLength: 0)
-                                    if isLocked {
-                                        Text("TRIAL")
-                                            .pocketHUDFont(5.8, weight: .bold, design: .monospaced)
-                                            .tracking(0.6)
-                                            .padding(.horizontal, 4)
-                                            .frame(height: 14)
-                                            .overlay {
-                                                Rectangle().stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.7)
-                                            }
-                                    }
+                                    .padding(.horizontal, 5)
+                                    .padding(.bottom, 4)
                                 }
-                                .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.72))
-                                .padding(.horizontal, 9)
-                                .frame(width: cardWidth, height: 46)
+                                .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.76))
+                                .frame(width: cardWidth, height: 62)
                                 .background(CameraTheme.cameraWell)
                                 .overlay {
-                                    Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line.opacity(0.55), lineWidth: 1)
+                                    Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line.opacity(0.55), lineWidth: isSelected ? 1.2 : 1)
                                 }
                                 .contentShape(Rectangle())
                             }
@@ -1919,51 +2140,302 @@ private struct LookSelector: View {
                 .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
         }
-        .frame(height: 46)
+        .frame(height: 62)
         .padding(.horizontal, 12)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
+/// Renders the real de-branded camera body asset when present in `Assets.xcassets`,
+/// and falls back to a bespoke metallic compact-camera silhouette until all bodies
+/// have photo assets installed.
+private struct CameraBodyThumbnail: View {
+    let look: CCDLook
+
+    var body: some View {
+        if let image = UIImage(named: look.bodyAssetName) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .padding(.top, 2)
+                .padding(.horizontal, 4)
+        } else {
+            CompactCameraBodyGraphic(look: look)
+                .padding(.vertical, 5)
+                .padding(.horizontal, 10)
+        }
+    }
+}
+
+private struct CompactCameraBodyGraphic: View {
+    let look: CCDLook
+
+    var body: some View {
+        let style = bodyStyle
+        ZStack {
+            // Main de-branded metallic/matte body
+            RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [style.bodyTop, style.bodyMid, style.bodyBottom],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay {
+                    if style.twoToneTop {
+                        VStack(spacing: 0) {
+                            Rectangle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color(white: 0.80), Color(white: 0.62)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(height: 10)
+                            Spacer(minLength: 0)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if style.hasGrip {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(Color.black.opacity(0.32))
+                            .frame(width: 11)
+                            .padding(.vertical, 3)
+                            .padding(.leading, 3)
+                    } else if style.hasSlideSeam {
+                        Rectangle()
+                            .fill(Color.black.opacity(0.28))
+                            .frame(width: 1)
+                            .padding(.leading, 18)
+                    }
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+                        .stroke(style.rimColor, lineWidth: 0.75)
+                }
+
+            // Flash + viewfinder + LED
+            HStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(white: 0.94), Color(white: 0.70)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: style.wideFlash ? 13 : 9, height: 4.5)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .stroke(Color.black.opacity(0.45), lineWidth: 0.5)
+                    }
+                if style.hasViewfinder {
+                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                        .fill(Color(white: 0.14))
+                        .frame(width: 4.5, height: 4.5)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                .stroke(Color.white.opacity(0.25), lineWidth: 0.4)
+                        }
+                }
+                Circle()
+                    .fill(CameraTheme.color(for: look.accent))
+                    .frame(width: 2.6, height: 2.6)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 14)
+
+            // Lens barrel
+            ZStack {
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [style.ringOuter, style.ringInner],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 20, height: 20)
+                    .overlay {
+                        Circle().stroke(Color.black.opacity(0.55), lineWidth: 0.75)
+                    }
+                Circle()
+                    .fill(Color(white: 0.10))
+                    .frame(width: 13.5, height: 13.5)
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [style.glassTint.opacity(0.55), Color.black],
+                            center: .topLeading,
+                            startRadius: 1,
+                            endRadius: 6
+                        )
+                    )
+                    .frame(width: 9, height: 9)
+                Circle()
+                    .fill(Color.white.opacity(0.45))
+                    .frame(width: 2.2, height: 2.2)
+                    .offset(x: -2, y: -2)
+            }
+            .offset(x: style.lensCentered ? 2 : 11, y: 1.5)
+        }
+        .aspectRatio(1.58, contentMode: .fit)
+    }
+
+    private struct BodyStyle {
+        let bodyTop: Color
+        let bodyMid: Color
+        let bodyBottom: Color
+        let rimColor: Color
+        let ringOuter: Color
+        let ringInner: Color
+        let glassTint: Color
+        let cornerRadius: CGFloat
+        let wideFlash: Bool
+        let hasViewfinder: Bool
+        let hasGrip: Bool
+        let hasSlideSeam: Bool
+        let twoToneTop: Bool
+        let lensCentered: Bool
+    }
+
+    private var bodyStyle: BodyStyle {
+        switch look {
+        case .amber:
+            BodyStyle(
+                bodyTop: Color(red: 0.78, green: 0.74, blue: 0.67),
+                bodyMid: Color(red: 0.65, green: 0.61, blue: 0.55),
+                bodyBottom: Color(red: 0.48, green: 0.45, blue: 0.40),
+                rimColor: Color.white.opacity(0.35),
+                ringOuter: Color(white: 0.86),
+                ringInner: Color(white: 0.52),
+                glassTint: Color(red: 0.65, green: 0.35, blue: 0.55),
+                cornerRadius: 4.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: false, lensCentered: false
+            )
+        case .party:
+            BodyStyle(
+                bodyTop: Color(white: 0.88),
+                bodyMid: Color(white: 0.74),
+                bodyBottom: Color(white: 0.56),
+                rimColor: Color.white.opacity(0.45),
+                ringOuter: Color(white: 0.92),
+                ringInner: Color(white: 0.62),
+                glassTint: Color(red: 0.55, green: 0.42, blue: 0.75),
+                cornerRadius: 4, wideFlash: true, hasViewfinder: false,
+                hasGrip: false, hasSlideSeam: true, twoToneTop: false, lensCentered: false
+            )
+        case .chrome:
+            BodyStyle(
+                bodyTop: Color(red: 0.74, green: 0.78, blue: 0.83),
+                bodyMid: Color(red: 0.58, green: 0.62, blue: 0.67),
+                bodyBottom: Color(red: 0.42, green: 0.45, blue: 0.50),
+                rimColor: Color(red: 0.75, green: 0.86, blue: 1.0).opacity(0.45),
+                ringOuter: Color(white: 0.84),
+                ringInner: Color(white: 0.48),
+                glassTint: Color(red: 0.30, green: 0.62, blue: 0.95),
+                cornerRadius: 2.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: false, lensCentered: false
+            )
+        case .night:
+            BodyStyle(
+                bodyTop: Color(red: 0.32, green: 0.34, blue: 0.36),
+                bodyMid: Color(red: 0.22, green: 0.24, blue: 0.26),
+                bodyBottom: Color(red: 0.14, green: 0.15, blue: 0.17),
+                rimColor: Color.white.opacity(0.32),
+                ringOuter: Color(white: 0.48),
+                ringInner: Color(white: 0.22),
+                glassTint: Color(red: 0.22, green: 0.82, blue: 0.56),
+                cornerRadius: 3, wideFlash: true, hasViewfinder: false,
+                hasGrip: false, hasSlideSeam: true, twoToneTop: false, lensCentered: false
+            )
+        case .mono:
+            BodyStyle(
+                bodyTop: Color(white: 0.24),
+                bodyMid: Color(white: 0.16),
+                bodyBottom: Color(white: 0.11),
+                rimColor: Color.white.opacity(0.38),
+                ringOuter: Color(white: 0.82),
+                ringInner: Color(white: 0.46),
+                glassTint: Color(white: 0.60),
+                cornerRadius: 3, wideFlash: false, hasViewfinder: false,
+                hasGrip: true, hasSlideSeam: false, twoToneTop: false, lensCentered: true
+            )
+        case .negative:
+            BodyStyle(
+                bodyTop: Color(white: 0.22),
+                bodyMid: Color(white: 0.16),
+                bodyBottom: Color(white: 0.11),
+                rimColor: Color.white.opacity(0.35),
+                ringOuter: Color(white: 0.80),
+                ringInner: Color(white: 0.44),
+                glassTint: Color(red: 0.22, green: 0.74, blue: 0.70),
+                cornerRadius: 3.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: true, lensCentered: true
+            )
+        }
+    }
+}
+
 private struct ShutterControls: View {
-    @Binding var pickedItem: PhotosPickerItem?
     let thumbnail: UIImage?
+    let rollCount: Int
     let look: CCDLook
     let availableLenses: [CameraLens]
     let selectedLens: CameraLens
     let isCapturing: Bool
+    let onRoll: () -> Void
     let onLens: (CameraLens) -> Void
     let onShutter: () -> Void
     @State private var showLenses = false
 
     var body: some View {
         // The shutter sits in a ZStack, not between the side controls: the
-        // import well and the lens chip are different widths, so an HStack put
+        // roll well and the lens chip are different widths, so an HStack put
         // the shutter 9 pt off centre.
         ZStack {
             HStack(spacing: 0) {
-                PhotosPicker(selection: $pickedItem, matching: .images) {
-                    ZStack {
-                        Rectangle().fill(CameraTheme.cameraWell)
-                        if let thumbnail {
-                            Image(uiImage: thumbnail)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: CameraTheme.hit - 8, height: CameraTheme.hit - 8)
-                                .clipped()
-                        } else {
-                            Image(systemName: "photo.on.rectangle")
-                                .font(.system(size: 17, weight: .regular))
-                                .foregroundStyle(CameraTheme.ink)
+                Button(action: onRoll) {
+                    ZStack(alignment: .topTrailing) {
+                        ZStack {
+                            Rectangle().fill(CameraTheme.cameraWell)
+                            if let thumbnail {
+                                Image(uiImage: thumbnail)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: CameraTheme.hit - 6, height: CameraTheme.hit - 6)
+                                    .clipped()
+                            } else {
+                                Image(systemName: "film.stack")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(CameraTheme.ink)
+                            }
+                        }
+                        .frame(width: CameraTheme.hit, height: CameraTheme.hit)
+                        .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+
+                        if rollCount > 0 {
+                            Text(rollCount, format: .number)
+                                .pocketHUDFont(7.5, weight: .bold, design: .monospaced)
+                                .foregroundStyle(.black)
+                                .frame(minWidth: 14, minHeight: 14)
+                                .background(CameraTheme.accent, in: Circle())
+                                .offset(x: 4, y: -4)
                         }
                     }
-                    .frame(width: CameraTheme.hit, height: CameraTheme.hit)
-                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                    .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Import photo")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pocket Roll, \(rollCount) photos")
 
                 Spacer(minLength: 0)
 
+                let canSwitchLens = availableLenses.count > 1
                 Button {
                     withAnimation(.easeOut(duration: 0.14)) { showLenses.toggle() }
                 } label: {
@@ -1971,9 +2443,11 @@ private struct ShutterControls: View {
                         Text(verbatim: "\(selectedLens.rawValue) \(selectedLens.focalLengthLabel)")
                             .pocketHUDFont(9, weight: .bold, design: .monospaced)
                             .tracking(0.4)
-                        Image(systemName: "chevron.down")
-                            .pocketHUDFont(7, weight: .bold)
-                            .foregroundStyle(CameraTheme.muted)
+                        if canSwitchLens {
+                            Image(systemName: "chevron.down")
+                                .pocketHUDFont(7, weight: .bold)
+                                .foregroundStyle(CameraTheme.muted)
+                        }
                     }
                     .foregroundStyle(CameraTheme.ink)
                     .frame(width: 78, height: CameraTheme.control)
@@ -1981,7 +2455,13 @@ private struct ShutterControls: View {
                     .frame(width: 78, height: CameraTheme.hit)
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .opacity(canSwitchLens ? 1 : 0.55)
+                .disabled(!canSwitchLens)
                 .accessibilityLabel("Select lens, current \(selectedLens.rawValue)")
+                .onChange(of: availableLenses.count) { _, count in
+                    if count <= 1 { showLenses = false }
+                }
             }
 
             Button(action: onShutter) {
@@ -2177,6 +2657,7 @@ private struct CameraSettingsView: View {
     @Binding var dateStampEnabled: Bool
     @Binding var aspectRatio: CaptureAspectRatio
     @Binding var autoSaveEnabled: Bool
+    @Binding var capturePreviewEnabled: Bool
     @Binding var gestureShutterEnabled: Bool
     @Binding var delayedRollEnabled: Bool
     @Binding var rollCapacity: Int
@@ -2212,7 +2693,7 @@ private struct CameraSettingsView: View {
         let save = autoSaveEnabled
             ? String(localized: "AUTO SAVE")
             : String(localized: "REVIEW FIRST")
-        return "\(selectedLook.rawValue)  ·  \(aspectRatio.rawValue)  ·  \(save)  ·  \(rollStore.entries.count)/24"
+        return "\(selectedLook.rawValue)  ·  \(aspectRatio.rawValue)  ·  \(save)  ·  \(rollStore.entries.count)/\(rollStore.capacity)"
     }
 
     var body: some View {
@@ -2239,20 +2720,23 @@ private struct CameraSettingsView: View {
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Date stamp format", systemImage: "textformat")
-                                .font(.subheadline.weight(.semibold))
+                                .pocketFont(12.5, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                                 ForEach(DateStampFormat.allCases) { format in
+                                    let isSelected = dateStampFormatRaw == format.rawValue
                                     Button {
                                         dateStampFormatRaw = format.rawValue
                                     } label: {
                                         Text(format.title)
-                                            .font(.caption.monospaced().bold())
+                                            .pocketHUDFont(9, weight: .bold, design: .monospaced)
+                                            .tracking(0.6)
                                             .frame(maxWidth: .infinity, minHeight: 34)
-                                            .foregroundStyle(dateStampFormatRaw == format.rawValue ? .black : CameraTheme.ink)
-                                            .background(
-                                                dateStampFormatRaw == format.rawValue ? CameraTheme.accent : CameraTheme.cameraWell,
-                                                in: RoundedRectangle(cornerRadius: 5)
-                                            )
+                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .background(isSelected ? CameraTheme.accent : CameraTheme.cameraWell)
+                                            .overlay {
+                                                Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
+                                            }
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -2262,15 +2746,25 @@ private struct CameraSettingsView: View {
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Photo shape", systemImage: "aspectratio")
-                                .font(.subheadline.weight(.semibold))
+                                .pocketFont(12.5, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
                             HStack(spacing: 6) {
                                 ForEach(CaptureAspectRatio.allCases) { ratio in
-                                    Button(ratio.rawValue) { aspectRatio = ratio }
-                                        .font(.caption.monospaced().bold())
-                                        .frame(maxWidth: .infinity, minHeight: 38)
-                                        .foregroundStyle(aspectRatio == ratio ? .black : CameraTheme.ink)
-                                        .background(aspectRatio == ratio ? CameraTheme.accent : CameraTheme.cameraWell,
-                                                    in: RoundedRectangle(cornerRadius: 5))
+                                    let isSelected = aspectRatio == ratio
+                                    Button {
+                                        aspectRatio = ratio
+                                    } label: {
+                                        Text(ratio.rawValue)
+                                            .pocketHUDFont(9, weight: .bold, design: .monospaced)
+                                            .tracking(0.6)
+                                            .frame(maxWidth: .infinity, minHeight: 36)
+                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .background(isSelected ? CameraTheme.accent : CameraTheme.cameraWell)
+                                            .overlay {
+                                                Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
+                                            }
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
@@ -2278,20 +2772,23 @@ private struct CameraSettingsView: View {
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Focal length", systemImage: "camera.aperture")
-                                .font(.subheadline.weight(.semibold))
+                                .pocketFont(12.5, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
                             HStack(spacing: 6) {
                                 ForEach([35, 50], id: \.self) { mm in
+                                    let isSelected = focalLengthRaw == mm
                                     Button {
                                         focalLengthRaw = mm
                                     } label: {
                                         Text(verbatim: "\(mm) mm")
-                                            .font(.caption.monospaced().bold())
-                                            .frame(maxWidth: .infinity, minHeight: 38)
-                                            .foregroundStyle(focalLengthRaw == mm ? .black : CameraTheme.ink)
-                                            .background(
-                                                focalLengthRaw == mm ? CameraTheme.accent : CameraTheme.cameraWell,
-                                                in: RoundedRectangle(cornerRadius: 5)
-                                            )
+                                            .pocketHUDFont(9, weight: .bold, design: .monospaced)
+                                            .tracking(0.6)
+                                            .frame(maxWidth: .infinity, minHeight: 36)
+                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .background(isSelected ? CameraTheme.accent : CameraTheme.cameraWell)
+                                            .overlay {
+                                                Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
+                                            }
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -2301,20 +2798,23 @@ private struct CameraSettingsView: View {
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Glow", systemImage: "sun.max")
-                                .font(.subheadline.weight(.semibold))
+                                .pocketFont(12.5, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
                             HStack(spacing: 4) {
                                 ForEach(HalationLevel.allCases) { level in
+                                    let isSelected = halationLevel == level.rawValue
                                     Button {
                                         halationLevel = level.rawValue
                                     } label: {
                                         Text(level.title)
-                                            .font(.caption2.monospaced().bold())
-                                            .frame(maxWidth: .infinity, minHeight: 38)
-                                            .foregroundStyle(halationLevel == level.rawValue ? .black : CameraTheme.ink)
-                                            .background(
-                                                halationLevel == level.rawValue ? CameraTheme.accent : CameraTheme.cameraWell,
-                                                in: RoundedRectangle(cornerRadius: 5)
-                                            )
+                                            .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
+                                            .tracking(0.4)
+                                            .frame(maxWidth: .infinity, minHeight: 36)
+                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .background(isSelected ? CameraTheme.accent : CameraTheme.cameraWell)
+                                            .overlay {
+                                                Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
+                                            }
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -2326,6 +2826,8 @@ private struct CameraSettingsView: View {
                     }
                     PocketFootnote("Location is written into new photos only while this switch is on.")
                     SettingsGroup("SAVE & ROLL", symbol: "film.stack") {
+                        SettingsToggleRow("Capture preview", symbol: "eye", isOn: $capturePreviewEnabled)
+                        SettingsDivider()
                         SettingsToggleRow("Automatically save photos", symbol: "square.and.arrow.down", isOn: $autoSaveEnabled)
                         SettingsDivider()
                         SettingsToggleRow("Share frame", symbol: "rectangle.inset.filled", isOn: $shareBorderEnabled)
@@ -2342,17 +2844,18 @@ private struct CameraSettingsView: View {
                                 .foregroundStyle(CameraTheme.ink)
                             Spacer(minLength: 8)
                             ForEach([12, 24], id: \.self) { size in
+                                let isSelected = rollCapacity == size
                                 Button {
                                     rollCapacity = size
                                 } label: {
                                     Text(verbatim: "\(size)")
                                         .pocketFont(9, weight: .bold, design: .monospaced)
-                                        .foregroundStyle(rollCapacity == size ? .black : CameraTheme.ink)
+                                        .foregroundStyle(isSelected ? .black : CameraTheme.ink)
                                         .frame(width: 42, height: 28)
-                                        .background(
-                                            rollCapacity == size ? CameraTheme.accent : CameraTheme.cameraWell,
-                                            in: RoundedRectangle(cornerRadius: 4)
-                                        )
+                                        .background(isSelected ? CameraTheme.accent : CameraTheme.cameraWell)
+                                        .overlay {
+                                            Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: 1)
+                                        }
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(size < rollStore.entries.count)
@@ -2999,7 +3502,7 @@ private struct PhotoResultView: View {
 
     var body: some View {
         ZStack {
-            CameraTheme.paper.ignoresSafeArea()
+            CameraTheme.background.ignoresSafeArea()
                 .task {
                     canShareToStory = InstagramStoriesSharer.isAvailable
                 }
@@ -3007,7 +3510,7 @@ private struct PhotoResultView: View {
                 resultHeader
                 ZStack(alignment: .bottomLeading) {
                     ZStack {
-                        Color.white
+                        CameraTheme.cameraWell
                         if isTrial {
                             // A trial result is shown inside a secure host: the
                             // system screenshot of this area comes out black.
@@ -3016,18 +3519,19 @@ private struct PhotoResultView: View {
                                     .resizable()
                                     .scaledToFit()
                             }
-                            .padding(8)
+                            .padding(6)
                         } else {
                             ZoomableImage(image: previewImage)
-                                .padding(8)
+                                .padding(6)
                         }
                     }
+                    .overlay { Rectangle().stroke(CameraTheme.line.opacity(0.65), lineWidth: 1) }
                     .aspectRatio(previewAspect, contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 6)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
 
                 if result.frames.count > 1 {
                     ResultFilmstrip(
@@ -3036,7 +3540,7 @@ private struct PhotoResultView: View {
                         suggestedIndex: result.suggestedIndex
                     )
                     .frame(height: 74)
-                    .background(CameraTheme.paper)
+                    .background(CameraTheme.background)
                 }
 
                 resultDock
@@ -3237,7 +3741,7 @@ private struct PhotoResultView: View {
                 onUpdateNote(note, selectedFrame.id, selectedIndex)
             }
         }
-        .preferredColorScheme(.light)
+        .preferredColorScheme(.dark)
     }
 
     private var resultHeader: some View {
@@ -3245,7 +3749,7 @@ private struct PhotoResultView: View {
             Text("PREVIEW · \(result.createdAt.formatted(.dateTime.hour().minute()))")
                 .pocketFont(8.5, weight: .bold, design: .monospaced)
                 .tracking(1.2)
-                .foregroundStyle(CameraTheme.paperMuted)
+                .foregroundStyle(CameraTheme.muted)
 
             Spacer(minLength: 0)
 
@@ -3254,20 +3758,20 @@ private struct PhotoResultView: View {
             } label: {
                 Image(systemName: "xmark")
                     .pocketFont(12, weight: .semibold)
-                    .foregroundStyle(CameraTheme.paperInk)
+                    .foregroundStyle(CameraTheme.ink)
                     .frame(width: CameraTheme.control, height: CameraTheme.control)
-                    .overlay { Rectangle().stroke(CameraTheme.paperInk.opacity(0.28), lineWidth: 1) }
+                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
                     .frame(width: CameraTheme.hit, height: CameraTheme.hit)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close preview")
         }
-        .foregroundStyle(CameraTheme.paperInk)
+        .foregroundStyle(CameraTheme.ink)
         .padding(.horizontal, 14)
         .frame(height: 56)
-        .background(CameraTheme.paper)
-        .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.paperInk.opacity(0.14)).frame(height: 1) }
+        .background(CameraTheme.panel)
+        .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
     }
 
     private var resultDock: some View {
@@ -3286,7 +3790,7 @@ private struct PhotoResultView: View {
                         .padding(.horizontal, 5)
                         .frame(height: 18)
                         .overlay {
-                            Rectangle().stroke(CameraTheme.paperInk.opacity(0.28), lineWidth: 1)
+                            Rectangle().stroke(CameraTheme.line, lineWidth: 1)
                         }
                         .accessibilityLabel("Negative kept on this iPhone")
                 }
@@ -3317,13 +3821,13 @@ private struct PhotoResultView: View {
                 Text(result.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
                     .pocketFont(8, weight: .bold, design: .monospaced)
                     .tracking(1)
-                    .foregroundStyle(CameraTheme.paperMuted)
+                    .foregroundStyle(CameraTheme.muted)
             }
-            .foregroundStyle(CameraTheme.paperMuted)
+            .foregroundStyle(CameraTheme.muted)
             .padding(.horizontal, 16)
             .frame(height: 42)
 
-            Rectangle().fill(CameraTheme.paperInk.opacity(0.14)).frame(height: 1)
+            Rectangle().fill(CameraTheme.line.opacity(0.6)).frame(height: 0.5)
 
             HStack(spacing: 8) {
                 Button {
@@ -3332,13 +3836,13 @@ private struct PhotoResultView: View {
                     Text("RETRY")
                         .pocketFont(9, weight: .bold, design: .monospaced)
                         .tracking(1.6)
-                        .foregroundStyle(CameraTheme.paperInk)
+                        .foregroundStyle(CameraTheme.ink)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         // Without an opaque background the hit area was the
                         // glyphs, not the 48 pt frame: taps inside the border
                         // but around the two words did nothing.
                         .contentShape(Rectangle())
-                        .overlay { Rectangle().stroke(CameraTheme.paperInk.opacity(0.35), lineWidth: 1) }
+                        .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
                 }
                 .buttonStyle(.plain)
 
@@ -3376,7 +3880,7 @@ private struct PhotoResultView: View {
                 resultFooterAction("square.and.arrow.up", "SHARE") {
                     showShareActions = true
                 }
-                Rectangle().fill(CameraTheme.paperInk.opacity(0.12)).frame(width: 1, height: 34)
+                Rectangle().fill(CameraTheme.line.opacity(0.55)).frame(width: 1, height: 34)
                 resultFooterAction("text.bubble", "ADD NOTE") {
                     note = existingNote(selectedFrame.id)
                     withAnimation(.easeOut(duration: 0.16)) { isEditingNote = true }
@@ -3384,7 +3888,7 @@ private struct PhotoResultView: View {
                 // Instagram's handoff needs its URL scheme installed; hiding the
                 // action otherwise avoids offering a button that can only fail.
                 if canShareToStory && !isTrial {
-                    Rectangle().fill(CameraTheme.paperInk.opacity(0.12)).frame(width: 1, height: 34)
+                    Rectangle().fill(CameraTheme.line.opacity(0.55)).frame(width: 1, height: 34)
                     resultFooterAction("camera.on.rectangle", "IG STORY") {
                         shareToStory()
                     }
@@ -3394,8 +3898,8 @@ private struct PhotoResultView: View {
             .padding(.top, 6)
             .padding(.bottom, 14)
         }
-        .background(CameraTheme.paper)
-        .overlay(alignment: .top) { Rectangle().fill(CameraTheme.paperInk.opacity(0.14)).frame(height: 1) }
+        .background(CameraTheme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
     }
 
     /// Three text links with no icon read as one sentence; a symbol above each
@@ -3415,7 +3919,7 @@ private struct PhotoResultView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(CameraTheme.paperMuted)
+            .foregroundStyle(CameraTheme.muted)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }

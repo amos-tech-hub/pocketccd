@@ -156,6 +156,7 @@ final class CameraController: NSObject {
 
     var isConfigured = false
     var isCapturing = false
+    var isAEAFlocked = false
     var cameraPosition: AVCaptureDevice.Position = .back
     var flashMode: AVCaptureDevice.FlashMode = .auto
     var isFlashAvailable = false
@@ -334,7 +335,8 @@ final class CameraController: NSObject {
         let expectsFlash = settings.flashMode == .on
             || (settings.flashMode == .auto && photoOutput.isFlashScene)
         settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
-                                                                         hardwareFlash: expectsFlash)
+                                                                         hardwareFlash: expectsFlash,
+                                                                         fastCapture: true)
 
         var flashLimitApplied = false
         var requestedMaxSeconds: Double? = nil
@@ -354,9 +356,10 @@ final class CameraController: NSObject {
         }
 
         try Task.checkCancellation()
-        let before = await exposureState()
+        let collectDiagnostics = OriginalFrameArchive.isEnabled
+        let before = collectDiagnostics ? await exposureState() : nil
         var result = try await requestPhoto(settings)
-        let after = await exposureState()
+        let after = collectDiagnostics ? await exposureState() : nil
 
         if flashLimitApplied, let device = activeInput?.device {
             do {
@@ -366,23 +369,30 @@ final class CameraController: NSObject {
             } catch { }
         }
 
-        let actual = result.originalData.flatMap(OriginalFrameExposure.read)
-        let honored = actual.flatMap { exposure in
-            exposure.shutterSeconds.flatMap { shutter in
-                requestedMaxSeconds.map { shutter <= ($0 * 1.08) }
+        if collectDiagnostics {
+            let actual = result.originalData.flatMap(OriginalFrameExposure.read)
+            let honored = actual.flatMap { exposure in
+                exposure.shutterSeconds.flatMap { shutter in
+                    requestedMaxSeconds.map { shutter <= ($0 * 1.08) }
+                }
             }
+            let prioritizationName: String = switch settings.photoQualityPrioritization {
+            case .speed: "speed"
+            case .balanced: "balanced"
+            default: "quality"
+            }
+            result.diagnostics = CaptureExposureDiagnostics(
+                policyRevision: CaptureExposureDiagnostics.policyRevision,
+                appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
+                appBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
+                requestedFlash: ShootingIdentity.flashToken(settings.flashMode),
+                prioritization: prioritizationName,
+                manualExposure: proModeEnabled, flashLimitApplied: flashLimitApplied, requestedMaximumSeconds: requestedMaxSeconds,
+                before: before, after: after,
+                exposureStrategy: proModeEnabled ? "user-manual" : (flashLimitApplied ? "flash-clamped-auto" : "system-auto"),
+                requestedISO: proModeEnabled ? manualISO : nil, actualExposure: actual,
+                requestedShutterHonored: honored)
         }
-        result.diagnostics = CaptureExposureDiagnostics(
-            policyRevision: CaptureExposureDiagnostics.policyRevision,
-            appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
-            appBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
-            requestedFlash: ShootingIdentity.flashToken(settings.flashMode),
-            prioritization: settings.photoQualityPrioritization == .speed ? "speed" : "quality",
-            manualExposure: proModeEnabled, flashLimitApplied: flashLimitApplied, requestedMaximumSeconds: requestedMaxSeconds,
-            before: before, after: after,
-            exposureStrategy: proModeEnabled ? "user-manual" : (flashLimitApplied ? "flash-clamped-auto" : "system-auto"),
-            requestedISO: proModeEnabled ? manualISO : nil, actualExposure: actual,
-            requestedShutterHonored: honored)
         return result
     }
 
@@ -398,7 +408,12 @@ final class CameraController: NSObject {
                 guard !Task.isCancelled, let self, self.captureRequestID == settings.uniqueID else { return }
                 self.finishCapture(.failure(CameraIssue.captureFailed))
             }
+            let rotationAngle = CaptureTilt.shared.videoRotationAngle(isFrontCamera: cameraPosition == .front)
             sessionQueue.async { [photoOutput] in
+                if let connection = photoOutput.connection(with: .video),
+                   connection.isVideoRotationAngleSupported(rotationAngle) {
+                    connection.videoRotationAngle = rotationAngle
+                }
                 photoOutput.capturePhoto(with: settings, delegate: self)
             }
         }
@@ -471,7 +486,12 @@ final class CameraController: NSObject {
                 guard !Task.isCancelled, let self, self.sequenceContinuation != nil else { return }
                 self.finishSequenceWithAvailableFrames()
             }
+            let rotationAngle = CaptureTilt.shared.videoRotationAngle(isFrontCamera: cameraPosition == .front)
             sessionQueue.async { [photoOutput] in
+                if let connection = photoOutput.connection(with: .video),
+                   connection.isVideoRotationAngleSupported(rotationAngle) {
+                    connection.videoRotationAngle = rotationAngle
+                }
                 var delay = 0.0
                 for (index, setting) in settings.enumerated() {
                     if index > 0 {
@@ -588,6 +608,7 @@ final class CameraController: NSObject {
             selectedLens = .wide
             zoomFactor = 1
             exposureBias = 0
+            isAEAFlocked = false
             proModeEnabled = false
             refreshCapabilities()
         }
@@ -605,6 +626,7 @@ final class CameraController: NSObject {
             selectedLens = lens
             zoomFactor = 1
             exposureBias = 0
+            isAEAFlocked = false
             proModeEnabled = false
             refreshCapabilities()
         }
@@ -613,6 +635,7 @@ final class CameraController: NSObject {
     func focus(at point: CGPoint) {
         guard !isCapturing else { return }
         guard let device = activeInput?.device else { return }
+        isAEAFlocked = false
         let keepManualExposure = proModeEnabled
         sessionQueue.async {
             do {
@@ -628,6 +651,33 @@ final class CameraController: NSObject {
                 if !keepManualExposure,
                    device.isExposureModeSupported(.continuousAutoExposure) {
                     device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    func lockFocusAndExposure(at point: CGPoint) {
+        guard !isCapturing else { return }
+        guard let device = activeInput?.device else { return }
+        isAEAFlocked = true
+        let keepManualExposure = proModeEnabled
+        sessionQueue.async {
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported,
+                   device.isFocusModeSupported(.autoFocus) {
+                    device.focusPointOfInterest = point
+                    device.focusMode = .autoFocus
+                }
+                if !keepManualExposure {
+                    if device.isExposurePointOfInterestSupported,
+                       device.isExposureModeSupported(.autoExpose) {
+                        device.exposurePointOfInterest = point
+                        device.exposureMode = .autoExpose
+                    } else if device.isExposureModeSupported(.locked) {
+                        device.exposureMode = .locked
+                    }
                 }
                 device.unlockForConfiguration()
             } catch { }
@@ -1045,10 +1095,16 @@ final class CameraController: NSObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    nonisolated static func qualityPrioritization(manualExposure: Bool, hardwareFlash: Bool = false) -> AVCapturePhotoOutput.QualityPrioritization {
+    nonisolated static func qualityPrioritization(
+        manualExposure: Bool,
+        hardwareFlash: Bool = false,
+        fastCapture: Bool = false
+    ) -> AVCapturePhotoOutput.QualityPrioritization {
         // Computational fusion may override custom ISO/shutter unless speed is
-        // requested. Automatic stills spend the extra time on image quality.
-        manualExposure || hardwareFlash ? .speed : .quality
+        // requested. Standard captures use `.balanced` to avoid multi-frame
+        // Deep Fusion shutter stalls while preserving 12 MP detail.
+        if manualExposure || hardwareFlash { return .speed }
+        return fastCapture ? .balanced : .quality
     }
 
     private func exposureState() async -> CaptureExposureDiagnostics.ExposureState? {
@@ -1409,7 +1465,7 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         let decoded = photo.pixelBuffer.flatMap {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
-        let captured = (decoded ?? encoded.flatMap { UIImage(data: $0) }).map {
+        let captured = (decoded ?? encoded.flatMap { UIImage(data: $0)?.withOrientationBakedIn() }).map {
             CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
         }
         let uniqueID = photo.resolvedSettings.uniqueID

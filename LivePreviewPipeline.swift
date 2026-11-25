@@ -1,5 +1,5 @@
 @preconcurrency import AVFoundation
-import CoreImage
+@preconcurrency import CoreImage
 import UIKit
 import Vision
 
@@ -14,7 +14,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var aspectRatio = CaptureAspectRatio.fourThree
     private var focalCrop: CGFloat = 1
     private var isFrontCamera = false
-    private var frameHandler: (@MainActor @Sendable (CGImage) -> Void)?
+    private var frameHandler: (@MainActor @Sendable (CIImage, @escaping @Sendable (Int, Int) -> Void) -> Void)?
     private var frameDeliveryPending = false
     private var lastFrameTime: CFTimeInterval = 0
     private var gestureEnabled = false
@@ -119,7 +119,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
     }
 
-    func setFrameHandler(_ handler: (@MainActor @Sendable (CGImage) -> Void)?) {
+    func setFrameHandler(_ handler: (@MainActor @Sendable (CIImage, @escaping @Sendable (Int, Int) -> Void) -> Void)?) {
         lock.withLock { frameHandler = handler }
     }
 
@@ -241,25 +241,22 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             balanceGain: balanceState.value,
             conditions: conditions
         )
-        guard let image = ImagingColorPipeline.displayImage(filtered, using: context) else {
-            lock.withLock { frameDeliveryPending = false }
-            return
-        }
         let geometry = PreviewFrameGeometry(sourceSize: orientedSource.extent.size,
                                              aspectRatio: state.aspectRatio, focalCrop: state.focalCrop)
         lock.withLock { frameGeometry = geometry }
-        let renderMs = (CACurrentMediaTime() - t0) * 1000
+        let prepareMs = (CACurrentMediaTime() - t0) * 1000
         DispatchQueue.main.async { [weak self] in
-            let handedOffMs = (CACurrentMediaTime() - t0) * 1000
-            handler(image)
-            guard let self else { return }
-            self.lock.withLock { self.frameDeliveryPending = false }
-            #if DEBUG
-            PreviewStats.shared.record(renderMs: renderMs,
-                                       mainLatencyMs: handedOffMs,
-                                       width: image.width,
-                                       height: image.height)
-            #endif
+            handler(filtered) { [weak self] width, height in
+                let totalMs = (CACurrentMediaTime() - t0) * 1000
+                guard let self else { return }
+                self.lock.withLock { self.frameDeliveryPending = false }
+                #if DEBUG
+                PreviewStats.shared.record(renderMs: prepareMs,
+                                           mainLatencyMs: totalMs,
+                                           width: width,
+                                           height: height)
+                #endif
+            }
         }
     }
 
@@ -339,7 +336,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private struct FrameConfiguration {
         let look: CCDLook
         let isFrontCamera: Bool
-        let handler: (@MainActor @Sendable (CGImage) -> Void)?
+        let handler: (@MainActor @Sendable (CIImage, @escaping @Sendable (Int, Int) -> Void) -> Void)?
         let sensor: SensorIdentity
         let aspectRatio: CaptureAspectRatio
         let focalCrop: CGFloat

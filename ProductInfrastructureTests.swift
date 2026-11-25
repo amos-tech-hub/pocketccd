@@ -79,6 +79,24 @@ struct ImagingQualityGateTests {
         }
     }
 
+    @Test("Near-black tinted shadows never explode into neon purple/blue blotches", arguments: CCDLook.allCases)
+    func noShadowChromaExplosion(look: CCDLook) throws {
+        // Simulates a noisy dark shadow pixel (tiny blue/red bias near black)
+        let patch = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { context in
+            UIColor(red: 0.015, green: 0.008, blue: 0.045, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        let rendered = try #require(look.render(patch, dateStamp: false, sensor: .generic))
+        let cg = try #require(rendered.cgImage)
+        let data = try #require(cg.dataProvider?.data as Data?)
+        let centerOffset = (cg.height / 2) * cg.bytesPerRow + (cg.width / 2) * 4
+        let r = Double(data[centerOffset]) / 255.0
+        let g = Double(data[centerOffset + 1]) / 255.0
+        let b = Double(data[centerOffset + 2]) / 255.0
+        let chroma = max(r, max(g, b)) - min(r, min(g, b))
+        #expect(chroma < 0.08, "Shadow chroma exploded on \(look.shortName): rgb=(\(r), \(g), \(b))")
+    }
+
     @Test("Flash shutter duration clamp protects minimum 1/45s exposure duration")
     func flashShutterClampEnforcesMinimum() {
         let requested = CMTime(value: 1, timescale: 15) // 1/15s low-light
@@ -1849,6 +1867,22 @@ struct ExportOrientationTests {
         let source = tagged(.up)
         #expect(source.exportReady(landscape: false) === source)
         #expect(pixels(source.exportReady(landscape: true)) == pixels(source))
+    }
+
+    @Test("CaptureTilt computes exact videoRotationAngle for back and front cameras")
+    func videoRotationAngleForBothCameras() {
+        // Portrait upright (gravity along -y)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.05, y: -0.98, isFrontCamera: false) == 90)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.05, y: -0.98, isFrontCamera: true) == 90)
+        // Portrait upside-down (gravity along +y)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.0, y: 0.98, isFrontCamera: false) == 270)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.0, y: 0.98, isFrontCamera: true) == 270)
+        // Landscape-left (charging port on right, gravity along -x)
+        #expect(CaptureTilt.videoRotationAngle(x: -0.95, y: 0.1, isFrontCamera: false) == 0)
+        #expect(CaptureTilt.videoRotationAngle(x: -0.95, y: 0.1, isFrontCamera: true) == 180)
+        // Landscape-right (charging port on left, gravity along +x)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.95, y: -0.1, isFrontCamera: false) == 180)
+        #expect(CaptureTilt.videoRotationAngle(x: 0.95, y: -0.1, isFrontCamera: true) == 0)
     }
 }
 

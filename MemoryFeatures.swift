@@ -339,6 +339,34 @@ final class RollStore {
         persist()
     }
 
+    func deleteEntry(_ entry: RollEntry, in archiveID: UUID? = nil) {
+        if let archiveID {
+            guard let archiveIndex = archives.firstIndex(where: { $0.id == archiveID }) else { return }
+            let archive = archives[archiveIndex]
+            guard let entryIndex = archive.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+            var remaining = archive.entries
+            let removed = remaining.remove(at: entryIndex)
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+            if remaining.isEmpty {
+                archives.remove(at: archiveIndex)
+            } else {
+                archives[archiveIndex] = RollArchive(
+                    id: archive.id,
+                    createdAt: archive.createdAt,
+                    entries: remaining,
+                    title: archive.title,
+                    note: archive.note
+                )
+            }
+            persist()
+            return
+        }
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        let removed = entries.remove(at: index)
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+        persist()
+    }
+
     func deleteArchive(_ archive: RollArchive) {
         guard let index = archives.firstIndex(where: { $0.id == archive.id }) else { return }
         for entry in archives[index].entries {

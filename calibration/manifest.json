@@ -1,0 +1,1220 @@
+{
+  "generated": "2026-11-25",
+  "cube": [
+    {
+      "name": "RawTherapee Kodak Portra 400 2",
+      "file": "cube/portra400-33.cube",
+      "size": 33,
+      "bytes": 970537,
+      "source": "https://raw.githubusercontent.com/cedeber/hald-clut/master/HaldCLUT/Film%20Simulation/Color/Kodak/Kodak%20Portra%20400%202.png",
+      "source_haldclut": "source-portra400-haldclut.png",
+      "haldclut_grid": 144,
+      "license": "CC BY-SA 4.0 (RawTherapee Film Simulation) / mirror repo GPL-3.0",
+      "note": "Internal calibration only; do not bundle in the app."
+    },
+    {
+      "name": "RawTherapee Kodak Portra 400 2",
+      "file": "cube/portra400-65.cube",
+      "size": 65,
+      "bytes": 7415113,
+      "source": "same",
+      "source_haldclut": "source-portra400-haldclut.png",
+      "haldclut_grid": 144,
+      "license": "CC BY-SA 4.0 (RawTherapee Film Simulation) / mirror repo GPL-3.0",
+      "note": "Internal calibration only; do not bundle in the app."
+    }
+  ],
+  "charts": [
+    {
+      "camera": "Canon PowerShot A70",
+      "role": "A7",
+      "file": "charts/A70-auto.jpg",
+      "source_file": "A70DBAWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/A70/FULLRES/A70DBAWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/A70/A70PICS.HTM",
+      "exif_model": "Canon PowerShot A70",
+      "white_balance": "auto",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 836994,
+      "quad_tl_tr_bl_br": [
+        [
+          232,
+          102
+        ],
+        [
+          820,
+          102
+        ],
+        [
+          232,
+          858
+        ],
+        [
+          820,
+          858
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          305.5,
+          165.0
+        ],
+        [
+          452.5,
+          165.0
+        ],
+        [
+          599.5,
+          165.0
+        ],
+        [
+          746.5,
+          165.0
+        ],
+        [
+          305.5,
+          291.0
+        ],
+        [
+          452.5,
+          291.0
+        ],
+        [
+          599.5,
+          291.0
+        ],
+        [
+          746.5,
+          291.0
+        ],
+        [
+          305.5,
+          417.0
+        ],
+        [
+          452.5,
+          417.0
+        ],
+        [
+          599.5,
+          417.0
+        ],
+        [
+          746.5,
+          417.0
+        ],
+        [
+          305.5,
+          543.0
+        ],
+        [
+          452.5,
+          543.0
+        ],
+        [
+          599.5,
+          543.0
+        ],
+        [
+          746.5,
+          543.0
+        ],
+        [
+          305.5,
+          669.0
+        ],
+        [
+          452.5,
+          669.0
+        ],
+        [
+          599.5,
+          669.0
+        ],
+        [
+          746.5,
+          669.0
+        ],
+        [
+          305.5,
+          795.0
+        ],
+        [
+          452.5,
+          795.0
+        ],
+        [
+          599.5,
+          795.0
+        ],
+        [
+          746.5,
+          795.0
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/A70-auto-grid.png"
+    },
+    {
+      "camera": "Canon PowerShot A70",
+      "role": "A7",
+      "file": "charts/A70-daylight.jpg",
+      "source_file": "A70DBDWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/A70/FULLRES/A70DBDWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/A70/A70PICS.HTM",
+      "exif_model": "Canon PowerShot A70",
+      "white_balance": "daylight",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 842817,
+      "quad_tl_tr_bl_br": [
+        [
+          232,
+          102
+        ],
+        [
+          820,
+          102
+        ],
+        [
+          232,
+          858
+        ],
+        [
+          820,
+          858
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          305.5,
+          165.0
+        ],
+        [
+          452.5,
+          165.0
+        ],
+        [
+          599.5,
+          165.0
+        ],
+        [
+          746.5,
+          165.0
+        ],
+        [
+          305.5,
+          291.0
+        ],
+        [
+          452.5,
+          291.0
+        ],
+        [
+          599.5,
+          291.0
+        ],
+        [
+          746.5,
+          291.0
+        ],
+        [
+          305.5,
+          417.0
+        ],
+        [
+          452.5,
+          417.0
+        ],
+        [
+          599.5,
+          417.0
+        ],
+        [
+          746.5,
+          417.0
+        ],
+        [
+          305.5,
+          543.0
+        ],
+        [
+          452.5,
+          543.0
+        ],
+        [
+          599.5,
+          543.0
+        ],
+        [
+          746.5,
+          543.0
+        ],
+        [
+          305.5,
+          669.0
+        ],
+        [
+          452.5,
+          669.0
+        ],
+        [
+          599.5,
+          669.0
+        ],
+        [
+          746.5,
+          669.0
+        ],
+        [
+          305.5,
+          795.0
+        ],
+        [
+          452.5,
+          795.0
+        ],
+        [
+          599.5,
+          795.0
+        ],
+        [
+          746.5,
+          795.0
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/A70-daylight-grid.png"
+    },
+    {
+      "camera": "Canon PowerShot A70",
+      "role": "A7",
+      "file": "charts/A70-manual.jpg",
+      "source_file": "A70DBMWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/A70/FULLRES/A70DBMWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/A70/A70PICS.HTM",
+      "exif_model": "Canon PowerShot A70",
+      "white_balance": "manual",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 840454,
+      "quad_tl_tr_bl_br": [
+        [
+          232,
+          102
+        ],
+        [
+          820,
+          102
+        ],
+        [
+          232,
+          858
+        ],
+        [
+          820,
+          858
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          305.5,
+          165.0
+        ],
+        [
+          452.5,
+          165.0
+        ],
+        [
+          599.5,
+          165.0
+        ],
+        [
+          746.5,
+          165.0
+        ],
+        [
+          305.5,
+          291.0
+        ],
+        [
+          452.5,
+          291.0
+        ],
+        [
+          599.5,
+          291.0
+        ],
+        [
+          746.5,
+          291.0
+        ],
+        [
+          305.5,
+          417.0
+        ],
+        [
+          452.5,
+          417.0
+        ],
+        [
+          599.5,
+          417.0
+        ],
+        [
+          746.5,
+          417.0
+        ],
+        [
+          305.5,
+          543.0
+        ],
+        [
+          452.5,
+          543.0
+        ],
+        [
+          599.5,
+          543.0
+        ],
+        [
+          746.5,
+          543.0
+        ],
+        [
+          305.5,
+          669.0
+        ],
+        [
+          452.5,
+          669.0
+        ],
+        [
+          599.5,
+          669.0
+        ],
+        [
+          746.5,
+          669.0
+        ],
+        [
+          305.5,
+          795.0
+        ],
+        [
+          452.5,
+          795.0
+        ],
+        [
+          599.5,
+          795.0
+        ],
+        [
+          746.5,
+          795.0
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/A70-manual-grid.png"
+    },
+    {
+      "camera": "Canon PowerShot S400",
+      "role": "A8",
+      "file": "charts/S400-auto.jpg",
+      "source_file": "S40DBAWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/S400/FULLRES/S40DBAWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/S400/S40PICS.HTM",
+      "exif_model": "Canon PowerShot S400",
+      "white_balance": "auto",
+      "width": 2272,
+      "height": 1704,
+      "bytes": 1005214,
+      "quad_tl_tr_bl_br": [
+        [
+          340,
+          102
+        ],
+        [
+          898,
+          102
+        ],
+        [
+          340,
+          760
+        ],
+        [
+          898,
+          760
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          409.8,
+          156.8
+        ],
+        [
+          549.2,
+          156.8
+        ],
+        [
+          688.8,
+          156.8
+        ],
+        [
+          828.2,
+          156.8
+        ],
+        [
+          409.8,
+          266.5
+        ],
+        [
+          549.2,
+          266.5
+        ],
+        [
+          688.8,
+          266.5
+        ],
+        [
+          828.2,
+          266.5
+        ],
+        [
+          409.8,
+          376.2
+        ],
+        [
+          549.2,
+          376.2
+        ],
+        [
+          688.8,
+          376.2
+        ],
+        [
+          828.2,
+          376.2
+        ],
+        [
+          409.8,
+          485.8
+        ],
+        [
+          549.2,
+          485.8
+        ],
+        [
+          688.8,
+          485.8
+        ],
+        [
+          828.2,
+          485.8
+        ],
+        [
+          409.8,
+          595.5
+        ],
+        [
+          549.2,
+          595.5
+        ],
+        [
+          688.8,
+          595.5
+        ],
+        [
+          828.2,
+          595.5
+        ],
+        [
+          409.8,
+          705.2
+        ],
+        [
+          549.2,
+          705.2
+        ],
+        [
+          688.8,
+          705.2
+        ],
+        [
+          828.2,
+          705.2
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/S400-auto-grid.png"
+    },
+    {
+      "camera": "Canon PowerShot S400",
+      "role": "A8",
+      "file": "charts/S400-daylight.jpg",
+      "source_file": "S40DBDWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/S400/FULLRES/S40DBDWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/S400/S40PICS.HTM",
+      "exif_model": "Canon PowerShot S400",
+      "white_balance": "daylight",
+      "width": 2272,
+      "height": 1704,
+      "bytes": 996045,
+      "quad_tl_tr_bl_br": [
+        [
+          340,
+          102
+        ],
+        [
+          898,
+          102
+        ],
+        [
+          340,
+          760
+        ],
+        [
+          898,
+          760
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          409.8,
+          156.8
+        ],
+        [
+          549.2,
+          156.8
+        ],
+        [
+          688.8,
+          156.8
+        ],
+        [
+          828.2,
+          156.8
+        ],
+        [
+          409.8,
+          266.5
+        ],
+        [
+          549.2,
+          266.5
+        ],
+        [
+          688.8,
+          266.5
+        ],
+        [
+          828.2,
+          266.5
+        ],
+        [
+          409.8,
+          376.2
+        ],
+        [
+          549.2,
+          376.2
+        ],
+        [
+          688.8,
+          376.2
+        ],
+        [
+          828.2,
+          376.2
+        ],
+        [
+          409.8,
+          485.8
+        ],
+        [
+          549.2,
+          485.8
+        ],
+        [
+          688.8,
+          485.8
+        ],
+        [
+          828.2,
+          485.8
+        ],
+        [
+          409.8,
+          595.5
+        ],
+        [
+          549.2,
+          595.5
+        ],
+        [
+          688.8,
+          595.5
+        ],
+        [
+          828.2,
+          595.5
+        ],
+        [
+          409.8,
+          705.2
+        ],
+        [
+          549.2,
+          705.2
+        ],
+        [
+          688.8,
+          705.2
+        ],
+        [
+          828.2,
+          705.2
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/S400-daylight-grid.png"
+    },
+    {
+      "camera": "Canon PowerShot S400",
+      "role": "A8",
+      "file": "charts/S400-manual.jpg",
+      "source_file": "S40DBMWB.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/S400/FULLRES/S40DBMWB.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/S400/S40PICS.HTM",
+      "exif_model": "Canon PowerShot S400",
+      "white_balance": "manual",
+      "width": 2272,
+      "height": 1704,
+      "bytes": 1017317,
+      "quad_tl_tr_bl_br": [
+        [
+          340,
+          102
+        ],
+        [
+          898,
+          102
+        ],
+        [
+          340,
+          760
+        ],
+        [
+          898,
+          760
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          409.8,
+          156.8
+        ],
+        [
+          549.2,
+          156.8
+        ],
+        [
+          688.8,
+          156.8
+        ],
+        [
+          828.2,
+          156.8
+        ],
+        [
+          409.8,
+          266.5
+        ],
+        [
+          549.2,
+          266.5
+        ],
+        [
+          688.8,
+          266.5
+        ],
+        [
+          828.2,
+          266.5
+        ],
+        [
+          409.8,
+          376.2
+        ],
+        [
+          549.2,
+          376.2
+        ],
+        [
+          688.8,
+          376.2
+        ],
+        [
+          828.2,
+          376.2
+        ],
+        [
+          409.8,
+          485.8
+        ],
+        [
+          549.2,
+          485.8
+        ],
+        [
+          688.8,
+          485.8
+        ],
+        [
+          828.2,
+          485.8
+        ],
+        [
+          409.8,
+          595.5
+        ],
+        [
+          549.2,
+          595.5
+        ],
+        [
+          688.8,
+          595.5
+        ],
+        [
+          828.2,
+          595.5
+        ],
+        [
+          409.8,
+          705.2
+        ],
+        [
+          549.2,
+          705.2
+        ],
+        [
+          688.8,
+          705.2
+        ],
+        [
+          828.2,
+          705.2
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/S400-manual-grid.png"
+    },
+    {
+      "camera": "Sony Cyber-shot DSC-W1",
+      "role": "C1",
+      "file": "charts/W1-auto.jpg",
+      "source_file": "W1DBWBA.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/W1/FULLRES/W1DBWBA.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/W1/W1PICS.HTM",
+      "exif_model": "Sony Cyber-shot DSC-W1 (page label; no EXIF)",
+      "white_balance": "auto",
+      "width": 2592,
+      "height": 1944,
+      "bytes": 696442,
+      "quad_tl_tr_bl_br": [
+        [
+          350,
+          125
+        ],
+        [
+          1050,
+          125
+        ],
+        [
+          350,
+          1190
+        ],
+        [
+          1050,
+          1190
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          437.5,
+          213.8
+        ],
+        [
+          612.5,
+          213.8
+        ],
+        [
+          787.5,
+          213.8
+        ],
+        [
+          962.5,
+          213.8
+        ],
+        [
+          437.5,
+          391.2
+        ],
+        [
+          612.5,
+          391.2
+        ],
+        [
+          787.5,
+          391.2
+        ],
+        [
+          962.5,
+          391.2
+        ],
+        [
+          437.5,
+          568.8
+        ],
+        [
+          612.5,
+          568.8
+        ],
+        [
+          787.5,
+          568.8
+        ],
+        [
+          962.5,
+          568.8
+        ],
+        [
+          437.5,
+          746.2
+        ],
+        [
+          612.5,
+          746.2
+        ],
+        [
+          787.5,
+          746.2
+        ],
+        [
+          962.5,
+          746.2
+        ],
+        [
+          437.5,
+          923.8
+        ],
+        [
+          612.5,
+          923.8
+        ],
+        [
+          787.5,
+          923.8
+        ],
+        [
+          962.5,
+          923.8
+        ],
+        [
+          437.5,
+          1101.2
+        ],
+        [
+          612.5,
+          1101.2
+        ],
+        [
+          787.5,
+          1101.2
+        ],
+        [
+          962.5,
+          1101.2
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/W1-auto-grid.png"
+    },
+    {
+      "camera": "Sony Cyber-shot DSC-W1",
+      "role": "C1",
+      "file": "charts/W1-daylight.jpg",
+      "source_file": "W1DBWBD.JPG",
+      "source_url": "https://old.imaging-resource.com/PRODS/W1/FULLRES/W1DBWBD.JPG",
+      "source_page": "https://old.imaging-resource.com/PRODS/W1/W1PICS.HTM",
+      "exif_model": "Sony Cyber-shot DSC-W1 (page label; no EXIF)",
+      "white_balance": "daylight",
+      "width": 2592,
+      "height": 1944,
+      "bytes": 1136403,
+      "quad_tl_tr_bl_br": [
+        [
+          350,
+          125
+        ],
+        [
+          1050,
+          125
+        ],
+        [
+          350,
+          1190
+        ],
+        [
+          1050,
+          1190
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          437.5,
+          213.8
+        ],
+        [
+          612.5,
+          213.8
+        ],
+        [
+          787.5,
+          213.8
+        ],
+        [
+          962.5,
+          213.8
+        ],
+        [
+          437.5,
+          391.2
+        ],
+        [
+          612.5,
+          391.2
+        ],
+        [
+          787.5,
+          391.2
+        ],
+        [
+          962.5,
+          391.2
+        ],
+        [
+          437.5,
+          568.8
+        ],
+        [
+          612.5,
+          568.8
+        ],
+        [
+          787.5,
+          568.8
+        ],
+        [
+          962.5,
+          568.8
+        ],
+        [
+          437.5,
+          746.2
+        ],
+        [
+          612.5,
+          746.2
+        ],
+        [
+          787.5,
+          746.2
+        ],
+        [
+          962.5,
+          746.2
+        ],
+        [
+          437.5,
+          923.8
+        ],
+        [
+          612.5,
+          923.8
+        ],
+        [
+          787.5,
+          923.8
+        ],
+        [
+          962.5,
+          923.8
+        ],
+        [
+          437.5,
+          1101.2
+        ],
+        [
+          612.5,
+          1101.2
+        ],
+        [
+          787.5,
+          1101.2
+        ],
+        [
+          962.5,
+          1101.2
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/W1-daylight-grid.png"
+    },
+    {
+      "camera": "FUJIFILM FinePix F30",
+      "role": "N2",
+      "file": "charts/F30-multi.jpg",
+      "source_file": "F30hMULTI2848F.jpg",
+      "source_url": "https://old.imaging-resource.com/PRODS/F30/FULLRES/F30hMULTI2848F.jpg",
+      "source_page": "https://old.imaging-resource.com/PRODS/F30/F30PICS.HTM",
+      "exif_model": "FUJIFILM FinePix F30",
+      "white_balance": "multi",
+      "width": 2848,
+      "height": 2136,
+      "bytes": 1505065,
+      "quad_tl_tr_bl_br": [
+        [
+          575,
+          300
+        ],
+        [
+          1185,
+          285
+        ],
+        [
+          600,
+          1200
+        ],
+        [
+          1200,
+          1185
+        ]
+      ],
+      "grid": "4 columns x 6 rows; neutral column = rightmost",
+      "patch_centers_24": [
+        [
+          653.2,
+          373.1
+        ],
+        [
+          805.5,
+          369.4
+        ],
+        [
+          957.8,
+          365.6
+        ],
+        [
+          1110.1,
+          361.9
+        ],
+        [
+          657.2,
+          523.1
+        ],
+        [
+          809.1,
+          519.4
+        ],
+        [
+          960.9,
+          515.6
+        ],
+        [
+          1112.8,
+          511.9
+        ],
+        [
+          661.1,
+          673.1
+        ],
+        [
+          812.6,
+          669.4
+        ],
+        [
+          964.1,
+          665.6
+        ],
+        [
+          1115.5,
+          661.9
+        ],
+        [
+          665.1,
+          823.1
+        ],
+        [
+          816.1,
+          819.4
+        ],
+        [
+          967.2,
+          815.6
+        ],
+        [
+          1118.2,
+          811.9
+        ],
+        [
+          669.1,
+          973.1
+        ],
+        [
+          819.7,
+          969.4
+        ],
+        [
+          970.3,
+          965.6
+        ],
+        [
+          1120.9,
+          961.9
+        ],
+        [
+          673.0,
+          1123.1
+        ],
+        [
+          823.2,
+          1119.4
+        ],
+        [
+          973.4,
+          1115.6
+        ],
+        [
+          1123.6,
+          1111.9
+        ]
+      ],
+      "note": "Patch grid provisional, verify with overlays/F30-multi-grid.png"
+    }
+  ],
+  "missing": [
+    {
+      "role": "M1",
+      "camera": "Ricoh GR Digital",
+      "reason": "Imaging Resource did not publish a Davebox chart for the original GR Digital; DPReview only has ISO noise-test crop at https://www.dpreview.com/reviews/ricohgrd/6. M1 is a mono look, so a colour chart is not the bottleneck."
+    },
+    {
+      "role": "N1",
+      "camera": "Contax T3",
+      "reason": "Film camera; no digital ColorChecker. Colour comes from Portra + scan, use film reference/LUT."
+    }
+  ]
+}

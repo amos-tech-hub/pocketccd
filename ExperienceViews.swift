@@ -75,12 +75,21 @@ struct PocketRollView: View {
     @State private var backupStatus: String?
     @State private var isBuildingDay = false
     @State private var showRollDetails = false
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var isSavingSelected = false
+    @State private var saveToast: String?
     @Environment(\.dismiss) private var dismiss
 
     private var surface: Color { Color(red: 0.075, green: 0.078, blue: 0.072) }
 
     private var isArchive: Bool { archive != nil }
-    private var entries: [RollEntry] { archive?.entries ?? store.entries }
+    private var entries: [RollEntry] {
+        if let archive {
+            return store.archives.first(where: { $0.id == archive.id })?.entries ?? []
+        }
+        return store.entries
+    }
     private var displayTitle: String {
         if let title = archive?.title, !title.isEmpty { return title }
         return rollTitle.isEmpty ? "Pocket Roll" : rollTitle
@@ -103,32 +112,81 @@ struct PocketRollView: View {
                         .foregroundStyle(CameraTheme.accent)
                 }
 
-                HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .center, spacing: 6) {
                     Text(verbatim: subtitle)
                         .pocketFont(8, weight: .bold, design: .monospaced)
                         .tracking(1.6)
                         .foregroundStyle(CameraTheme.muted)
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    Button {
-                        withAnimation(.easeOut(duration: 0.16)) { showActions = true }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "ellipsis")
-                                .pocketFont(11, weight: .bold)
-                            Text("MORE")
+                    if !entries.isEmpty {
+                        if isSelecting {
+                            let allSelected = selectedIDs.count == entries.count
+                            Button {
+                                if allSelected {
+                                    selectedIDs.removeAll()
+                                } else {
+                                    selectedIDs = Set(entries.map(\.id))
+                                }
+                            } label: {
+                                Text(allSelected ? "NONE" : "ALL")
+                                    .pocketFont(8, weight: .bold, design: .monospaced)
+                                    .tracking(1.2)
+                                    .foregroundStyle(CameraTheme.accent)
+                                    .padding(.horizontal, 9)
+                                    .frame(height: 30)
+                                    .overlay { Rectangle().stroke(CameraTheme.accent.opacity(0.6), lineWidth: 1) }
+                                    .frame(height: CameraTheme.hit)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                if isSelecting {
+                                    isSelecting = false
+                                    selectedIDs.removeAll()
+                                } else {
+                                    isSelecting = true
+                                }
+                            }
+                        } label: {
+                            Text(isSelecting ? "CANCEL" : "SELECT")
                                 .pocketFont(8, weight: .bold, design: .monospaced)
                                 .tracking(1.2)
+                                .foregroundStyle(isSelecting ? CameraTheme.ink : CameraTheme.muted)
+                                .padding(.horizontal, 9)
+                                .frame(height: 30)
+                                .overlay { Rectangle().stroke(isSelecting ? CameraTheme.ink.opacity(0.55) : CameraTheme.line, lineWidth: 1) }
+                                .frame(height: CameraTheme.hit)
+                                .contentShape(Rectangle())
                         }
-                        .foregroundStyle(CameraTheme.muted)
-                        .padding(.horizontal, 9)
-                        .frame(height: 30)
-                        .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
-                        .frame(height: CameraTheme.hit)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isSelecting ? "Cancel selection" : "Select photos")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("More roll actions")
+
+                    if !isSelecting {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) { showActions = true }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "ellipsis")
+                                    .pocketFont(11, weight: .bold)
+                                Text("MORE")
+                                    .pocketFont(8, weight: .bold, design: .monospaced)
+                                    .tracking(1.2)
+                            }
+                            .foregroundStyle(CameraTheme.muted)
+                            .padding(.horizontal, 9)
+                            .frame(height: 30)
+                            .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                            .frame(height: CameraTheme.hit)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("More roll actions")
+                    }
                 }
 
                 rollGrid
@@ -229,7 +287,7 @@ struct PocketRollView: View {
             })
         }
         .fullScreenCover(item: $previewEntry) { entry in
-            RollPhotoPreview(entries: entries, start: entry, store: store)
+            RollPhotoPreview(entries: entries, start: entry, store: store, archiveID: archive?.id)
         }
         .fullScreenCover(item: $imageExport) { export in
             RollImageExportPreview(export: export)
@@ -324,6 +382,20 @@ struct PocketRollView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) {
+            if let saveToast {
+                Text(saveToast)
+                    .pocketFont(10, weight: .bold, design: .monospaced)
+                    .tracking(0.8)
+                    .foregroundStyle(CameraTheme.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(CameraTheme.panel)
+                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                    .padding(.bottom, 92)
+                    .transition(.opacity)
+            }
+        }
         .safeAreaInset(edge: .top) { PocketDismissBar(label: "CLOSE") }
     }
 
@@ -358,6 +430,42 @@ struct PocketRollView: View {
     /// can be several screens tall, and export must remain one tap away.
     private var rollActionBar: some View {
         VStack(spacing: 8) {
+            if isSelecting {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(selectedIDs.isEmpty
+                        ? String(localized: "TAP PHOTOS TO SELECT")
+                        : String(localized: "\(selectedIDs.count) SELECTED"))
+                        .pocketFont(8, weight: .bold, design: .monospaced)
+                        .tracking(1.4)
+                        .foregroundStyle(selectedIDs.isEmpty ? CameraTheme.muted : CameraTheme.accent)
+                    Spacer(minLength: 8)
+                }
+                .padding(.top, 4)
+
+                Button {
+                    saveSelectedToPhotos()
+                } label: {
+                    HStack(spacing: 6) {
+                        if isSavingSelected {
+                            ProgressView().controlSize(.mini).tint(.black)
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                                .pocketFont(12, weight: .bold)
+                        }
+                        Text(selectedIDs.isEmpty
+                            ? String(localized: "SAVE TO PHOTOS")
+                            : String(localized: "SAVE TO PHOTOS (\(selectedIDs.count))"))
+                            .pocketFont(8.5, weight: .bold, design: .monospaced)
+                            .tracking(1.4)
+                    }
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: CameraTheme.control + 6)
+                    .background(selectedIDs.isEmpty ? CameraTheme.muted.opacity(0.45) : CameraTheme.accent)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(selectedIDs.isEmpty || isSavingSelected)
+            } else {
                 HStack(alignment: .center, spacing: 10) {
                     Text(verbatim: entries.count == 1
                         ? String(localized: "1 FRAME · ONE EVENING")
@@ -378,6 +486,7 @@ struct PocketRollView: View {
                     rollActionButton("FORMAT") { showExportPresets = true }
                 }
                 .disabled(entries.isEmpty || isExporting)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -395,12 +504,49 @@ struct PocketRollView: View {
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 6)]
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(frames) { entry in
+                let isSelected = selectedIDs.contains(entry.id)
                 RollThumbnailView(url: store.thumbnailURL(for: entry), maxPixel: 720)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .background(CameraTheme.cameraWell)
+                    .overlay {
+                        if isSelecting {
+                            Rectangle()
+                                .stroke(isSelected ? CameraTheme.accent : Color.white.opacity(0.25),
+                                        lineWidth: isSelected ? 2 : 0.75)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if isSelecting {
+                            ZStack {
+                                Rectangle()
+                                    .fill(isSelected ? CameraTheme.accent : Color.black.opacity(0.55))
+                                    .frame(width: 22, height: 22)
+                                    .overlay {
+                                        Rectangle().stroke(isSelected ? CameraTheme.accent : Color.white.opacity(0.7), lineWidth: 1)
+                                    }
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.black)
+                                }
+                            }
+                            .padding(6)
+                        }
+                    }
                     .contentShape(Rectangle())
-                    .onTapGesture { previewEntry = entry }
+                    .onTapGesture {
+                        if isSelecting {
+                            if isSelected {
+                                selectedIDs.remove(entry.id)
+                            } else {
+                                selectedIDs.insert(entry.id)
+                            }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } else {
+                            previewEntry = entry
+                        }
+                    }
             }
             // Every remaining slot is drawn, so a short roll reads as a contact
             // sheet with room left rather than a half-empty page.
@@ -482,6 +628,39 @@ struct PocketRollView: View {
                 backupStatus = error.localizedDescription
             }
             isBuildingDay = false
+        }
+    }
+
+    private func saveSelectedToPhotos() {
+        guard !isSavingSelected else { return }
+        let targets = entries.filter { selectedIDs.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        isSavingSelected = true
+        let items = targets.map { (entry: $0, url: store.thumbnailURL(for: $0)) }
+        Task { @MainActor in
+            var savedCount = 0
+            for item in items {
+                let image = await Task.detached(priority: .userInitiated) {
+                    UIImage(contentsOfFile: item.url.path)
+                }.value
+                if let image,
+                   await CameraController.saveToLibrary(image, capturedAt: item.entry.createdAt, metadata: item.entry.metadata) {
+                    savedCount += 1
+                }
+            }
+            isSavingSelected = false
+            withAnimation(.easeOut(duration: 0.16)) {
+                isSelecting = false
+                selectedIDs.removeAll()
+            }
+            let message = savedCount == items.count
+                ? String(localized: "Saved \(savedCount) photos to Photos")
+                : String(localized: "Saved \(savedCount) of \(items.count) photos")
+            withAnimation(.easeOut(duration: 0.16)) { saveToast = message }
+            try? await Task.sleep(for: .seconds(2))
+            if saveToast == message {
+                withAnimation(.easeOut(duration: 0.2)) { saveToast = nil }
+            }
         }
     }
 }
@@ -1087,102 +1266,206 @@ struct ZoomableImage: UIViewRepresentable {
 /// its own tracking and settle animation instead of swapping the image on a
 /// gesture end.
 private struct RollPhotoPreview: View {
-    let entries: [RollEntry]
     let store: RollStore
+    let archiveID: UUID?
     @Environment(\.dismiss) private var dismiss
+    @State private var items: [RollEntry]
     @State private var index: Int
     @State private var sharePayload: RollSharePayload?
     @State private var note: String?
+    @State private var noteTask: Task<Void, Never>?
+    @State private var isSaving = false
+    @State private var savedIDs: Set<UUID> = []
+    @State private var showDeleteConfirm = false
 
-    init(entries: [RollEntry], start: RollEntry, store: RollStore) {
-        self.entries = entries
+    init(entries: [RollEntry], start: RollEntry, store: RollStore, archiveID: UUID? = nil) {
         self.store = store
+        self.archiveID = archiveID
+        _items = State(initialValue: entries)
         _index = State(initialValue: entries.firstIndex(of: start) ?? 0)
     }
 
-    private var entry: RollEntry {
-        entries[min(max(index, 0), entries.count - 1)]
+    private var currentEntry: RollEntry? {
+        guard !items.isEmpty else { return nil }
+        return items[min(max(index, 0), items.count - 1)]
     }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack(spacing: 4) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
+            CameraTheme.background.ignoresSafeArea()
+            if let entry = currentEntry {
+                let isSaved = savedIDs.contains(entry.id)
+                VStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark")
+                                .pocketFont(13, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
+                                .frame(width: CameraTheme.control, height: CameraTheme.control)
+                                .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                                .frame(width: CameraTheme.hit, height: CameraTheme.hit)
+                                .contentShape(Rectangle())
+                        }
+                        Spacer(minLength: 4)
+                        VStack(spacing: 2) {
+                            Text(verbatim: "\(entry.cameraRawValue)  \(min(index + 1, items.count))/\(items.count)")
+                                .foregroundStyle(CameraTheme.ink)
+                            Text(entry.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                                .foregroundStyle(CameraTheme.muted)
+                        }
+                        .pocketFont(9, weight: .bold, design: .monospaced)
+                        .tracking(1)
+                        Spacer(minLength: 4)
+                        Color.clear.frame(width: CameraTheme.hit, height: CameraTheme.hit)
                     }
-                    Spacer(minLength: 4)
-                    VStack(spacing: 2) {
-                        Text(verbatim: "\(entry.cameraRawValue)  \(index + 1)/\(entries.count)")
-                        Text(entry.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
-                    }
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.78))
-                    Spacer(minLength: 4)
-                    Button { save() } label: {
-                        Image(systemName: "square.and.arrow.down")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                    }
-                    Button { share() } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                    }
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 6)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 10)
+                    .frame(height: 54)
+                    .background(CameraTheme.panel)
+                    .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
 
-                TabView(selection: $index) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { offset, item in
-                        RollPreviewPage(url: store.thumbnailURL(for: item))
-                            .tag(offset)
+                    TabView(selection: $index) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
+                            RollPreviewPage(url: store.thumbnailURL(for: item))
+                                .tag(offset)
+                        }
                     }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+
+                    VStack(spacing: 0) {
+                        HStack(spacing: 8) {
+                            Button { save(entry) } label: {
+                                HStack(spacing: 6) {
+                                    if isSaving {
+                                        ProgressView().controlSize(.mini).tint(.black)
+                                    } else {
+                                        Image(systemName: isSaved ? "checkmark" : "square.and.arrow.down")
+                                            .pocketFont(12, weight: .bold)
+                                    }
+                                    Text(isSaved ? "SAVED TO PHOTOS" : "SAVE TO PHOTOS")
+                                        .pocketFont(9, weight: .bold, design: .monospaced)
+                                        .tracking(1.4)
+                                }
+                                .foregroundStyle(.black)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(CameraTheme.accent)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isSaving)
+
+                            Button { share(entry) } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .pocketFont(14, weight: .semibold)
+                                    .foregroundStyle(CameraTheme.ink)
+                                    .frame(width: 46, height: 46)
+                                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Share photo")
+
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) { showDeleteConfirm = true }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .pocketFont(14, weight: .semibold)
+                                    .foregroundStyle(CameraTheme.record)
+                                    .frame(width: 46, height: 46)
+                                    .overlay { Rectangle().stroke(CameraTheme.record.opacity(0.45), lineWidth: 1) }
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Delete photo")
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                        .padding(.bottom, 14)
+                    }
+                    .background(CameraTheme.panel)
+                    .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
             }
         }
+        .preferredColorScheme(.dark)
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(items: payload.items, onComplete: { _ in sharePayload = nil })
+        }
+        .overlay {
+            PocketSheet("DELETE PHOTO?", isPresented: $showDeleteConfirm) {
+                Text("This removes the photo from the roll on this iPhone.")
+                    .pocketFont(11)
+                    .foregroundStyle(CameraTheme.muted)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                PocketSheetDivider()
+                PocketActionRow(title: "Delete photo", symbol: "trash", destructive: true) {
+                    showDeleteConfirm = false
+                    deleteCurrent()
+                }
+                PocketSheetDivider()
+                PocketActionRow(title: "Cancel", symbol: "xmark") {
+                    showDeleteConfirm = false
+                }
+            }
         }
         .overlay(alignment: .bottom) {
             if let note {
                 Text(note)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
+                    .pocketFont(10, weight: .bold, design: .monospaced)
+                    .tracking(0.8)
+                    .foregroundStyle(CameraTheme.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.black.opacity(0.7))
-                    .padding(.bottom, 24)
+                    .background(CameraTheme.panel)
+                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                    .padding(.bottom, 84)
             }
         }
     }
 
-    private func fullImage() -> UIImage? {
+    private func fullImage(for entry: RollEntry) -> UIImage? {
         UIImage(contentsOfFile: store.thumbnailURL(for: entry).path)
     }
 
-    private func share() {
-        guard let image = fullImage() else { return }
+    private func share(_ entry: RollEntry) {
+        guard let image = fullImage(for: entry) else { return }
         sharePayload = RollSharePayload(items: [image])
     }
 
-    private func save() {
-        guard let image = fullImage() else { return }
-        let savedEntry = entry
+    private func save(_ entry: RollEntry) {
+        guard !isSaving, let image = fullImage(for: entry) else { return }
+        isSaving = true
         Task { @MainActor in
-            let saved = await CameraController.saveToLibrary(image, capturedAt: savedEntry.createdAt,
-                                                              metadata: savedEntry.metadata)
-            note = saved ? String(localized: "Saved to Photos") : String(localized: "Couldn't save")
+            let saved = await CameraController.saveToLibrary(image, capturedAt: entry.createdAt,
+                                                             metadata: entry.metadata)
+            isSaving = false
+            if saved { savedIDs.insert(entry.id) }
+            showNote(saved ? String(localized: "Saved to Photos") : String(localized: "Couldn’t save"))
         }
     }
 
+    private func deleteCurrent() {
+        guard let entry = currentEntry else { return }
+        store.deleteEntry(entry, in: archiveID)
+        items.removeAll { $0.id == entry.id }
+        if items.isEmpty {
+            dismiss()
+        } else {
+            index = min(index, items.count - 1)
+            showNote(String(localized: "Photo deleted"))
+        }
+    }
+
+    private func showNote(_ message: String) {
+        noteTask?.cancel()
+        withAnimation(.easeOut(duration: 0.16)) { note = message }
+        noteTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { note = nil }
+        }
+    }
 }
 
 /// One page of the roll preview. Downsampled on load: a full 12 MP decode is

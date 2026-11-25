@@ -201,7 +201,7 @@ final class CaptureTilt: @unchecked Sendable {
     /// accelerometer is not a protected sensor.
     func start() {
         guard motion.isAccelerometerAvailable, !motion.isAccelerometerActive else { return }
-        motion.accelerometerUpdateInterval = 0.2
+        motion.accelerometerUpdateInterval = 0.1
         motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
             guard let acceleration = data?.acceleration else { return }
             self?.store(acceleration)
@@ -240,6 +240,24 @@ final class CaptureTilt: @unchecked Sendable {
     /// Pure decision so it can be tested without a device.
     static func isLandscape(x: Double, y: Double) -> Bool {
         abs(x) > abs(y) + 0.2
+    }
+
+    /// Target `AVCaptureConnection.videoRotationAngle` (iOS 17+) for the phone's
+    /// physical orientation, accounting for front vs back sensor mounting.
+    func videoRotationAngle(isFrontCamera: Bool) -> CGFloat {
+        Self.videoRotationAngle(x: latestX, y: latestY, isFrontCamera: isFrontCamera)
+    }
+
+    static func videoRotationAngle(x: Double, y: Double, isFrontCamera: Bool) -> CGFloat {
+        if isLandscape(x: x, y: y) {
+            // x < 0: charging port on right (landscapeLeft); x > 0: charging port on left (landscapeRight).
+            if x < 0 {
+                return isFrontCamera ? 180 : 0
+            } else {
+                return isFrontCamera ? 0 : 180
+            }
+        }
+        return y > 0.2 ? 270 : 90
     }
 }
 

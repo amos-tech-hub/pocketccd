@@ -196,6 +196,9 @@
         }
       }
     },
+    "%lld SELECTED" : {
+
+    },
     "•" : {
       "localizations" : {
         "en" : {
@@ -873,6 +876,12 @@
         }
       }
     },
+    "AE/AF LOCK" : {
+
+    },
+    "ALL" : {
+
+    },
     "Allow camera access in Settings to take CCD photos." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1159,6 +1168,9 @@
           }
         }
       }
+    },
+    "Aspect ratio, %@" : {
+
     },
     "AUTO" : {
       "localizations" : {
@@ -1827,6 +1839,9 @@
           }
         }
       }
+    },
+    "Cancel selection" : {
+
     },
     "Candle light" : {
       "localizations" : {
@@ -2922,7 +2937,6 @@
       }
     },
     "Couldn’t save" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3349,6 +3363,12 @@
         }
       }
     },
+    "Delete photo" : {
+
+    },
+    "DELETE PHOTO?" : {
+
+    },
     "Delete records" : {
       "localizations" : {
         "en" : {
@@ -3683,6 +3703,9 @@
           }
         }
       }
+    },
+    "Double tap to switch aspect ratio" : {
+
     },
     "DUAL MEMORY" : {
       "extractionState" : "stale",
@@ -4225,6 +4248,9 @@
           }
         }
       }
+    },
+    "FILL" : {
+
     },
     "Fine neutral grain" : {
       "localizations" : {
@@ -6989,6 +7015,9 @@
         }
       }
     },
+    "NONE" : {
+
+    },
     "Not all photos were safely saved to the roll. Save the photos you want to keep to Photos before closing." : {
       "localizations" : {
         "en" : {
@@ -7902,6 +7931,9 @@
           }
         }
       }
+    },
+    "Photo deleted" : {
+
     },
     "PHOTO NOT READY" : {
       "localizations" : {
@@ -10053,6 +10085,9 @@
         }
       }
     },
+    "SAVE TO PHOTOS (%lld)" : {
+
+    },
     "Save Video" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10122,6 +10157,19 @@
         }
       }
     },
+    "Saved %lld of %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved %1$lld of %2$lld photos"
+          }
+        }
+      }
+    },
+    "Saved %lld photos to Photos" : {
+
+    },
     "Saved to Photos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10190,6 +10238,7 @@
       }
     },
     "Saved to the roll. Develop it later." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10256,6 +10305,9 @@
         }
       }
     },
+    "Screen fill light, %@" : {
+
+    },
     "Screen glow" : {
       "localizations" : {
         "en" : {
@@ -10278,6 +10330,9 @@
         }
       }
     },
+    "SELECT" : {
+
+    },
     "Select lens, current %@" : {
       "localizations" : {
         "en" : {
@@ -10299,6 +10354,9 @@
           }
         }
       }
+    },
+    "Select photos" : {
+
     },
     "SENSOR" : {
       "extractionState" : "stale",
@@ -11887,6 +11945,9 @@
         }
       }
     },
+    "TAP PHOTOS TO SELECT" : {
+
+    },
     "Tap the image to focus, pinch to zoom, and open EV when you want a brighter or darker result." : {
       "localizations" : {
         "en" : {
@@ -12511,6 +12572,9 @@
         }
       }
     },
+    "This removes the photo from the roll on this iPhone." : {
+
+    },
     "This roll already has %lld photos, so a new shot would be thrown away. Archive this roll and start a new one to keep shooting." : {
       "localizations" : {
         "en" : {
@@ -12623,6 +12687,7 @@
       }
     },
     "TIMER APPLIES TO EVERY MODE" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
