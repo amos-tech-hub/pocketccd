@@ -85,7 +85,21 @@ struct PhotoFrameMetadata: Sendable, Codable, Equatable {
         else { return .init() }
         let iso = (values[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         let manualWhiteBalance = (values[kCGImagePropertyExifWhiteBalance as String] as? NSNumber)?.intValue == 1
-        return CaptureImagingConditions(iso: iso, allowsSceneWhiteBalance: !manualWhiteBalance)
+        let brightness = (values[kCGImagePropertyExifBrightnessValue as String] as? NSNumber)?.doubleValue
+        return CaptureImagingConditions(iso: iso,
+                                        ev100: brightness ?? Self.exposureEV100(values),
+                                        allowsSceneWhiteBalance: !manualWhiteBalance)
+    }
+
+    /// EV at ISO 100 from the exposure triangle, for frames whose EXIF has no
+    /// APEX brightness value. `log2(N²/t) − log2(S/100)`.
+    private static func exposureEV100(_ values: [String: Any]) -> Double? {
+        guard let seconds = (values[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue,
+              let aperture = (values[kCGImagePropertyExifFNumber as String] as? NSNumber)?.doubleValue,
+              let iso = (values[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue,
+              seconds > 0, aperture > 0, iso > 0
+        else { return nil }
+        return log2(aperture * aperture / seconds) - log2(iso / 100)
     }
 
 
@@ -171,7 +185,18 @@ final class CameraController: NSObject {
     var imagingConditions: CaptureImagingConditions {
         guard let device = activeInput?.device else { return .init() }
         return CaptureImagingConditions(iso: Double(device.iso),
-                                       allowsSceneWhiteBalance: device.whiteBalanceMode != .locked)
+                                        ev100: Self.liveEV100(device),
+                                        allowsSceneWhiteBalance: device.whiteBalanceMode != .locked)
+    }
+
+    /// The same EV the saved frame will derive from its EXIF, taken from the
+    /// device's current exposure triangle so preview and export agree.
+    private nonisolated static func liveEV100(_ device: AVCaptureDevice) -> Double? {
+        let seconds = CMTimeGetSeconds(device.exposureDuration)
+        let aperture = Double(device.lensAperture)
+        let iso = Double(device.iso)
+        guard seconds.isFinite, seconds > 0, aperture > 0, iso > 0 else { return nil }
+        return log2(aperture * aperture / seconds) - log2(iso / 100)
     }
     var issue: CameraIssue?
     var interruptionMessage: LocalizedStringResource?

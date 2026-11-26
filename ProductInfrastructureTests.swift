@@ -3622,6 +3622,111 @@ struct NewLookAcceptanceTests {
         }
     }
 
+    @Test("P3's mist follows scene light; every other look ignores it")
+    func glowFollowsSceneLight() throws {
+        // A bright block on a dark field. The mist is the only thing that can
+        // lift the band beside it, so that band reads diffusion + bloom
+        // directly: full strength indoors, roughly half in hard daylight.
+        // Scale 1 keeps the pixel grid and the point grid identical, otherwise
+        // the sample rect lands in the 3x backing store.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1200), format: format).image { context in
+            UIColor(white: 0.10, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1600, height: 1200))
+            UIColor(white: 0.92, alpha: 1).setFill()
+            context.fill(CGRect(x: 550, y: 350, width: 500, height: 500))
+        }
+        func halo(_ look: CCDLook, ev: Double?) throws -> Double {
+            let conditions = CaptureImagingConditions(iso: 100, ev100: ev)
+            let out = try #require(look.render(source, dateStamp: false, sensor: .generic,
+                                               conditions: conditions))
+            return Self.averageLuma(out, rect: CGRect(x: 1052, y: 450, width: 40, height: 300))
+        }
+
+        let night = try halo(.glow, ev: 3)
+        let sun = try halo(.glow, ev: 12)
+        #expect(sun < night * 0.985, "P3 daylight halo \(sun) vs night \(night)")
+
+        // Same recipe when the frame carries no metering data (imports, tests).
+        let unmetered = try halo(.glow, ev: nil)
+        #expect(abs(unmetered - night) < 0.15, "P3 without metering drifted: \(unmetered) vs \(night)")
+
+        // Only P3 follows scene light.
+        let amberNight = try halo(.amber, ev: 3)
+        let amberSun = try halo(.amber, ev: 12)
+        #expect(abs(amberSun - amberNight) < 0.05,
+                "A7 followed scene light: \(amberNight) vs \(amberSun)")
+    }
+
+    @Test("P3's daylight tone variant pulls midtones down in hard sun; indoors keeps soft portrait curve")
+    func glowDaylightToneRestrainsMidtones() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let greyCard = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1200), format: format).image { context in
+            UIColor(red: 0.50, green: 0.50, blue: 0.50, alpha: 1.0).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1600, height: 1200))
+        }
+
+        func midtone(_ look: CCDLook, ev: Double?) throws -> Double {
+            let conditions = CaptureImagingConditions(iso: 100, ev100: ev)
+            let out = try #require(look.render(greyCard, dateStamp: false, sensor: .generic,
+                                               conditions: conditions))
+            return Self.averageLuma(out, rect: CGRect(x: 600, y: 400, width: 400, height: 400))
+        }
+
+        let indoor = try midtone(.glow, ev: 3)
+        let daylight = try midtone(.glow, ev: 12)
+        // Daylight variant pulls a 50% grey about 6 L* (~15 / 255) down
+        #expect(indoor - daylight > 5.0 && indoor - daylight < 25.0,
+                "P3 daylight tone midtone shift: indoor \(indoor) vs daylight \(daylight)")
+
+        // Missing metering stays on indoor recipe
+        let unmetered = try midtone(.glow, ev: nil)
+        #expect(abs(unmetered - indoor) < 0.1,
+                "P3 unmetered tone drifted: \(unmetered) vs \(indoor)")
+
+        // Crossing the old hard threshold must not step: 10.4 → 10.6 is 0.2 EV,
+        // a hard switch would jump the whole daylight pull (~15/255) at once.
+        let below = try midtone(.glow, ev: 10.4)
+        let above = try midtone(.glow, ev: 10.6)
+        #expect(abs(above - below) < 6.0,
+                "P3 tone stepped at the threshold: \(below) → \(above)")
+
+        // Other looks completely untouched
+        let amberNight = try midtone(.amber, ev: 3)
+        let amberSun = try midtone(.amber, ev: 12)
+        #expect(abs(amberSun - amberNight) < 0.1,
+                "A7 midtone shifted under EV: \(amberNight) vs \(amberSun)")
+    }
+
+    /// Mean luminance of an 8-bit rect in a rendered frame.
+    private static func averageLuma(_ image: UIImage, rect: CGRect) -> Double {
+        guard let cg = image.cgImage,
+              let data = cg.dataProvider?.data,
+              let bytes = CFDataGetBytePtr(data)
+        else { return 0 }
+        var sum = 0.0
+        var count = 0.0
+        let bytesPerPixel = max(cg.bitsPerPixel / 8, 1)
+        let minX = max(0, Int(rect.minX))
+        let maxX = min(Int(rect.maxX), cg.width)
+        let minY = max(0, Int(rect.minY))
+        let maxY = min(Int(rect.maxY), cg.height)
+        guard minX < maxX, minY < maxY else { return 0 }
+        for y in minY..<maxY {
+            let rowOffset = y * cg.bytesPerRow
+            for x in minX..<maxX {
+                let offset = rowOffset + x * bytesPerPixel
+                sum += Double(bytes[offset]) * 0.2126
+                    + Double(bytes[offset + 1]) * 0.7152
+                    + Double(bytes[offset + 2]) * 0.0722
+                count += 1
+            }
+        }
+        return sum / max(count, 1)
+    }
+
     private static func rendered(
         look: CCDLook,
         red: CGFloat,

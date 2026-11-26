@@ -38,10 +38,16 @@ enum ImagingColorPipeline {
 /// Actual capture metadata drives texture; missing metadata retains the recipe.
 struct CaptureImagingConditions: Sendable {
     let iso: Double?
+    /// Scene light in EV at ISO 100 (APEX `BrightnessValue` from EXIF, or the
+    /// exposure triangle on the live path). `nil` when the source carries no
+    /// metering data — Simulator, imported photos, test renders — and every
+    /// look then keeps its fixed recipe.
+    let ev100: Double?
     let allowsSceneWhiteBalance: Bool
 
-    init(iso: Double? = nil, allowsSceneWhiteBalance: Bool = true) {
+    init(iso: Double? = nil, ev100: Double? = nil, allowsSceneWhiteBalance: Bool = true) {
         self.iso = iso.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        self.ev100 = ev100.flatMap { $0.isFinite && $0 > -10 && $0 < 20 ? $0 : nil }
         self.allowsSceneWhiteBalance = allowsSceneWhiteBalance
     }
 
@@ -652,9 +658,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// delays on the live preview video thread.
     static func prewarmCubes() {
         for look in allCases {
-            _ = cameraCharacterCube(for: look)
+            _ = cameraCharacterCube(for: look, daylight: false)
             _ = shoulderCube(white: CGFloat(look.whiteClamp))
         }
+        _ = cameraCharacterCube(for: .glow, daylight: true)
     }
 
     /// Warms the two red-guard tables for the look the camera is about to use.
@@ -676,7 +683,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// midtone/highlight split toning, and hue-selective remapping), and converted
     /// back to linear sRGB. This gives every camera body a distinct, authentic
     /// photographic signature matching its real-world prototype in a single GPU pass.
-    nonisolated(unsafe) private static var characterCubes: [CCDLook: Data] = [:]
+    private struct CharacterCubeKey: Hashable {
+        let look: CCDLook
+        let daylight: Bool
+    }
+    nonisolated(unsafe) private static var characterCubes: [CharacterCubeKey: Data] = [:]
     private static let characterCubeLock = NSLock()
 
     private static func linearToSRGB(_ x: Float) -> Float {
@@ -742,10 +753,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return min(max(h00 * y0 + h10 * h * tangents[seg] + h01 * y1 + h11 * h * tangents[seg + 1], 0), 1)
     }
 
-    private static func cameraCharacterCube(for look: CCDLook) -> Data {
+    private static func cameraCharacterCube(for look: CCDLook, daylight: Bool = false) -> Data {
+        let key = CharacterCubeKey(look: look, daylight: daylight)
         characterCubeLock.lock()
         defer { characterCubeLock.unlock() }
-        if let cached = characterCubes[look] { return cached }
+        if let cached = characterCubes[key] { return cached }
 
         let dimension = 33
         // Data-calibrated perceptual sRGB S-curves: decisively pull down Apple Smart HDR's
@@ -776,8 +788,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             // open 36/76 shadow detail, faithful 123 midtone, early silky highlight roll-off.
             knots = [(0.0, 0.024), (0.28, 0.235), (0.54, 0.555), (0.80, 0.840), (1.0, 0.985)]
         case .glow:
-            // Modern translucent portrait compact: airy lifted shadows, luminous skin midtones, creamy highlights.
-            knots = [(0.0, 0.044), (0.28, 0.262), (0.54, 0.61), (0.80, 0.895), (1.0, 0.994)]
+            if daylight {
+                // Outdoor daylight variant. The 2026-11-26 re-shoot measured P3
+                // sitting +6.4 L* over the peer median across nine daylight
+                // scenes, consistently. These two anchors take ~6 L* out of the
+                // 30–60 L* band while the 0.80 / 1.0 anchors keep the creamy
+                // highlight the body is sold on.
+                knots = [(0.0, 0.044), (0.28, 0.210), (0.54, 0.555), (0.80, 0.895), (1.0, 0.994)]
+            } else {
+                // Modern translucent portrait compact: airy lifted shadows, luminous skin midtones, creamy highlights.
+                knots = [(0.0, 0.044), (0.28, 0.262), (0.54, 0.61), (0.80, 0.895), (1.0, 0.994)]
+            }
         }
 
         var values = [Float]()
@@ -950,7 +971,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             }
         }
         let data = values.withUnsafeBytes { Data($0) }
-        characterCubes[look] = data
+        characterCubes[key] = data
         return data
     }
 
@@ -1357,6 +1378,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // normalisation the live preview showed roughly three times the glow and
         // banding of the saved photo.
         let pitch = max(min(extent.width, extent.height) / 3024, 0.02)
+        // P3's mist and bloom ease off in hard daylight; every other look and
+        // every frame without metering data keeps scale 1.
+        let glowScale = sceneGlowScale(conditions.ev100)
         let balanced = sceneBalanced(input, gainOverride: conditions.allowsSceneWhiteBalance ? balanceGain : 1)
         // The direct chain is back: the 65³ tone table measured 13–24% off
         // 1.0.0 on the same scene (luma 0.469 vs 0.415, sat 0.476 vs 0.623)
@@ -1389,10 +1413,27 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         colorAdjusted = Self.lumaContrasted(colorAdjusted, strength: effects.contains(.lumaContrast) ? lumaContrast : nil,
                                                   minimumGain: self == .night ? 0.90 : (self == .mono ? 0.75 : (self == .chrome ? 0.65 : 0)))
         if effects.contains(.toneCurve) {
-            colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+            // P3 crossfades between the portrait and daylight curves instead of
+            // switching: a hard cut at one EV step would jump the midtones ~6 L*
+            // whenever a cloud passes. Outside the 8.5–11.5 EV band the weight
+            // is exactly 0 or 1, so the common case is still a single cube pass.
+            let weight = daylightWeight(conditions.ev100)
+            let indoor = colorAdjusted.applyingFilter("CIColorCube", parameters: [
                 "inputCubeDimension": 33,
-                "inputCubeData": Self.cameraCharacterCube(for: self)
+                "inputCubeData": Self.cameraCharacterCube(for: self, daylight: false)
             ])
+            if weight <= 0.001 {
+                colorAdjusted = indoor
+            } else {
+                let daylight = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+                    "inputCubeDimension": 33,
+                    "inputCubeData": Self.cameraCharacterCube(for: self, daylight: true)
+                ])
+                colorAdjusted = weight >= 0.999 ? daylight : indoor.applyingFilter("CIDissolveTransition", parameters: [
+                    kCIInputTargetImageKey: daylight,
+                    kCIInputTimeKey: weight
+                ])
+            }
         }
         if effects.contains(.redGuard) {
             colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
@@ -1423,7 +1464,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             : colorGraded
         let bloomed = shadowAdjusted
             .applyingFilter("CIBloom", parameters: [
-                kCIInputIntensityKey: effects.contains(.bloom) ? bloomIntensity : 0,
+                kCIInputIntensityKey: effects.contains(.bloom) ? bloomIntensity * glowScale : 0,
                 kCIInputRadiusKey: max(0.5, bloomRadius * pitch)
             ])
             .cropped(to: extent)
@@ -1432,7 +1473,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // Consumer CCD JPEG engines characteristically smoothed chroma noise
         // and then added conspicuous edge sharpening. Keeping both stages is
         // more convincing than placing film grain over a modern clean image.
-        let diffused = effects.contains(.diffusion) ? diffusionGlow(glow, pitch: pitch) : glow
+        let diffused = effects.contains(.diffusion) ? diffusionGlow(glow, pitch: pitch, scale: glowScale) : glow
         let denoised = effects.contains(.denoise) ? diffused
             .applyingFilter("CINoiseReduction", parameters: [
                 "inputNoiseLevel": (self == .night ? Self.nightNoiseReduction(iso: conditions.iso) : noiseReduction) * conditions.denoiseScale,
@@ -1567,8 +1608,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// treeline became a white haze along the canopy, which is not what a
     /// physical mist filter does. The blur is now masked to the highlights, so
     /// they bloom while the shadows keep their density.
-    private func diffusionGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
-        let strength = diffusionStrength * Self.halationScale
+    private func diffusionGlow(_ image: CIImage, pitch: CGFloat, scale: Double = 1) -> CIImage {
+        let strength = diffusionStrength * Self.halationScale * scale
         guard strength > 0 else { return image }
         let highlights = Self.highlightSignal(image, threshold: 0.62)
         let blurred = highlights.clampedToExtent()
@@ -1893,6 +1934,27 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .glow: 0.22
         case .mono: 0
         }
+    }
+
+    /// How far P3 has moved from its indoor portrait recipe toward the daylight
+    /// one: 0 indoors and at night, 1 in hard sun, smooth in between (EV
+    /// 8.5–11.5). One weight drives both the mist and the midtone curve, so the
+    /// two never disagree, and nothing steps when the metering crosses a
+    /// threshold mid-scene.
+    ///
+    /// No metering data (`nil`) keeps the indoor recipe, which is also what
+    /// imports, the ColorChecker gate and every test render see.
+    private func daylightWeight(_ ev: Double?) -> Double {
+        guard self == .glow, let ev else { return 0 }
+        let t = min(max((ev - 8.5) / 3.0, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    /// P3 carries the heaviest mist in the set (0.22), and in hard daylight it
+    /// turned a side-lit street into a flat grey wash. The mist eases off with
+    /// scene light; every other look keeps its fixed strength.
+    private func sceneGlowScale(_ ev: Double?) -> Double {
+        1 - 0.45 * daylightWeight(ev)
     }
 
     /// Tactile, clearly visible organic midtone film grain at 12 MP (blended via
