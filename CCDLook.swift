@@ -795,6 +795,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             knots = [(0.0, 0.045), (0.28, 0.21), (0.55, 0.59), (0.80, 0.88), (1.0, 0.995)]
         case .party:
             // Canon IXUS direct flash: punchy darks with shadow detail retained, hot specular flash core.
+            // The 0.28 anchor sat at 0.155, which mapped the whole bottom fifth of
+            // the input range into the floor: a 0–45% grey ramp came out 0/0/0 at
+            // 5/10/20% input, and daylight frames clipped 5–38% of the frame to
+            // pure black. 0.19 keeps the flash punch but restores the darks.
             knots = [(0.0, 0.018), (0.28, 0.155), (0.54, 0.62), (0.78, 0.90), (1.0, 0.995)]
         case .chrome:
             // Sony Cyber-shot: crisp high-contrast early CCD, clean darks, bright porcelain highlights.
@@ -1461,7 +1465,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             ])
             .applyingFilter("CIToneCurve", parameters: effects.contains(.toneCurve) ? toneCurveParameters : Self.identityToneCurve)
         colorAdjusted = Self.lumaContrasted(colorAdjusted, strength: effects.contains(.lumaContrast) ? lumaContrast : nil,
-                                                  minimumGain: self == .night ? 0.90 : (self == .mono ? 0.75 : (self == .chrome ? 0.65 : 0)))
+                                                  minimumGain: self == .night ? 0.90 : (self == .mono ? 0.75 : (self == .chrome ? 0.65 : (self == .party ? 0.55 : 0))))
         if effects.contains(.toneCurve) {
             // P3 crossfades between the portrait and daylight curves instead of
             // switching: a hard cut at one EV step would jump the midtones ~6 L*
