@@ -1,0 +1,58 @@
+[
+ {
+  "path": "store/social/2026-11-26-daylight/posts/compare-sky-4bodies-4x5-en.jpg",
+  "group": "sky",
+  "lang": "en",
+  "width": 1080,
+  "height": 1350
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/posts/compare-street-4bodies-4x5-en.jpg",
+  "group": "street",
+  "lang": "en",
+  "width": 1080,
+  "height": 1350
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/reels/compare-sky-4bodies-9x16-en.jpg",
+  "group": "sky",
+  "lang": "en",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/reels/compare-street-4bodies-9x16-en.jpg",
+  "group": "street",
+  "lang": "en",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/zh/posts/compare-sky-4bodies-4x5-zh.jpg",
+  "group": "sky",
+  "lang": "zh",
+  "width": 1080,
+  "height": 1350
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/zh/posts/compare-street-4bodies-4x5-zh.jpg",
+  "group": "street",
+  "lang": "zh",
+  "width": 1080,
+  "height": 1350
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/zh/reels/compare-sky-4bodies-9x16-zh.jpg",
+  "group": "sky",
+  "lang": "zh",
+  "width": 1080,
+  "height": 1920
+ },
+ {
+  "path": "store/social/2026-11-26-daylight/zh/reels/compare-street-4bodies-9x16-zh.jpg",
+  "group": "street",
+  "lang": "zh",
+  "width": 1080,
+  "height": 1920
+ }
+]
