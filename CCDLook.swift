@@ -112,13 +112,18 @@ struct CaptureImagingConditions: Sendable {
     /// Measured once per capture by `render` and every 0.5 s by the preview.
     /// `nil` keeps the fixed recipe and skips the anchor curve.
     let toneAnchor: SceneToneAnchor?
+    /// Normalised `[0, 1]` face boxes in the cropped frame's Core Image space
+    /// (bottom-left origin). Empty skips the spatial face mask completely so
+    /// non-portrait frames and colour-card gates add zero filter nodes.
+    let faceRects: [CGRect]
 
     init(iso: Double? = nil, ev100: Double? = nil, allowsSceneWhiteBalance: Bool = true,
-         toneAnchor: SceneToneAnchor? = nil) {
+         toneAnchor: SceneToneAnchor? = nil, faceRects: [CGRect] = []) {
         self.iso = iso.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.ev100 = ev100.flatMap { $0.isFinite && $0 > -10 && $0 < 20 ? $0 : nil }
         self.allowsSceneWhiteBalance = allowsSceneWhiteBalance
         self.toneAnchor = toneAnchor
+        self.faceRects = faceRects
     }
 
     /// Keeps a caller-supplied anchor (tests and the preview pipeline) and only
@@ -127,7 +132,14 @@ struct CaptureImagingConditions: Sendable {
         guard toneAnchor == nil, let anchor else { return self }
         return CaptureImagingConditions(iso: iso, ev100: ev100,
                                         allowsSceneWhiteBalance: allowsSceneWhiteBalance,
-                                        toneAnchor: anchor)
+                                        toneAnchor: anchor, faceRects: faceRects)
+    }
+
+    func withFaceRects(_ rects: [CGRect]) -> CaptureImagingConditions {
+        guard faceRects.isEmpty, !rects.isEmpty else { return self }
+        return CaptureImagingConditions(iso: iso, ev100: ev100,
+                                        allowsSceneWhiteBalance: allowsSceneWhiteBalance,
+                                        toneAnchor: toneAnchor, faceRects: rects)
     }
 
     private var noiseLevel: Double? {
@@ -529,6 +541,139 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             * smoothstep(0.06, 0.20, max(r, max(g, b)) - min(r, min(g, b)))
     }
 
+    /// Pixel-level skin selector used *only* inside a detected face mask.
+    ///
+    /// A radial ellipse around a Vision face box still covers dark hair, white
+    /// teeth, collars and corners of background foliage; gating by skin chroma
+    /// and a memory-luma window keeps those pixels untouched while admitting
+    /// olive-green or violet-contaminated skin that drifted off the skin line.
+    static func skinGate(red r: Float, green g: Float, blue b: Float, luma: Float) -> Float {
+        let warmth = r - b
+        let u = (g - b) / max(warmth, 0.0001)
+        let spread = max(r, max(g, b)) - min(r, min(g, b))
+        return smoothstep(0.05, 0.12, warmth)
+            * smoothstep(-0.02, 0.04, r - g)
+            * smoothstep(-0.42, -0.18, u)
+            * (1 - smoothstep(0.88, 1.02, u))
+            * (1 - smoothstep(0.48, 0.62, spread))
+            * smoothstep(0.10, 0.20, luma)
+            * (1 - smoothstep(0.82, 0.92, luma))
+    }
+
+    /// Pulls green/olive (`u > 0.56`, > 33.6°) or violet/magenta (`u < 0.30`,
+    /// < 18°) casts on a face back to the healthy `[0.30, 0.56]` skin corridor
+    /// at *exact* constant perceptual luminance `Y` and warmth span `R - B`.
+    ///
+    /// Holding `Y` invariant guarantees the feathered spatial face mask can
+    /// never leave a brightness halo around the head, and the `[0.30, 0.56]`
+    /// deadband leaves C1's cool porcelain and A7's warm peach skin untouched.
+    static func skinCleansePixel(red sr: Float, green sg: Float, blue sb: Float) -> (Float, Float, Float) {
+        let luma = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb
+        let gate = skinGate(red: sr, green: sg, blue: sb, luma: luma)
+        guard gate > 0.0001 else { return (sr, sg, sb) }
+
+        let c = sr - sb
+        guard c > 0.0001 else { return (sr, sg, sb) }
+        let u = (sg - sb) / c
+        let uTarget: Float
+        if u > 0.56 {
+            uTarget = 0.56
+        } else if u < 0.30 {
+            uTarget = 0.30
+        } else {
+            return (sr, sg, sb)
+        }
+
+        let uOut = u + (uTarget - u) * gate
+        let deltaG = (uOut - u) * c
+        let shift = -0.7152 * deltaG
+        return (
+            min(max(sr + shift, 0), 1),
+            min(max(sg + deltaG + shift, 0), 1),
+            min(max(sb + shift, 0), 1)
+        )
+    }
+
+    /// One shared 32³ unit-strength table (0.5 MB) for all bodies; per-look
+    /// strength scales the spatial radial mask peak instead of duplicating cubes.
+    private static let skinCleanseCube: Data = {
+        let dimension = 32
+        var values = [Float]()
+        values.reserveCapacity(dimension * dimension * dimension * 4)
+        for blueIdx in 0..<dimension {
+            let srB = linearToSRGB(Float(blueIdx) / Float(dimension - 1))
+            for greenIdx in 0..<dimension {
+                let srG = linearToSRGB(Float(greenIdx) / Float(dimension - 1))
+                for redIdx in 0..<dimension {
+                    let srR = linearToSRGB(Float(redIdx) / Float(dimension - 1))
+                    let (ro, go, bo) = skinCleansePixel(red: srR, green: srG, blue: srB)
+                    values.append(srgbToLinear(ro))
+                    values.append(srgbToLinear(go))
+                    values.append(srgbToLinear(bo))
+                    values.append(1)
+                }
+            }
+        }
+        return values.withUnsafeBytes { Data($0) }
+    }()
+
+    /// How strongly each body cleans out-of-corridor green/violet casts inside
+    /// detected face boxes. N2 (tint +3 + emerald shadows) and C1 (cobalt darks)
+    /// pull hardest; M1 is monochrome and skips face detection altogether.
+    var faceSkinProtection: Float {
+        switch self {
+        case .night: 0.65
+        case .chrome: 0.55
+        case .negative: 0.50
+        case .amber, .party, .medium, .glow: 0.45
+        case .mono: 0.0
+        }
+    }
+
+    private func applyingFaceSkinProtection(_ image: CIImage, normalizedRects: [CGRect]) -> CIImage {
+        let strength = CGFloat(faceSkinProtection)
+        guard strength > 0, !normalizedRects.isEmpty else { return image }
+        let extent = image.extent
+        guard extent.width > 1, extent.height > 1 else { return image }
+
+        let peakColor = CIColor(red: strength, green: strength, blue: strength, alpha: 1)
+        let zeroColor = CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+        let mask: CIImage? = normalizedRects.reduce(nil) { combined, norm in
+            let rect = CGRect(
+                x: extent.minX + norm.minX * extent.width,
+                y: extent.minY + norm.minY * extent.height,
+                width: norm.width * extent.width,
+                height: norm.height * extent.height
+            ).intersection(extent)
+            guard !rect.isEmpty else { return combined }
+            let expanded = rect.insetBy(dx: -rect.width * 0.16, dy: -rect.height * 0.20)
+                .intersection(extent)
+            guard !expanded.isEmpty else { return combined }
+            let radius = max(expanded.width, expanded.height) * 0.65
+            guard let radial = CIFilter(name: "CIRadialGradient", parameters: [
+                "inputCenter": CIVector(x: expanded.midX, y: expanded.midY),
+                "inputRadius0": radius * 0.45,
+                "inputRadius1": radius,
+                "inputColor0": peakColor,
+                "inputColor1": zeroColor
+            ])?.outputImage?.cropped(to: extent) else { return combined }
+            guard let combined else { return radial }
+            return radial.applyingFilter("CIMaximumCompositing", parameters: [
+                kCIInputBackgroundImageKey: combined
+            ]).cropped(to: extent)
+        }
+        guard let mask else { return image }
+
+        let cleansed = image.applyingFilter("CIColorCube", parameters: [
+            "inputCubeDimension": 32,
+            "inputCubeData": Self.skinCleanseCube
+        ])
+        return cleansed.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: image,
+            kCIInputMaskImageKey: mask
+        ]).cropped(to: extent)
+    }
+
     /// A7/A8's global saturation amplified already-warm skin into orange in
     /// the 1121 shop originals. Limit the extra saturation in warm midtones,
     /// while blue clothing, foliage and blue-free warm lights keep the recipe.
@@ -776,6 +921,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             _ = shoulderCube(white: look.whiteClamp, chromaRolloff: look.highlightChromaRolloff)
         }
         _ = cameraCharacterCube(for: .glow, daylight: true)
+        _ = skinCleanseCube
     }
 
     /// Warms the two red-guard tables for the look the camera is about to use.
@@ -1738,6 +1884,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 "inputCubeData": Self.redGuardCube(strength: redGuardStrength(flashed: flashed),
                                                          smoothHighlights: flashed && (self == .amber || self == .party))
             ])
+        }
+        if !conditions.faceRects.isEmpty, faceSkinProtection > 0 {
+            colorAdjusted = applyingFaceSkinProtection(colorAdjusted, normalizedRects: conditions.faceRects)
         }
         let colorGraded = colorAdjusted
             .applyingFilter("CIColorClamp", parameters: [

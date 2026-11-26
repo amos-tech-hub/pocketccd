@@ -796,6 +796,9 @@ struct CameraScreen: View {
     ) async -> UIImage? {
         let grade: @Sendable () -> UIImage? = {
             let source = mirror ? image.mirroredForSelfie() : image
+            let faces = (look.faceSkinProtection > 0 && conditions.faceRects.isEmpty)
+                ? FrameAnalyzer.detectNormalizedFaces(in: source, aspectRatio: aspectRatio, focalCrop: focalCrop)
+                : []
             return look.render(
                 source,
                 dateStamp: dateStamp,
@@ -807,7 +810,7 @@ struct CameraScreen: View {
                 flash: flash,
                 focalCrop: focalCrop,
                 dateStampFormat: stampFormat,
-                conditions: conditions
+                conditions: conditions.withFaceRects(faces)
             )
         }
         return await FrameRenderQueue.shared.render(grade)

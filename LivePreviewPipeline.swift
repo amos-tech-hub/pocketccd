@@ -25,6 +25,8 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// never stall the preview render queue. One request in flight at a time.
     private let visionQueue = DispatchQueue(label: "work.doublenine.pocketccd.handpose", qos: .utility)
     private var handPoseInFlight = false
+    private var faceDetectInFlight = false
+    private var detectedFaceRects: [CGRect] = []
     private var flashMode: AVCaptureDevice.FlashMode = .off
     private var colorAnchor: CaptureColorAnchor?
     private var consistencyStrength: CGFloat = 0
@@ -217,6 +219,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             lastBalanceSampleTime = 0
             lastMeteringTime = 0
             toneAnchor = nil
+            lock.withLock { detectedFaceRects = [] }
             lastFlashSampleTime = 0
             autoFlashActive = false
         }
@@ -249,11 +252,14 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                 let id = device.uniqueID
                 Task { @MainActor in callback(metering, id) }
             }
+            refreshDetectedFaces(in: previewSource, look: state.look, revision: state.revision)
         }
+        let faceRects = lock.withLock { detectedFaceRects }
         let conditions = CaptureImagingConditions(
             iso: state.device.map { Double($0.iso) },
             allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked,
-            toneAnchor: toneAnchor
+            toneAnchor: toneAnchor,
+            faceRects: faceRects
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
@@ -436,6 +442,34 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             guard shouldFire,
                   let handler = self.lock.withLock({ self.gestureHandler }) else { return }
             DispatchQueue.main.async { handler() }
+        }
+    }
+
+    private func refreshDetectedFaces(in image: CIImage, look: CCDLook, revision: Int) {
+        guard look.faceSkinProtection > 0 else {
+            lock.withLock { detectedFaceRects = [] }
+            return
+        }
+        let busy = lock.withLock { faceDetectInFlight }
+        guard !busy else { return }
+        let extent = image.extent
+        guard extent.width > 1, extent.height > 1 else { return }
+        let translated = image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+        let scale = min(1, 320 / max(extent.width, extent.height))
+        let proxy = scale < 1 ? translated.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : translated
+        guard let cgImage = context.createCGImage(proxy, from: proxy.extent) else { return }
+        let frame = HandPoseFrame(cgImage)
+        lock.withLock { faceDetectInFlight = true }
+
+        visionQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.lock.withLock { self.faceDetectInFlight = false } }
+            let rects = FrameAnalyzer.detectNormalizedFaces(in: frame.image, orientation: .up)
+            self.lock.withLock {
+                if self.configurationRevision == revision {
+                    self.detectedFaceRects = rects
+                }
+            }
         }
     }
 }

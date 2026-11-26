@@ -213,6 +213,68 @@ enum FrameAnalyzer {
         let luminance = (Double(pixel[0]) + Double(pixel[1]) + Double(pixel[2])) / (3 * 255)
         return min(luminance * 3.2, 1)
     }
+
+    /// Lightweight 320 px face-box probe for spatial skin protection, returning
+    /// `[0, 1]` boxes in the cropped Core Image space before EXIF rotation is
+    /// baked into `UIImage`.
+    static func detectNormalizedFaces(
+        in image: UIImage,
+        aspectRatio: CaptureAspectRatio,
+        focalCrop: CGFloat = 1
+    ) -> [CGRect] {
+        guard let raw = CIImage(image: image) else { return [] }
+        let crop = aspectRatio.cropRect(in: raw.extent, focalCrop: focalCrop)
+        let cropped = raw.cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+        let longSide = max(cropped.extent.width, cropped.extent.height)
+        guard longSide > 1 else { return [] }
+        let scale = min(1, 320 / longSide)
+        let proxy = scale < 1 ? cropped.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : cropped
+        guard let cg = context.createCGImage(proxy, from: proxy.extent) else { return [] }
+        return detectNormalizedFaces(in: cg, orientation: image.cgOrientation)
+    }
+
+    static func detectNormalizedFaces(
+        in cgImage: CGImage,
+        orientation: CGImagePropertyOrientation = .up
+    ) -> [CGRect] {
+        let request = VNDetectFaceRectanglesRequest()
+        let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation)
+        guard (try? handler.perform([request])) != nil,
+              let results = request.results, !results.isEmpty else { return [] }
+        return results.compactMap { obs in
+            let raw = unorientedNormalizedRect(obs.boundingBox, for: orientation)
+            return raw.isEmpty ? nil : raw
+        }
+    }
+
+    /// Maps a `[0, 1]` Vision box from the upright oriented space back into the
+    /// un-oriented `[0, 1]` Core Image buffer space via Core Image's own
+    /// `orientationTransform(for:)`. Identity for `.up` (all camera captures and
+    /// live preview frames).
+    static func unorientedNormalizedRect(
+        _ upright: CGRect,
+        for orientation: CGImagePropertyOrientation
+    ) -> CGRect {
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        if orientation == .up { return unit.contains(upright) ? upright : upright.intersection(unit) }
+        let probe = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 1000, height: 1000))
+        let toUpright = probe.orientationTransform(for: orientation)
+        let uprightExtent = probe.extent.applying(toUpright)
+        let scaledUpright = CGRect(
+            x: uprightExtent.minX + upright.minX * uprightExtent.width,
+            y: uprightExtent.minY + upright.minY * uprightExtent.height,
+            width: upright.width * uprightExtent.width,
+            height: upright.height * uprightExtent.height
+        )
+        let raw = scaledUpright.applying(toUpright.inverted()).intersection(probe.extent)
+        return CGRect(
+            x: raw.minX / probe.extent.width,
+            y: raw.minY / probe.extent.height,
+            width: raw.width / probe.extent.width,
+            height: raw.height / probe.extent.height
+        )
+    }
 }
 
 struct FrameAssessment: Sendable {

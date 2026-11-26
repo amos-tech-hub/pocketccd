@@ -461,6 +461,137 @@ struct ColourGateTests {
     }
 }
 
+@Suite("Spatial skin protection")
+struct SpatialSkinProtectionTests {
+    @Test("Skin gate admits healthy, olive and violet-cast skin while rejecting hair, teeth, foliage and lipstick")
+    func skinGateSelectivity() {
+        let healthy = CCDLook.skinGate(red: 0.62, green: 0.45, blue: 0.30, luma: 0.48)
+        #expect(healthy > 0.95, "healthy skin missed: \(healthy)")
+
+        let olive = CCDLook.skinGate(red: 0.56, green: 0.50, blue: 0.30, luma: 0.48)
+        #expect(olive > 0.90, "olive-contaminated skin missed: \(olive)")
+
+        let violet = CCDLook.skinGate(red: 0.52, green: 0.31, blue: 0.34, luma: 0.36)
+        #expect(violet > 0.85, "violet-contaminated shadow skin missed: \(violet)")
+
+        let teeth = CCDLook.skinGate(red: 0.82, green: 0.82, blue: 0.81, luma: 0.82)
+        #expect(teeth < 0.001, "white teeth leaked into skin gate: \(teeth)")
+
+        let hair = CCDLook.skinGate(red: 0.06, green: 0.05, blue: 0.04, luma: 0.05)
+        #expect(hair < 0.001, "dark hair leaked into skin gate: \(hair)")
+
+        let leaf = CCDLook.skinGate(red: 0.22, green: 0.58, blue: 0.20, luma: 0.48)
+        #expect(leaf < 0.001, "foliage leaked into skin gate: \(leaf)")
+
+        let lipstick = CCDLook.skinGate(red: 0.86, green: 0.12, blue: 0.10, luma: 0.27)
+        #expect(lipstick < 0.001, "saturated red lipstick leaked into skin gate: \(lipstick)")
+    }
+
+    @Test("Skin cleanse holds perceptual luma invariant and leaves in-corridor skin untouched")
+    func skinCleanseInvariants() {
+        // 28° skin inside [0.30, 0.56] stays bit-identical so C1 cool porcelain
+        // and A7 warm peach retain their camera signatures.
+        let clean = CCDLook.skinCleansePixel(red: 0.62, green: 0.45, blue: 0.30)
+        #expect(abs(clean.0 - 0.62) < 0.0001 && abs(clean.1 - 0.45) < 0.0001 && abs(clean.2 - 0.30) < 0.0001)
+
+        // 45° olive-green cast pulls green down toward the 33.6° upper corridor
+        // at exact constant perceptual luma.
+        let oliveIn: (Float, Float, Float) = (0.58, 0.51, 0.30)
+        let oliveLumaIn = 0.2126 * oliveIn.0 + 0.7152 * oliveIn.1 + 0.0722 * oliveIn.2
+        let oliveOut = CCDLook.skinCleansePixel(red: oliveIn.0, green: oliveIn.1, blue: oliveIn.2)
+        let oliveLumaOut = 0.2126 * oliveOut.0 + 0.7152 * oliveOut.1 + 0.0722 * oliveOut.2
+        #expect(abs(oliveLumaOut - oliveLumaIn) < 0.0005, "olive cleanse moved luma: \(oliveLumaIn) → \(oliveLumaOut)")
+        #expect((oliveOut.1 - oliveOut.2) / (oliveOut.0 - oliveOut.2) < 0.57, "olive hue did not return to corridor")
+
+        // Violet shadow cast (B > G) lifts green back above blue at constant luma.
+        let violetIn: (Float, Float, Float) = (0.52, 0.31, 0.34)
+        let violetLumaIn = 0.2126 * violetIn.0 + 0.7152 * violetIn.1 + 0.0722 * violetIn.2
+        let violetOut = CCDLook.skinCleansePixel(red: violetIn.0, green: violetIn.1, blue: violetIn.2)
+        let violetLumaOut = 0.2126 * violetOut.0 + 0.7152 * violetOut.1 + 0.0722 * violetOut.2
+        #expect(abs(violetLumaOut - violetLumaIn) < 0.0005, "violet cleanse moved luma: \(violetLumaIn) → \(violetLumaOut)")
+        #expect(violetOut.1 > violetOut.2, "violet cast remained B >= G: \(violetOut)")
+    }
+
+    @Test("Spatial face mask cleans a green-cast face on N2 without touching an identical wall outside the face")
+    func spatialMaskIsolatesFaceFromWall() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // Uniform olive-warm field across the whole 400×400 frame, plus a dark
+        // anchor strip at the bottom edge so SceneToneAnchor sees a full-range
+        // scene and stays out of the way.
+        let frame = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400), format: format).image { ctx in
+            UIColor(red: 0.56, green: 0.49, blue: 0.30, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 400))
+            UIColor(white: 0.04, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 16))
+            UIColor(white: 0.92, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 384, width: 400, height: 16))
+        }
+        let unmasked = try #require(CCDLook.night.render(
+            frame, dateStamp: false, aspectRatio: .square, sensor: .generic,
+            effects: [.temperature, .toneCurve, .redGuard]
+        ))
+        let leftFace = CGRect(x: 0.08, y: 0.30, width: 0.28, height: 0.40)
+        let masked = try #require(CCDLook.night.render(
+            frame, dateStamp: false, aspectRatio: .square, sensor: .generic,
+            effects: [.temperature, .toneCurve, .redGuard],
+            conditions: CaptureImagingConditions(faceRects: [leftFace])
+        ))
+
+        func sampleRGB(_ image: UIImage, x: Int, y: Int) throws -> (Double, Double, Double) {
+            let cg = try #require(image.cgImage)
+            let data = try #require(cg.dataProvider?.data as Data?)
+            let offset = y * cg.bytesPerRow + x * 4
+            return (Double(data[offset]) / 255, Double(data[offset + 1]) / 255, Double(data[offset + 2]) / 255)
+        }
+
+        // Inside the left face box (x=88, y=200), N2's green shift is pulled back.
+        let faceBefore = try sampleRGB(unmasked, x: 88, y: 200)
+        let faceAfter = try sampleRGB(masked, x: 88, y: 200)
+        let uBefore = (faceBefore.1 - faceBefore.2) / max(faceBefore.0 - faceBefore.2, 0.001)
+        let uAfter = (faceAfter.1 - faceAfter.2) / max(faceAfter.0 - faceAfter.2, 0.001)
+        #expect(uAfter < uBefore - 0.04, "N2 face green cast was not reduced: \(uBefore) → \(uAfter)")
+
+        // On the right wall (x=340, y=200), far outside the face ellipse, pixels stay identical.
+        let wallBefore = try sampleRGB(unmasked, x: 340, y: 200)
+        let wallAfter = try sampleRGB(masked, x: 340, y: 200)
+        #expect(abs(wallAfter.0 - wallBefore.0) < 0.004
+                && abs(wallAfter.1 - wallBefore.1) < 0.004
+                && abs(wallAfter.2 - wallBefore.2) < 0.004,
+                "wall outside the face mask moved: \(wallBefore) → \(wallAfter)")
+    }
+
+    @Test("EXIF orientation inversion maps upright Vision boxes back into raw Core Image space")
+    func orientationInversionRoundTrips() {
+        let box = CGRect(x: 0.20, y: 0.30, width: 0.25, height: 0.35)
+        let up = FrameAnalyzer.unorientedNormalizedRect(box, for: .up)
+        #expect(abs(up.minX - box.minX) < 1e-9 && abs(up.minY - box.minY) < 1e-9
+                && abs(up.width - box.width) < 1e-9 && abs(up.height - box.height) < 1e-9)
+
+        for orientation: CGImagePropertyOrientation in [.right, .left, .down, .leftMirrored] {
+            let raw = FrameAnalyzer.unorientedNormalizedRect(box, for: orientation)
+            let unit = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 1000, height: 1000))
+            let toUpright = unit.orientationTransform(for: orientation)
+            let uprightExtent = unit.extent.applying(toUpright)
+            let roundTrippedPixels = CGRect(
+                x: raw.minX * 1000, y: raw.minY * 1000,
+                width: raw.width * 1000, height: raw.height * 1000
+            ).applying(toUpright)
+            let roundTripped = CGRect(
+                x: (roundTrippedPixels.minX - uprightExtent.minX) / uprightExtent.width,
+                y: (roundTrippedPixels.minY - uprightExtent.minY) / uprightExtent.height,
+                width: roundTrippedPixels.width / uprightExtent.width,
+                height: roundTrippedPixels.height / uprightExtent.height
+            )
+            #expect(abs(roundTripped.minX - box.minX) < 0.0001
+                    && abs(roundTripped.minY - box.minY) < 0.0001
+                    && abs(roundTripped.width - box.width) < 0.0001
+                    && abs(roundTripped.height - box.height) < 0.0001,
+                    "round-trip failed for \(orientation): \(roundTripped) vs \(box)")
+        }
+    }
+}
+
 @Suite("Scene tone anchor")
 struct SceneToneAnchorTests {
     @Test("Anchor weight is zero for normal and clipped scenes")
