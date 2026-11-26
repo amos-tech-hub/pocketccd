@@ -3577,6 +3577,37 @@ struct MomentVideoGeometryTests {
 
 // Serialized: one test flips `CCDLook.simulateRenderFailure`, which is a
 // process-wide hook, so the others must not render while it is set.
+@Suite("Frame render queue")
+struct FrameRenderQueueTests {
+    private final class Tracker: @unchecked Sendable {
+        private let lock = NSLock()
+        private var active = 0
+        private(set) var peak = 0
+        func enter() { lock.lock(); active += 1; peak = max(peak, active); lock.unlock() }
+        func exit() { lock.lock(); active -= 1; lock.unlock() }
+    }
+
+    @Test("Still-capture grades never overlap")
+    func serializesRenders() async {
+        let tracker = Tracker()
+        async let first: Int = FrameRenderQueue.shared.render {
+            tracker.enter()
+            Thread.sleep(forTimeInterval: 0.2)
+            tracker.exit()
+            return 1
+        }
+        async let second: Int = FrameRenderQueue.shared.render {
+            tracker.enter()
+            Thread.sleep(forTimeInterval: 0.05)
+            tracker.exit()
+            return 2
+        }
+        let results = await [first, second]
+        #expect(results.sorted() == [1, 2])
+        #expect(tracker.peak == 1, "grades overlapped: peak \(tracker.peak)")
+    }
+}
+
 @Suite("H1 / P3 acceptance", .serialized)
 struct NewLookAcceptanceTests {
     @Test("H1 and P3 are measured against the standard ColorChecker")

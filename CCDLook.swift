@@ -35,6 +35,31 @@ enum ImagingColorPipeline {
     }
 }
 
+/// One 12 MP grade at a time.
+///
+/// The shutter unlocks as soon as the exposure ends, so two quick presses used
+/// to run two full Core Image chains at once while the 1280 px preview stream
+/// was still going. Serialising only the still-capture grade bounds the peak
+/// surface count and keeps the shutter itself responsive; the preview path
+/// never waits on this queue. A capture that lands mid-render waits here.
+final class FrameRenderQueue: @unchecked Sendable {
+    static let shared = FrameRenderQueue()
+
+    private let queue = DispatchQueue(label: "app.pocketccd.frame-render", qos: .userInitiated)
+
+    /// Boxes the result so the continuation never carries a non-Sendable
+    /// reference across the hop: the image is produced on the render queue
+    /// and handed back exactly once.
+    private struct Box<T>: @unchecked Sendable { let value: T }
+
+    func render<T>(_ make: @escaping @Sendable () -> T) async -> T {
+        let box: Box<T> = await withCheckedContinuation { (continuation: CheckedContinuation<Box<T>, Never>) in
+            queue.async { continuation.resume(returning: Box(value: make())) }
+        }
+        return box.value
+    }
+}
+
 /// Actual capture metadata drives texture; missing metadata retains the recipe.
 struct CaptureImagingConditions: Sendable {
     let iso: Double?

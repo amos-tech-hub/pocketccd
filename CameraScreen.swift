@@ -666,23 +666,21 @@ struct CameraScreen: View {
                 }
 
                 let didFlash = hasHardwareFlash && Self.flashFired(in: photo.originalData)
-                let rendered = try await Task.detached(priority: .userInitiated) { () throws -> UIImage in
-                    let normalized = shouldMirror ? photo.image.mirroredForSelfie() : photo.image
-                    guard let output = look.render(
-                        normalized,
-                        dateStamp: stamp,
-                        aspectRatio: ratio,
-                        sensor: sensor,
-                        colorAnchor: nil,
-                        consistencyStrength: 0,
-                        stampDate: capturedAt,
-                        flash: didFlash ? 1 : 0,
-                        focalCrop: focalCrop,
-                        dateStampFormat: stampFormat,
-                        conditions: photo.metadata.imagingConditions
-                    ) else { throw CameraIssue.captureFailed }
-                    return output
-                }.value
+                guard let rendered = await renderCapture(
+                    photo.image,
+                    look: look,
+                    dateStamp: stamp,
+                    aspectRatio: ratio,
+                    sensor: sensor,
+                    colorAnchor: nil,
+                    consistencyStrength: 0,
+                    stampDate: capturedAt,
+                    stampFormat: stampFormat,
+                    flash: didFlash ? 1 : 0,
+                    focalCrop: focalCrop,
+                    mirror: shouldMirror,
+                    conditions: photo.metadata.imagingConditions
+                ) else { throw CameraIssue.captureFailed }
 
                 let frame = CapturedFrame(image: rendered, role: .standard, assessment: .empty, metadata: photo.metadata)
                 let result = CaptureResult(mode: .standard, camera: look, createdAt: capturedAt, frames: [frame], suggestedIndex: 0)
@@ -796,7 +794,7 @@ struct CameraScreen: View {
         mirror: Bool = false,
         conditions: CaptureImagingConditions
     ) async -> UIImage? {
-        await Task.detached(priority: .userInitiated) {
+        let grade: @Sendable () -> UIImage? = {
             let source = mirror ? image.mirroredForSelfie() : image
             return look.render(
                 source,
@@ -811,7 +809,8 @@ struct CameraScreen: View {
                 dateStampFormat: stampFormat,
                 conditions: conditions
             )
-        }.value
+        }
+        return await FrameRenderQueue.shared.render(grade)
     }
 
     private func performCapture(isTrial: Bool) async throws -> CaptureResult {
@@ -899,22 +898,20 @@ struct CameraScreen: View {
                 colorAnchor = isTrial ? sample : rollStore.colorAnchor(for: look, sample: sample)
             }
             let anchor = strength > 0 ? colorAnchor : nil
-            let rendered = try await Task.detached(priority: .userInitiated) { () throws -> UIImage in
-                guard let output = look.render(
-                    image,
-                    dateStamp: stamp,
-                    aspectRatio: ratio,
-                    sensor: sensor,
-                    colorAnchor: anchor,
-                    consistencyStrength: strength,
-                    stampDate: capturedAt,
-                    flash: didFlash ? 1 : 0,
-                    focalCrop: focalCrop,
-                    dateStampFormat: stampFormat,
-                    conditions: capturedPhoto.metadata.imagingConditions
-                ) else { throw CameraIssue.captureFailed }
-                return output
-            }.value
+            guard let rendered = await renderCapture(
+                image,
+                look: look,
+                dateStamp: stamp,
+                aspectRatio: ratio,
+                sensor: sensor,
+                colorAnchor: anchor,
+                consistencyStrength: strength,
+                stampDate: capturedAt,
+                stampFormat: stampFormat,
+                flash: didFlash ? 1 : 0,
+                focalCrop: focalCrop,
+                conditions: capturedPhoto.metadata.imagingConditions
+            ) else { throw CameraIssue.captureFailed }
             renderedFrames.append((rendered, step.0, capturedPhoto.metadata))
         }
 
