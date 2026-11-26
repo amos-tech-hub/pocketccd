@@ -1243,6 +1243,20 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                                 .saturation, .brightness, .lumaContrast, .toneCurve, .flashFalloff, .denoise, .grain]
     }
 
+    #if DEBUG
+    /// Test hook: makes `render` take the ungraded fallback path, so the
+    /// "a capture is never lost" behaviour can be asserted.
+    nonisolated(unsafe) static var simulateRenderFailure = false
+    #endif
+
+    /// The graded frame, or `nil` when Core Image cannot hand one back.
+    private func gradedCGImage(_ image: CIImage) -> CGImage? {
+        #if DEBUG
+        if Self.simulateRenderFailure { return nil }
+        #endif
+        return ImagingColorPipeline.displayImage(image, using: Self.renderContext)
+    }
+
     func render(
         _ image: UIImage,
         dateStamp: Bool,
@@ -1277,7 +1291,18 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             "inputMaxComponents": CIVector(x: whiteClamp, y: whiteClamp, z: whiteClamp, w: 1)
         ])
 
-        guard let cgImage = ImagingColorPipeline.displayImage(adjusted, using: Self.renderContext) else { return nil }
+        // A failed Core Image render used to throw the frame away ("Couldn't
+        // take this photo") even though the shutter had already fired. Fall back
+        // to the cropped, ungraded image so a capture is never lost; the look is
+        // wrong for that one frame, the photo is not.
+        var cgImage = gradedCGImage(adjusted)
+        if cgImage == nil {
+            #if DEBUG
+            print("[PocketCCD] graded render failed, falling back: extent=\(croppedInput.extent) look=\(self.shortName)")
+            #endif
+            cgImage = ImagingColorPipeline.displayImage(croppedInput, using: Self.renderContext)
+        }
+        guard let cgImage else { return nil }
         // Camera captures already arrive in upright pixels via `videoRotationAngle`
         // + `decodedCapture`; imported photos bake their EXIF orientation here so
         // the date stamp always lands horizontally upright in the bottom-right corner.

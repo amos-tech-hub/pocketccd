@@ -3575,7 +3575,9 @@ struct MomentVideoGeometryTests {
     }
 }
 
-@Suite("H1 / P3 acceptance")
+// Serialized: one test flips `CCDLook.simulateRenderFailure`, which is a
+// process-wide hook, so the others must not render while it is set.
+@Suite("H1 / P3 acceptance", .serialized)
 struct NewLookAcceptanceTests {
     @Test("H1 and P3 are measured against the standard ColorChecker")
     func calibratedAgainstColorChecker() throws {
@@ -3698,6 +3700,26 @@ struct NewLookAcceptanceTests {
         let amberSun = try midtone(.amber, ev: 12)
         #expect(abs(amberSun - amberNight) < 0.1,
                 "A7 midtone shifted under EV: \(amberNight) vs \(amberSun)")
+    }
+
+    @Test("A capture survives a failed graded render")
+    func renderFallsBackWhenGradingFails() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 900), format: format).image { context in
+            UIColor(red: 0.62, green: 0.34, blue: 0.24, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1200, height: 900))
+        }
+
+        CCDLook.simulateRenderFailure = true
+        defer { CCDLook.simulateRenderFailure = false }
+
+        // Before the fallback this returned nil and the shutter's frame was
+        // thrown away ("Couldn't take this photo").
+        let output = try #require(CCDLook.amber.render(source, dateStamp: false, sensor: .generic))
+        #expect(output.size.width > 0 && output.size.height > 0)
+        let luma = Self.averageLuma(output, rect: CGRect(x: 300, y: 225, width: 600, height: 450))
+        #expect(luma > 60 && luma < 220, "fallback frame came back empty: \(luma)")
     }
 
     /// Mean luminance of an 8-bit rect in a rendered frame.
