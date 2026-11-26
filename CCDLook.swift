@@ -60,6 +60,46 @@ final class FrameRenderQueue: @unchecked Sendable {
     }
 }
 
+/// A scene's own black and white points, measured on a 32 px proxy.
+///
+/// Only the low-contrast branch reads this: `weight` is exactly zero for a
+/// normal scene, and `processed` then skips the extra curve entirely, so a
+/// standard exposure renders pixel-identically to the pre-anchor pipeline.
+/// The gate is deliberately soft at both edges so a panning cloud cannot
+/// step the grade between frames.
+struct SceneToneAnchor: Sendable, Equatable {
+    /// 0.5th percentile luma of the scene.
+    let shadowPoint: Double
+    /// 99.5th percentile luma of the scene.
+    let highlightPoint: Double
+    /// Share of pixels with any channel already at the white point.
+    let highlightFraction: Double
+
+    var span: Double { max(0, highlightPoint - shadowPoint) }
+
+    var weight: Double {
+        // A frame that has already clipped has nothing left to stretch.
+        guard highlightFraction <= 0.06 else { return 0 }
+        return Self.smoothstep(0.15, 0.22, span) * (1 - Self.smoothstep(0.68, 0.74, span))
+    }
+
+    private static func smoothstep(_ edge0: Double, _ edge1: Double, _ x: Double) -> Double {
+        let t = min(max((x - edge0) / (edge1 - edge0), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    /// Temporal smoothing for the 0.5 s preview cadence: a pan that crosses
+    /// the gate should ease in over a couple of ticks, not step the midtones.
+    func blended(with other: SceneToneAnchor, factor: Double) -> SceneToneAnchor {
+        let t = min(max(factor, 0), 1)
+        return SceneToneAnchor(
+            shadowPoint: shadowPoint + (other.shadowPoint - shadowPoint) * t,
+            highlightPoint: highlightPoint + (other.highlightPoint - highlightPoint) * t,
+            highlightFraction: highlightFraction + (other.highlightFraction - highlightFraction) * t
+        )
+    }
+}
+
 /// Actual capture metadata drives texture; missing metadata retains the recipe.
 struct CaptureImagingConditions: Sendable {
     let iso: Double?
@@ -69,11 +109,25 @@ struct CaptureImagingConditions: Sendable {
     /// look then keeps its fixed recipe.
     let ev100: Double?
     let allowsSceneWhiteBalance: Bool
+    /// Measured once per capture by `render` and every 0.5 s by the preview.
+    /// `nil` keeps the fixed recipe and skips the anchor curve.
+    let toneAnchor: SceneToneAnchor?
 
-    init(iso: Double? = nil, ev100: Double? = nil, allowsSceneWhiteBalance: Bool = true) {
+    init(iso: Double? = nil, ev100: Double? = nil, allowsSceneWhiteBalance: Bool = true,
+         toneAnchor: SceneToneAnchor? = nil) {
         self.iso = iso.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.ev100 = ev100.flatMap { $0.isFinite && $0 > -10 && $0 < 20 ? $0 : nil }
         self.allowsSceneWhiteBalance = allowsSceneWhiteBalance
+        self.toneAnchor = toneAnchor
+    }
+
+    /// Keeps a caller-supplied anchor (tests and the preview pipeline) and only
+    /// measures when nobody has yet.
+    func withToneAnchor(_ anchor: SceneToneAnchor?) -> CaptureImagingConditions {
+        guard toneAnchor == nil, let anchor else { return self }
+        return CaptureImagingConditions(iso: iso, ev100: ev100,
+                                        allowsSceneWhiteBalance: allowsSceneWhiteBalance,
+                                        toneAnchor: anchor)
     }
 
     private var noiseLevel: Double? {
@@ -107,6 +161,7 @@ struct SceneMetering: Sendable {
     let luminance: Double
     let highlightFraction: Double
     let flashExpected: Bool
+    var toneAnchor: SceneToneAnchor? = nil
 }
 
 /// Conservative feedback: ignore small light sources, never brighten beyond
@@ -1261,6 +1316,77 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return colorAnchor.stabilizing(input, strength: consistencyStrength)
     }
 
+    /// Measures the scene's own endpoints on a 32 px proxy. One small readback
+    /// per capture (and every 0.5 s in the preview); the full-resolution frame
+    /// is never sampled.
+    static func measureToneAnchor(_ image: CIImage) -> SceneToneAnchor? {
+        let extent = image.extent
+        guard extent.width > 0, extent.height > 0,
+              extent.width.isFinite, extent.height.isFinite else { return nil }
+        let scale = 32 / max(extent.width, extent.height)
+        let proxy = image
+            .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+        let width = max(1, Int(extent.width * scale))
+        let height = max(1, Int(extent.height * scale))
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        Self.renderContext.render(proxy, toBitmap: &pixels, rowBytes: width * 4,
+                                  bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                                  format: .RGBA8, colorSpace: ImagingColorPipeline.output)
+        return Self.toneAnchor(fromRGBA8: pixels)
+    }
+
+    /// Percentile helper shared with the preview, which already holds the same
+    /// RGBA8 proxy after metering.
+    static func toneAnchor(fromRGBA8 pixels: [UInt8]) -> SceneToneAnchor? {
+        guard pixels.count >= 4 else { return nil }
+        var histogram = [Int](repeating: 0, count: 256)
+        var clipped = 0
+        let count = pixels.count / 4
+        for index in stride(from: 0, to: pixels.count - 3, by: 4) {
+            let r = Double(pixels[index]) / 255
+            let g = Double(pixels[index + 1]) / 255
+            let b = Double(pixels[index + 2]) / 255
+            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            histogram[min(255, max(0, Int((luma * 255).rounded())))] += 1
+            if max(r, max(g, b)) > 0.985 { clipped += 1 }
+        }
+        guard count > 0 else { return nil }
+        func percentile(_ fraction: Double) -> Double {
+            let target = max(1, Int((fraction * Double(count)).rounded()))
+            var running = 0
+            for (level, hits) in histogram.enumerated() {
+                running += hits
+                if running >= target { return Double(level) / 255 }
+            }
+            return 1
+        }
+        return SceneToneAnchor(shadowPoint: percentile(0.005),
+                               highlightPoint: percentile(0.995),
+                               highlightFraction: Double(clipped) / Double(count))
+    }
+
+    /// A gentle midtone S-push for flat scenes. Endpoints never move, so the
+    /// look's toe and white point keep their meaning; only the 0.25 / 0.75
+    /// control points move, capped at 0.02. Night takes half strength because
+    /// its toe is already lifted on purpose.
+    private func applyingToneAnchor(_ image: CIImage, anchor: SceneToneAnchor) -> CIImage {
+        let weight = anchor.weight * (self == .night ? 0.5 : 1)
+        guard weight > 0.001 else { return image }
+        let amplitude = CGFloat(0.02 * weight)
+        let points: [(CGFloat, CGFloat)] = [
+            (0, 0),
+            (0.25, 0.25 - amplitude),
+            (0.5, 0.5),
+            (0.75, 0.75 + amplitude),
+            (1, 1)
+        ]
+        let parameters = Dictionary(uniqueKeysWithValues: points.enumerated().map { index, point in
+            ("inputPoint\(index)", CIVector(x: point.0, y: point.1))
+        })
+        return image.applyingFilter("CIToneCurve", parameters: parameters)
+    }
+
     func livePreview(
         _ input: CIImage,
         sensor: SensorIdentity,
@@ -1279,13 +1405,16 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // strength is zero (it would be an identity pass 24 times a second).
         let stabilized = Self.stabilizedInput(input, colorAnchor: colorAnchor,
                                              consistencyStrength: consistencyStrength)
+        // Production previews carry the throttled anchor in `conditions`; the
+        // measure here only runs for direct callers (tests, one-off renders).
+        let previewConditions = conditions.withToneAnchor(Self.measureToneAnchor(stabilized))
         let preview = lensCharacter(
             processed(
                 stabilized,
                 sensorSeed: sensor.seed,
                 flashed: flashStrength > 0.5,
                 balanceGain: balanceGain,
-                conditions: conditions
+                conditions: previewConditions
             ),
             flashed: flashStrength > 0.5,
             flashStrength: flashStrength
@@ -1364,7 +1493,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         let croppedInput = input.cropped(to: crop)
         let stabilizedInput = Self.stabilizedInput(croppedInput, colorAnchor: colorAnchor,
                                                    consistencyStrength: consistencyStrength)
-        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed, flashed: flash > 0.5, effects: effects, conditions: conditions)
+        // The anchor is measured on the finished crop, so a 50 mm frame and a
+        // 35 mm frame anchor to their own scene rather than the sensor's.
+        let renderConditions = conditions.withToneAnchor(Self.measureToneAnchor(stabilizedInput))
+        var adjusted = processed(stabilizedInput, sensorSeed: sensor.seed, flashed: flash > 0.5, effects: effects, conditions: renderConditions)
         if effects.contains(.flashFalloff) {
             adjusted = lensCharacter(adjusted, flashed: flash > 0.5, flashStrength: flash)
         }
@@ -1497,7 +1629,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // the picture. The table stays in the file for the preview experiment;
         // the finished frame runs the original filters.
         let gradeInput = self == .mono ? Self.monochrome(balanced) : balanced
-        let exposed = gradeInput.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposureEV])
+        let anchored = conditions.toneAnchor.map { applyingToneAnchor(gradeInput, anchor: $0) } ?? gradeInput
+        let exposed = anchored.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposureEV])
         let amount = effects.contains(.saturation) ? (self == .amber && flashed ? 1.18 : saturation) : 1
         let saturated = self == .amber || self == .party
             ? Self.warmSafeSaturation(exposed, amount: amount)

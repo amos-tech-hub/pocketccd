@@ -461,6 +461,106 @@ struct ColourGateTests {
     }
 }
 
+@Suite("Scene tone anchor")
+struct SceneToneAnchorTests {
+    @Test("Anchor weight is zero for normal and clipped scenes")
+    func weightGatesScene() {
+        let normal = SceneToneAnchor(shadowPoint: 0.05, highlightPoint: 0.90, highlightFraction: 0)
+        #expect(normal.weight == 0, "a normal-contrast scene was anchored")
+
+        let clipped = SceneToneAnchor(shadowPoint: 0.30, highlightPoint: 0.95, highlightFraction: 0.10)
+        #expect(clipped.weight == 0, "a clipped scene was anchored")
+
+        let flat = SceneToneAnchor(shadowPoint: 0.30, highlightPoint: 0.60, highlightFraction: 0)
+        #expect(flat.weight > 0.99, "a flat scene was not anchored")
+
+        // Span 0.70 sits inside the 0.68...0.74 release ramp.
+        let edge = SceneToneAnchor(shadowPoint: 0.10, highlightPoint: 0.80, highlightFraction: 0)
+        #expect(edge.weight > 0 && edge.weight < 1,
+                "the release ramp is a hard cut at \(edge.weight)")
+    }
+
+    @Test("Percentiles find the scene's own 0.5% and 99.5% points")
+    func percentilesFromPixels() throws {
+        var pixels = [UInt8]()
+        for _ in 0..<256 { pixels += [26, 26, 26, 255] }   // 0.10
+        for _ in 0..<256 { pixels += [230, 230, 230, 255] } // 0.90
+        let anchor = try #require(CCDLook.toneAnchor(fromRGBA8: pixels))
+        #expect(anchor.shadowPoint < 0.12, "shadow point \(anchor.shadowPoint)")
+        #expect(anchor.highlightPoint > 0.88, "highlight point \(anchor.highlightPoint)")
+        #expect(anchor.highlightFraction < 0.001)
+    }
+
+    @Test("A flat scene gets a midtone push, a normal scene stays untouched")
+    func anchorOnlyMovesFlatScenes() throws {
+        let flat = SceneToneAnchor(shadowPoint: 0.30, highlightPoint: 0.60, highlightFraction: 0)
+        let darkBase = try renderedLuma(0.35, anchor: nil)
+        let darkAnchored = try renderedLuma(0.35, anchor: flat)
+        #expect(darkAnchored < darkBase - 0.004,
+                "shadow side did not darken: \(darkAnchored) vs \(darkBase)")
+
+        let brightBase = try renderedLuma(0.65, anchor: nil)
+        let brightAnchored = try renderedLuma(0.65, anchor: flat)
+        #expect(brightAnchored > brightBase + 0.004,
+                "highlight side did not lift: \(brightAnchored) vs \(brightBase)")
+
+        let normal = SceneToneAnchor(shadowPoint: 0.05, highlightPoint: 0.90, highlightFraction: 0)
+        let untouched = try renderedLuma(0.35, anchor: normal)
+        #expect(abs(untouched - darkBase) < 0.001,
+                "normal scene changed: \(untouched) vs \(darkBase)")
+    }
+
+    @Test("The proxy render measures a real image's endpoints")
+    func proxyMeasurement() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format).image { context in
+            let colors = [UIColor(white: 0.12, alpha: 1).cgColor,
+                          UIColor(white: 0.88, alpha: 1).cgColor] as CFArray
+            let space = CGColorSpaceCreateDeviceGray()
+            let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0, 1])!
+            context.cgContext.drawLinearGradient(gradient,
+                                                 start: CGPoint(x: 0, y: 0),
+                                                 end: CGPoint(x: 256, y: 0),
+                                                 options: [])
+        }
+        let ci = try #require(CIImage(image: image))
+        let anchor = try #require(CCDLook.measureToneAnchor(ci))
+        #expect(anchor.shadowPoint > 0.05 && anchor.shadowPoint < 0.30,
+                "proxy shadow point \(anchor.shadowPoint)")
+        #expect(anchor.highlightPoint > 0.70 && anchor.highlightPoint < 0.95,
+                "proxy highlight point \(anchor.highlightPoint)")
+        #expect(anchor.span > 0.5, "proxy lost the scene's range: \(anchor.span)")
+    }
+
+    @Test("The preview anchor eases between measurements")
+    func blendMovesHalfway() {
+        let a = SceneToneAnchor(shadowPoint: 0.20, highlightPoint: 0.70, highlightFraction: 0)
+        let b = SceneToneAnchor(shadowPoint: 0.30, highlightPoint: 0.80, highlightFraction: 0.04)
+        let mid = a.blended(with: b, factor: 0.5)
+        #expect(abs(mid.shadowPoint - 0.25) < 1e-9)
+        #expect(abs(mid.highlightPoint - 0.75) < 1e-9)
+        #expect(abs(mid.highlightFraction - 0.02) < 1e-9)
+    }
+
+    private func renderedLuma(_ tone: CGFloat, anchor: SceneToneAnchor?) throws -> Double {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
+            UIColor(white: tone, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        let conditions = CaptureImagingConditions(toneAnchor: anchor)
+        let out = try #require(CCDLook.amber.render(image, dateStamp: false, aspectRatio: .square,
+                                                    sensor: .generic, conditions: conditions))
+        let cg = try #require(out.cgImage)
+        let data = try #require(cg.dataProvider?.data as Data?)
+        let center = (cg.height / 2) * cg.bytesPerRow + (cg.width / 2) * 4
+        let r = Double(data[center]) / 255
+        let g = Double(data[center + 1]) / 255
+        let b = Double(data[center + 2]) / 255
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+}
+
 @Suite("Highlight protection")
 struct HighlightProtectionTests {
     @Test("A white card never reaches clipping", arguments: CCDLook.allCases)

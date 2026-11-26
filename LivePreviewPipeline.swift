@@ -45,6 +45,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var balanceState = PreviewWhiteBalanceState()
     private var lastBalanceSampleTime: CFTimeInterval = 0
     private var lastMeteringTime: CFTimeInterval = 0
+    /// Refreshed on the metering cadence (0.5 s) and shared by the frames in
+    /// between, so the anchor never adds a GPU sync to every callback.
+    private var toneAnchor: SceneToneAnchor?
     private var meteringHandler: (@MainActor @Sendable (SceneMetering, String) -> Void)?
 
     override init() {
@@ -213,6 +216,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             balanceState = PreviewWhiteBalanceState()
             lastBalanceSampleTime = 0
             lastMeteringTime = 0
+            toneAnchor = nil
             lastFlashSampleTime = 0
             autoFlashActive = false
         }
@@ -231,9 +235,25 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         detectOpenHand(in: previewSource, now: now)
         let t0 = CACurrentMediaTime()
         let flash = flashStrength(for: previewSource, now: now, mode: state.flashMode)
+        // The anchor rides the existing 0.5 s metering readback: same proxy,
+        // same cadence, no extra GPU sync per callback.
+        if now - lastMeteringTime >= 0.5 {
+            lastMeteringTime = now
+            let metering = measureScene(previewSource, flashExpected: flash > 0.5)
+            if let measured = metering?.toneAnchor, let previous = toneAnchor {
+                toneAnchor = previous.blended(with: measured, factor: 0.5)
+            } else {
+                toneAnchor = metering?.toneAnchor
+            }
+            if let metering, let device = state.device, let callback = state.meteringHandler {
+                let id = device.uniqueID
+                Task { @MainActor in callback(metering, id) }
+            }
+        }
         let conditions = CaptureImagingConditions(
             iso: state.device.map { Double($0.iso) },
-            allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked
+            allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked,
+            toneAnchor: toneAnchor
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
@@ -241,13 +261,6 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             lastBalanceSampleTime = now
             _ = balanceState.update(target: conditions.allowsSceneWhiteBalance
                 ? CCDLook.sceneBlueGain(stabilizedSource) : 1, at: now)
-        }
-        if now - lastMeteringTime >= 0.5, let device = state.device,
-           let callback = state.meteringHandler,
-           let metering = measureScene(previewSource, flashExpected: flash > 0.5) {
-            lastMeteringTime = now
-            let id = device.uniqueID
-            Task { @MainActor in callback(metering, id) }
         }
         let filtered = state.look.livePreview(
             stabilizedSource,
@@ -345,7 +358,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         let count = Double(width * height)
         return SceneMetering(luminance: luminance / count,
-                             highlightFraction: highlights / count, flashExpected: flashExpected)
+                             highlightFraction: highlights / count,
+                             flashExpected: flashExpected,
+                             toneAnchor: CCDLook.toneAnchor(fromRGBA8: pixels))
     }
 
     private struct FrameConfiguration {
