@@ -189,6 +189,14 @@ struct RegionStats {
     var sumB = 0.0
     var sumLuma = 0.0
     var sumSaturation = 0.0
+    var sumChroma = 0.0
+    var neutralChromaSum = 0.0
+    var neutralCount = 0
+    var shadowChromaSum = 0.0
+    var shadowCount = 0
+    var sumCosHue = 0.0
+    var sumSinHue = 0.0
+    var hueWeightSum = 0.0
     var clipped = 0
     var black = 0
     // 0…255 histograms so medians survive without storing every pixel.
@@ -202,6 +210,14 @@ struct RegionStats {
     var meanB: Double { count > 0 ? sumB / Double(count) : 0 }
     var meanLuma: Double { count > 0 ? sumLuma / Double(count) : 0 }
     var meanSaturation: Double { count > 0 ? sumSaturation / Double(count) : 0 }
+    var meanChroma: Double { count > 0 ? sumChroma / Double(count) : 0 }
+    var neutralChroma: Double? { neutralCount > 20 ? neutralChromaSum / Double(neutralCount) : nil }
+    var shadowChroma: Double? { shadowCount > 20 ? shadowChromaSum / Double(shadowCount) : nil }
+    var meanHueDeg: Double? {
+        guard hueWeightSum > 0.1 else { return nil }
+        let angle = atan2(sumSinHue, sumCosHue) * 180.0 / .pi
+        return angle < 0 ? angle + 360.0 : angle
+    }
     var clipRatio: Double { count > 0 ? Double(clipped) / Double(count) : 0 }
     var blackRatio: Double { count > 0 ? Double(black) / Double(count) : 0 }
 
@@ -215,6 +231,34 @@ struct RegionStats {
     /// ("受光侧 161/57/24 → R/G 2.82").
     var medianRoverG: Double { medianG > 0 ? medianR / medianG : 0 }
     var medianRoverB: Double { medianB > 0 ? medianR / medianB : 0 }
+
+    /// Hue angle of the channel medians and signed offset from the 28° skin I-line.
+    var medianHueDeg: Double? {
+        Self.hsvHueDeg(r: medianR / 255.0, g: medianG / 255.0, b: medianB / 255.0)
+    }
+    var skinLineDeltaDeg: Double? {
+        guard let hue = medianHueDeg else { return nil }
+        var delta = hue - 28.0
+        if delta > 180.0 { delta -= 360.0 }
+        if delta < -180.0 { delta += 360.0 }
+        return delta
+    }
+
+    static func hsvHueDeg(r: Double, g: Double, b: Double) -> Double? {
+        let hi = max(r, g, b), lo = min(r, g, b)
+        let delta = hi - lo
+        guard delta > 1e-4 else { return nil }
+        var h: Double
+        if hi == r {
+            h = (g - b) / delta
+        } else if hi == g {
+            h = 2.0 + (b - r) / delta
+        } else {
+            h = 4.0 + (r - g) / delta
+        }
+        h *= 60.0
+        return h < 0 ? h + 360.0 : h
+    }
 
     static func median(_ histogram: [Int], count: Int) -> Double {
         guard count > 0 else { return 0 }
@@ -240,11 +284,28 @@ func measure(_ buffer: PixelBuffer, in rect: CGRect) -> RegionStats {
             let (r, g, b) = buffer.rgb(x: x, y: y)
             let maximum = max(r, g, b)
             let minimum = min(r, g, b)
+            let chroma = maximum - minimum
             let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
             stats.count += 1
             stats.sumR += r; stats.sumG += g; stats.sumB += b
             stats.sumLuma += luma
-            stats.sumSaturation += maximum == 0 ? 0 : (maximum - minimum) / maximum
+            let sat = maximum == 0 ? 0 : chroma / maximum
+            stats.sumSaturation += sat
+            stats.sumChroma += chroma
+            if sat < 0.10 && luma > 0.18 && luma < 0.85 {
+                stats.neutralChromaSum += chroma
+                stats.neutralCount += 1
+            }
+            if luma < 0.20 {
+                stats.shadowChromaSum += chroma
+                stats.shadowCount += 1
+            }
+            if chroma > 0.04, let hue = RegionStats.hsvHueDeg(r: r, g: g, b: b) {
+                let rad = hue * .pi / 180.0
+                stats.sumCosHue += cos(rad) * chroma
+                stats.sumSinHue += sin(rad) * chroma
+                stats.hueWeightSum += chroma
+            }
             stats.histogramR[Int((r * 255).rounded())] += 1
             stats.histogramG[Int((g * 255).rounded())] += 1
             stats.histogramB[Int((b * 255).rounded())] += 1
@@ -494,7 +555,8 @@ guard !rows.isEmpty else {
 var csv = """
 capture,folder,frame,role,frame_index,camera,position,mode,lens,iso,shutter,ev,kelvin,flash_state,\
 width,height,mean_r,mean_g,mean_b,skin_r_over_g,skin_r_over_b,luma_p50,mean_luma,saturation,\
-clip_ratio,black_ratio,black_floor,black_share,grain_proxy,face_found,lit_side,gate,verdict,failed_checks
+clip_ratio,black_ratio,black_floor,black_share,grain_proxy,face_found,lit_side,gate,verdict,failed_checks,\
+mean_chroma,neutral_chroma,shadow_chroma,mean_hue_deg,skin_hue_deg,skin_line_delta_deg
 
 """
 for row in rows {
@@ -534,7 +596,13 @@ for row in rows {
         row.litSide,
         gateResult?.name ?? "",
         verdict,
-        failed.joined(separator: " | ")
+        failed.joined(separator: " | "),
+        fmt(row.full.meanChroma),
+        row.full.neutralChroma.map { fmt($0) } ?? "",
+        row.full.shadowChroma.map { fmt($0) } ?? "",
+        row.full.meanHueDeg.map { fmt($0, 1) } ?? "",
+        row.face?.medianHueDeg.map { fmt($0, 1) } ?? "",
+        row.face?.skinLineDeltaDeg.map { fmt($0, 1) } ?? ""
     ]
     csv += fields.joined(separator: ",") + "\n"
 }
@@ -553,16 +621,23 @@ if !options.quiet {
     let cameraCache = Dictionary(grouping: rows, by: { $0.capture.manifest.camera })
     out += "# Originals report\n\n"
     out += "\(captures.count) captures · \(rows.count) frames · \(cameraCache.count) bodies\n\n"
-    out += "| capture | frame | role | body | skin R/G | skin R/B | black floor | clip | verdict |\n"
-    out += "|---|---|---|---|---:|---:|---:|---:|---|\n"
+    out += "| capture | frame | role | body | skin R/G | skin hue (Δ28°) | neuC | black floor | clip | verdict |\n"
+    out += "|---|---|---|---|---:|---:|---:|---:|---:|---|\n"
     for row in rows {
         let gateResult = gate(for: row)
         let failed = gateResult?.failed ?? []
         let verdict = gateResult == nil ? "—" : (failed.isEmpty ? "PASS" : "FAIL: " + failed.joined(separator: "; "))
+        let skinHueText: String
+        if let hue = row.face?.medianHueDeg, let delta = row.face?.skinLineDeltaDeg {
+            skinHueText = String(format: "%.1f° (%+.1f°)", hue, delta)
+        } else {
+            skinHueText = "—"
+        }
         out += "| \(row.capture.folder.lastPathComponent) | \(row.frame.fileName) | \(row.frame.role) "
         out += "| \(row.capture.manifest.camera.replacingOccurrences(of: "POCKET ", with: "")) "
         out += "| \(row.face.map { fmt($0.medianRoverG, 2) } ?? "—") "
-        out += "| \(row.face.map { fmt($0.medianRoverB, 2) } ?? "—") "
+        out += "| \(skinHueText) "
+        out += "| \(row.full.neutralChroma.map { fmt($0, 3) } ?? "—") "
         let floorText = row.blackShare > 0 ? "\(row.blackLevel) (\(fmt(row.blackShare * 100, 1))%)" : "—"
         out += "| \(floorText) "
         out += "| \(fmt(row.full.clipRatio * 100, 1))% | \(verdict) |\n"

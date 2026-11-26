@@ -36,6 +36,26 @@ GATES = {
 }
 
 
+def circular_hue_deg(r, g, b):
+    hi = np.maximum(np.maximum(r, g), b)
+    lo = np.minimum(np.minimum(r, g), b)
+    delta = hi - lo
+    valid = delta > 1e-4
+    if not np.any(valid):
+        return float("nan")
+    rv, gv, bv, hiv, dv = r[valid], g[valid], b[valid], hi[valid], delta[valid]
+    h = np.empty_like(dv)
+    rm = hiv == rv
+    gm = (~rm) & (hiv == gv)
+    bm = (~rm) & (~gm)
+    h[rm] = (gv[rm] - bv[rm]) / dv[rm]
+    h[gm] = 2.0 + (bv[gm] - rv[gm]) / dv[gm]
+    h[bm] = 4.0 + (rv[bm] - gv[bm]) / dv[bm]
+    rad = np.deg2rad((h * 60.0) % 360.0)
+    angle = np.rad2deg(np.arctan2(np.sum(np.sin(rad) * dv), np.sum(np.cos(rad) * dv)))
+    return float(angle % 360.0)
+
+
 def measure(path):
     image = Image.open(path).convert("RGB")
     image.thumbnail((1600, 1600), Image.LANCZOS)
@@ -43,19 +63,29 @@ def measure(path):
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
     high, low = rgb.max(axis=2), rgb.min(axis=2)
-    sat = np.where(high > 0, (high - low) / np.maximum(high, 1e-6), 0)
+    chroma = high - low
+    sat = np.where(high > 0, chroma / np.maximum(high, 1e-6), 0)
     neutral = (sat < 0.10) & (luma > 0.18) & (luma < 0.85)
+    shadow = luma < 0.20
     top = slice(0, int(rgb.shape[0] * 0.25))
     sky = (b[top] > r[top] + 0.05) & (luma[top] > 0.35)
+    p05, p995 = np.percentile(luma, [0.5, 99.5])
     return {
         "luma": float(luma.mean()),
+        "span": float(max(0.0, p995 - p05)),
         "clip": float((high * 255 >= 250).mean() * 100),
         "blk4": float((luma < 0.04).mean() * 100),
         "sat": float(sat.mean()),
         "neutral_rb": (float(r[neutral].mean() / max(b[neutral].mean(), 1e-6))
                        if neutral.sum() > 2000 else float("nan")),
+        "neutral_chroma": (float(chroma[neutral].mean())
+                           if neutral.sum() > 2000 else float("nan")),
+        "shadow_chroma": (float(chroma[shadow].mean())
+                          if shadow.sum() > 500 else float("nan")),
         "sky_gb": (float(g[top][sky].mean() / max(b[top][sky].mean(), 1e-6))
                    if sky.sum() > 1000 else float("nan")),
+        "sky_hue": (circular_hue_deg(r[top][sky], g[top][sky], b[top][sky])
+                    if sky.sum() > 1000 else float("nan")),
     }
 
 
@@ -98,8 +128,8 @@ def main():
         raise SystemExit(f"no images in {args.folder}")
 
     failures = 0
-    print(f"{'file':16s}{'look':5s}{'luma':>6s}{'clip%':>7s}{'blk4%':>7s}"
-          f"{'sat':>6s}{'neuR/B':>7s}{'skinR/G':>8s}   verdict")
+    print(f"{'file':16s}{'look':5s}{'luma':>6s}{'span':>6s}{'clip%':>7s}{'blk4%':>7s}"
+          f"{'sat':>6s}{'neuR/B':>7s}{'neuC':>6s}{'shdC':>6s}{'skyH°':>7s}{'skinR/G':>8s}   verdict")
     for name in names:
         look = labels.get(name, "?")
         m = measure(os.path.join(args.folder, name))
@@ -113,8 +143,9 @@ def main():
                 if not check(value, band):
                     failed.append(key)
         failures += 1 if failed else 0
-        print(f"{name:16s}{look:5s}{m['luma']:6.3f}{m['clip']:7.2f}{m['blk4']:7.1f}"
-              f"{m['sat']:6.3f}{m['neutral_rb']:7.2f}{skin:8.2f}   "
+        print(f"{name:16s}{look:5s}{m['luma']:6.3f}{m['span']:6.3f}{m['clip']:7.2f}{m['blk4']:7.1f}"
+              f"{m['sat']:6.3f}{m['neutral_rb']:7.2f}{m['neutral_chroma']:6.3f}"
+              f"{m['shadow_chroma']:6.3f}{m['sky_hue']:7.1f}{skin:8.2f}   "
               f"{'PASS' if not failed else 'fail: ' + ', '.join(failed)}")
 
     print("\ngate bands: A7 clip 0.5–2.5% sat 0.24–0.42 skin 1.15–1.35 · "
