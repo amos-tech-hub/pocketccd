@@ -112,82 +112,11 @@ struct PocketRollView: View {
                         .foregroundStyle(CameraTheme.accent)
                 }
 
-                HStack(alignment: .center, spacing: 6) {
-                    Text(verbatim: subtitle)
-                        .pocketFont(8, weight: .bold, design: .monospaced)
-                        .tracking(1.6)
-                        .foregroundStyle(CameraTheme.muted)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    if !entries.isEmpty {
-                        if isSelecting {
-                            let allSelected = selectedIDs.count == entries.count
-                            Button {
-                                if allSelected {
-                                    selectedIDs.removeAll()
-                                } else {
-                                    selectedIDs = Set(entries.map(\.id))
-                                }
-                            } label: {
-                                Text(allSelected ? "NONE" : "ALL")
-                                    .pocketFont(8, weight: .bold, design: .monospaced)
-                                    .tracking(1.2)
-                                    .foregroundStyle(CameraTheme.accent)
-                                    .padding(.horizontal, 9)
-                                    .frame(height: 30)
-                                    .overlay { Rectangle().stroke(CameraTheme.accent.opacity(0.6), lineWidth: 1) }
-                                    .frame(height: CameraTheme.hit)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        Button {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                if isSelecting {
-                                    isSelecting = false
-                                    selectedIDs.removeAll()
-                                } else {
-                                    isSelecting = true
-                                }
-                            }
-                        } label: {
-                            Text(isSelecting ? "CANCEL" : "SELECT")
-                                .pocketFont(8, weight: .bold, design: .monospaced)
-                                .tracking(1.2)
-                                .foregroundStyle(isSelecting ? CameraTheme.ink : CameraTheme.muted)
-                                .padding(.horizontal, 9)
-                                .frame(height: 30)
-                                .overlay { Rectangle().stroke(isSelecting ? CameraTheme.ink.opacity(0.55) : CameraTheme.line, lineWidth: 1) }
-                                .frame(height: CameraTheme.hit)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(isSelecting ? "Cancel selection" : "Select photos")
-                    }
-
-                    if !isSelecting {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.16)) { showActions = true }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "ellipsis")
-                                    .pocketFont(11, weight: .bold)
-                                Text("MORE")
-                                    .pocketFont(8, weight: .bold, design: .monospaced)
-                                    .tracking(1.2)
-                            }
-                            .foregroundStyle(CameraTheme.muted)
-                            .padding(.horizontal, 9)
-                            .frame(height: 30)
-                            .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
-                            .frame(height: CameraTheme.hit)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("More roll actions")
-                    }
-                }
+                Text(verbatim: subtitle)
+                    .pocketFont(8, weight: .bold, design: .monospaced)
+                    .tracking(1.6)
+                    .foregroundStyle(CameraTheme.muted)
+                    .lineLimit(1)
 
                 rollGrid
 
@@ -279,11 +208,17 @@ struct PocketRollView: View {
         }
         .tint(CameraTheme.accent)
         .sheet(item: $sharePayload) { payload in
-            ActivityShareSheet(items: payload.items, onComplete: { _ in
+            ActivityShareSheet(items: payload.items, onComplete: { completed in
                 for case let url as URL in payload.items where url.pathExtension == "pocketccdbackup" {
                     try? FileManager.default.removeItem(at: url)
                 }
                 sharePayload = nil
+                if completed && isSelecting {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        isSelecting = false
+                        selectedIDs.removeAll()
+                    }
+                }
             })
         }
         .fullScreenCover(item: $previewEntry) { entry in
@@ -396,7 +331,104 @@ struct PocketRollView: View {
                     .transition(.opacity)
             }
         }
-        .safeAreaInset(edge: .top) { PocketDismissBar(label: "CLOSE") }
+        .safeAreaInset(edge: .top, spacing: 0) { rollTopBar }
+    }
+
+    /// Pinned header bar so multi-select (`SELECT` / `ALL` / `CANCEL`) and
+    /// `MORE` stay reachable without scrolling back to the top of a full roll.
+    private var rollTopBar: some View {
+        HStack(spacing: 6) {
+            Button {
+                dismiss()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "xmark")
+                        .pocketFont(11, weight: .bold)
+                    Text("CLOSE")
+                        .pocketFont(8.5, weight: .bold, design: .monospaced)
+                        .tracking(1.4)
+                }
+                .foregroundStyle(CameraTheme.ink)
+                .padding(.horizontal, 4)
+                .frame(height: CameraTheme.hit)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Spacer(minLength: 8)
+
+            if !entries.isEmpty {
+                if isSelecting {
+                    let allSelected = selectedIDs.count == entries.count
+                    Button {
+                        if allSelected {
+                            selectedIDs.removeAll()
+                        } else {
+                            selectedIDs = Set(entries.map(\.id))
+                        }
+                    } label: {
+                        Text(allSelected ? "NONE" : "ALL")
+                            .pocketFont(8, weight: .bold, design: .monospaced)
+                            .tracking(1.2)
+                            .foregroundStyle(CameraTheme.accent)
+                            .padding(.horizontal, 9)
+                            .frame(height: 30)
+                            .overlay { Rectangle().stroke(CameraTheme.accent.opacity(0.6), lineWidth: 1) }
+                            .frame(height: CameraTheme.hit)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        if isSelecting {
+                            isSelecting = false
+                            selectedIDs.removeAll()
+                        } else {
+                            isSelecting = true
+                        }
+                    }
+                } label: {
+                    Text(isSelecting ? "CANCEL" : "SELECT")
+                        .pocketFont(8, weight: .bold, design: .monospaced)
+                        .tracking(1.2)
+                        .foregroundStyle(isSelecting ? CameraTheme.ink : CameraTheme.muted)
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .overlay { Rectangle().stroke(isSelecting ? CameraTheme.ink.opacity(0.55) : CameraTheme.line, lineWidth: 1) }
+                        .frame(height: CameraTheme.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isSelecting ? "Cancel selection" : "Select photos")
+            }
+
+            if !isSelecting {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) { showActions = true }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "ellipsis")
+                            .pocketFont(11, weight: .bold)
+                        Text("MORE")
+                            .pocketFont(8, weight: .bold, design: .monospaced)
+                            .tracking(1.2)
+                    }
+                    .foregroundStyle(CameraTheme.muted)
+                    .padding(.horizontal, 9)
+                    .frame(height: 30)
+                    .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+                    .frame(height: CameraTheme.hit)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More roll actions")
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(CameraTheme.background)
+        .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
     }
 
     private func rollActionButton(_ title: LocalizedStringResource, busy: Bool = false, action: @escaping () -> Void) -> some View {
@@ -442,29 +474,54 @@ struct PocketRollView: View {
                 }
                 .padding(.top, 4)
 
-                Button {
-                    saveSelectedToPhotos()
-                } label: {
-                    HStack(spacing: 6) {
-                        if isSavingSelected {
-                            ProgressView().controlSize(.mini).tint(.black)
-                        } else {
-                            Image(systemName: "square.and.arrow.down")
-                                .pocketFont(12, weight: .bold)
+                HStack(spacing: 8) {
+                    Button {
+                        saveSelectedToPhotos()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isSavingSelected {
+                                ProgressView().controlSize(.mini).tint(.black)
+                            } else {
+                                Image(systemName: "square.and.arrow.down")
+                                    .pocketFont(12, weight: .bold)
+                            }
+                            Text("SAVE TO PHOTOS")
+                                .pocketFont(8.5, weight: .bold, design: .monospaced)
+                                .tracking(1.2)
+                                .lineLimit(1)
                         }
-                        Text(selectedIDs.isEmpty
-                            ? String(localized: "SAVE TO PHOTOS")
-                            : String(localized: "SAVE TO PHOTOS (\(selectedIDs.count))"))
-                            .pocketFont(8.5, weight: .bold, design: .monospaced)
-                            .tracking(1.4)
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: CameraTheme.control + 6)
+                        .background(selectedIDs.isEmpty ? CameraTheme.muted.opacity(0.45) : CameraTheme.accent)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: CameraTheme.control + 6)
-                    .background(selectedIDs.isEmpty ? CameraTheme.muted.opacity(0.45) : CameraTheme.accent)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .disabled(selectedIDs.isEmpty || isSavingSelected)
+
+                    Button {
+                        shareSelectedPhotos()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.up")
+                                .pocketFont(12, weight: .bold)
+                            Text("SHARE")
+                                .pocketFont(8.5, weight: .bold, design: .monospaced)
+                                .tracking(1.2)
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(selectedIDs.isEmpty ? CameraTheme.muted.opacity(0.55) : CameraTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: CameraTheme.control + 6)
+                        .overlay {
+                            Rectangle().stroke(
+                                selectedIDs.isEmpty ? CameraTheme.line.opacity(0.6) : CameraTheme.ink.opacity(0.55),
+                                lineWidth: 1
+                            )
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(selectedIDs.isEmpty || isSavingSelected)
                 }
-                .buttonStyle(.plain)
-                .disabled(selectedIDs.isEmpty || isSavingSelected)
             } else {
                 HStack(alignment: .center, spacing: 10) {
                     Text(verbatim: entries.count == 1
@@ -632,6 +689,15 @@ struct PocketRollView: View {
             }
             isBuildingDay = false
         }
+    }
+
+    private func shareSelectedPhotos() {
+        let targets = entries.filter { selectedIDs.contains($0.id) }
+        let urls = targets
+            .map { store.thumbnailURL(for: $0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !urls.isEmpty else { return }
+        sharePayload = RollSharePayload(items: urls)
     }
 
     private func saveSelectedToPhotos() {
