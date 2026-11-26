@@ -773,7 +773,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     static func prewarmCubes() {
         for look in allCases {
             _ = cameraCharacterCube(for: look, daylight: false)
-            _ = shoulderCube(white: CGFloat(look.whiteClamp))
+            _ = shoulderCube(white: look.whiteClamp, chromaRolloff: look.highlightChromaRolloff)
         }
         _ = cameraCharacterCube(for: .glow, daylight: true)
     }
@@ -1125,29 +1125,82 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     nonisolated(unsafe) private static var shoulderCubes: [String: Data] = [:]
     private static let shoulderLock = NSLock()
 
-    private static func shoulderCube(white: CGFloat) -> Data {
-        let key = String(format: "%.3f", Double(white))
+    /// How strongly saturated highlights converge toward the look's white point
+    /// inside the top 28% shoulder. Crisp CCD/flash bodies release more chroma
+    /// so red clothes and bright skies do not posterise; film/glow bodies retain
+    /// a creamy tint; N2 stays minimal so sodium streetlamps keep their amber core.
+    var highlightChromaRolloff: Float {
+        switch self {
+        case .chrome, .party: 0.28
+        case .amber, .negative, .medium, .glow: 0.18
+        case .night: 0.08
+        case .mono: 0.0
+        }
+    }
+
+    /// Maps one linear-RGB triplet through the highlight shoulder while holding
+    /// linear hue ratios constant and easing excess chroma toward `peakOut`.
+    ///
+    /// Applying the 1D shoulder curve to R, G and B independently twisted bright
+    /// golden-orange toward lemon yellow and deep sky toward cyan whenever two
+    /// channels entered the knee at different rates, and left single-channel
+    /// primaries pinned as flat colour blobs. Scaling by `peakOut / peak` and
+    /// interpolating straight toward `(peakOut, peakOut, peakOut)` keeps
+    /// `(R - G) / (G - B)` invariant and restores tonal modulation inside hot
+    /// primaries without ever crossing `white`.
+    static func shoulderPixel(
+        red r: Float,
+        green g: Float,
+        blue b: Float,
+        white w: Float,
+        chromaRolloff: Float
+    ) -> (Float, Float, Float) {
+        let knee: Float = 0.72
+        let peak = max(r, max(g, b))
+        let u = peak / max(w, 0.0001)
+        if u <= knee { return (r, g, b) }
+
+        let delta = 1.0 - knee
+        let t = min(max((u - knee) / delta, 0), 1)
+        // g(t) = t * (1 + t - t^2) ensures g'(0) = 1 (C1 continuity at the knee)
+        // and g'(1) = 0 (smooth horizontal roll-off at the white point).
+        let gCurve = t * (1.0 + t - t * t)
+        let peakOut = w * (knee + delta * gCurve)
+        let scale = peakOut / max(peak, 0.0001)
+        let r1 = r * scale
+        let g1 = g * scale
+        let b1 = b * scale
+
+        guard chromaRolloff > 0 else { return (r1, g1, b1) }
+
+        // Sunlit skin sits in a narrow r > g > b band with substantial blue
+        // floor (unlike neon red/orange where b/r < 0.15). Damp chroma rolloff
+        // there so bright foreheads stay peach-cream rather than chalky white.
+        let span = r - b
+        let greenPos = span > 0.02 ? (r - g) / span : 0
+        let blueFloor = r > 0.05 ? b / r : 0
+        let skinShield = smoothstep(0.04, 0.12, r - g)
+            * smoothstep(0.02, 0.08, g - b)
+            * smoothstep(0.35, 0.52, greenPos)
+            * (1 - smoothstep(0.75, 0.90, greenPos))
+            * smoothstep(0.22, 0.36, blueFloor)
+        let desat = chromaRolloff * (t * t) * (1 - 0.60 * skinShield)
+
+        return (
+            r1 + (peakOut - r1) * desat,
+            g1 + (peakOut - g1) * desat,
+            b1 + (peakOut - b1) * desat
+        )
+    }
+
+    static func shoulderCube(white: CGFloat, chromaRolloff: Float = 0.18) -> Data {
+        let key = String(format: "%.3f-%.2f", Double(white), Double(chromaRolloff))
         shoulderLock.lock()
         defer { shoulderLock.unlock() }
         if let cached = shoulderCubes[key] { return cached }
 
         let dimension = 32
-        // Roll off smoothly in the top 28% so bright speculars (neon signs,
-        // headlights, catchlights) sparkle cleanly before easing into whiteClamp.
-        let knee = 0.72
-        func shoulder(_ x: Float) -> Float {
-            let w = Float(white)
-            let u = x / w
-            if u <= Float(knee) { return x }
-            let k = Float(knee)
-            let delta = 1.0 - k
-            let t = min(max((u - k) / delta, 0), 1)
-            // g(t) = t * (1 + t - t^2) ensures g'(0) = 1 (matching linear slope with C1 continuity)
-            // and g'(1) = 0 (smooth horizontal roll-off at the white clamp point)
-            let g = t * (1.0 + t - t * t)
-            return w * (k + delta * g)
-        }
-
+        let w = Float(white)
         var values = [Float]()
         values.reserveCapacity(dimension * dimension * dimension * 4)
         for blueIndex in 0..<dimension {
@@ -1156,9 +1209,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     let r = Float(redIndex) / Float(dimension - 1)
                     let g = Float(greenIndex) / Float(dimension - 1)
                     let b = Float(blueIndex) / Float(dimension - 1)
-                    values.append(shoulder(r))
-                    values.append(shoulder(g))
-                    values.append(shoulder(b))
+                    let (ro, go, bo) = shoulderPixel(red: r, green: g, blue: b,
+                                                     white: w, chromaRolloff: chromaRolloff)
+                    values.append(ro)
+                    values.append(go)
+                    values.append(bo)
                     values.append(1)
                 }
             }
@@ -1784,7 +1839,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // runs just before it and compresses into that same white point.
         let shouldered = effects.contains(.shoulder) ? composited.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": 32,
-            "inputCubeData": Self.shoulderCube(white: whiteClamp)
+            "inputCubeData": Self.shoulderCube(white: whiteClamp, chromaRolloff: highlightChromaRolloff)
         ]) : composited
         let finalImage = self == .mono ? Self.monochrome(shouldered) : shouldered
         return finalImage

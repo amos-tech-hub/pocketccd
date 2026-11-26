@@ -595,6 +595,52 @@ struct HighlightProtectionTests {
         print("PEAK \(look.shortName) \(peak) center=\(pixels[center]),\(pixels[center+1]),\(pixels[center+2]) size=\(cgImage.width)x\(cgImage.height)")
         #expect(peak <= 252, "\(look.shortName) produced \(peak) on a white card")
     }
+
+    @Test("Highlight shoulder preserves hue instead of twisting warm and sky highlights")
+    func shoulderPreservesLinearHue() {
+        // Two channels above the 0.72 knee: per-channel rolloff used to twist
+        // golden-orange toward lemon yellow and sky-blue toward cyan.
+        let warmIn: (Float, Float, Float) = (0.96, 0.82, 0.12)
+        let warmRatioBefore = (warmIn.0 - warmIn.1) / (warmIn.1 - warmIn.2)
+        let warmOut = CCDLook.shoulderPixel(red: warmIn.0, green: warmIn.1, blue: warmIn.2,
+                                            white: 0.968, chromaRolloff: 0.28)
+        let warmRatioAfter = (warmOut.0 - warmOut.1) / (warmOut.1 - warmOut.2)
+        #expect(abs(warmRatioAfter - warmRatioBefore) < 0.001,
+                "warm highlight hue twisted: \(warmRatioBefore) → \(warmRatioAfter)")
+
+        let skyIn: (Float, Float, Float) = (0.20, 0.80, 0.96)
+        let skyRatioBefore = (skyIn.2 - skyIn.1) / (skyIn.1 - skyIn.0)
+        let skyOut = CCDLook.shoulderPixel(red: skyIn.0, green: skyIn.1, blue: skyIn.2,
+                                           white: 0.968, chromaRolloff: 0.28)
+        let skyRatioAfter = (skyOut.2 - skyOut.1) / (skyOut.1 - skyOut.0)
+        #expect(abs(skyRatioAfter - skyRatioBefore) < 0.001,
+                "sky highlight hue twisted: \(skyRatioBefore) → \(skyRatioAfter)")
+    }
+
+    @Test("Saturated highlight primaries converge toward white while sunlit skin keeps warmth")
+    func shoulderCompressesPrimaryChromaAndShieldsSkin() {
+        // A hot red fold at the ceiling lifts its secondary channels so it rolls
+        // off cleanly instead of posterising, yet never crosses the white point.
+        let redOut = CCDLook.shoulderPixel(red: 0.968, green: 0.08, blue: 0.06,
+                                           white: 0.968, chromaRolloff: 0.28)
+        #expect(redOut.0 <= 0.9681)
+        #expect(redOut.1 > 0.25, "red highlight did not roll chroma off toward white: g=\(redOut.1)")
+
+        // At the same peak, sunlit skin keeps more of its native chroma than a
+        // pure primary so bright foreheads stay peach-cream rather than chalky.
+        let skinIn: (Float, Float, Float) = (0.95, 0.58, 0.38)
+        let skinOut = CCDLook.shoulderPixel(red: skinIn.0, green: skinIn.1, blue: skinIn.2,
+                                            white: 0.968, chromaRolloff: 0.28)
+        let skinRetention = (skinOut.0 - skinOut.2) / (skinIn.0 - skinIn.2)
+        let redRetention = (redOut.0 - redOut.2) / (0.968 - 0.06)
+        #expect(skinRetention > redRetention + 0.10,
+                "skin highlight lost as much chroma as a primary: skin=\(skinRetention) red=\(redRetention)")
+
+        // Below the 0.72 knee, every colour is bit-identical.
+        let mid = CCDLook.shoulderPixel(red: 0.55, green: 0.35, blue: 0.20,
+                                        white: 0.968, chromaRolloff: 0.28)
+        #expect(mid.0 == 0.55 && mid.1 == 0.35 && mid.2 == 0.20)
+    }
 }
 
 @Suite("Daylight cast")
