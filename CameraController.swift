@@ -1585,6 +1585,13 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         let captured = (decoded ?? encoded.flatMap { UIImage(data: $0)?.withOrientationBakedIn() }).map {
             CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
         }
+        #if DEBUG
+        // The look gates on scene EV; printing it here is the cheapest way to
+        // tell a stale build from a stalled metering path when a daylight
+        // re-shoot lands without the expected tone shift.
+        let conditions = PhotoFrameMetadata(photo.metadata).imagingConditions
+        print("[PocketCCD] ev100=\(conditions.ev100.map { String(format: "%.1f", $0) } ?? "nil") iso=\(conditions.iso.map { String(format: "%.0f", $0) } ?? "nil")")
+        #endif
         let uniqueID = photo.resolvedSettings.uniqueID
         Task { @MainActor in
             if sequencePending.remove(uniqueID) != nil {
