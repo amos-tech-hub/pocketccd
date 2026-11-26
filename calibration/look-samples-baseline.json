@@ -1,0 +1,13 @@
+{
+ "source": "pictures/1126",
+ "bodies": {
+  "P3": {
+   "L_mean": 53.61,
+   "L_std": 26.28,
+   "midtone_micro": 13.79,
+   "below_8": 0.0,
+   "above_246": 1.19,
+   "p99_9": 250.75
+  }
+ }
+}
