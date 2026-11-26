@@ -2146,16 +2146,17 @@ struct LookCalibrationTests {
 
     @Test("A8's shadow knee actually moves with the strength that names it")
     func partyKneeFollowsStrength() {
-        // At the old 1.18 the knee drove anything below linear 0.0245 to black;
-        // 1.12 keeps a sliver of shadow detail there.
-        #expect(CCDLook.lumaTarget(luminance: 0.02, strength: 1.18) == 0)
-        #expect(CCDLook.lumaTarget(luminance: 0.02, strength: 1.12) > 0.0005)
+        // `lumaTarget` now takes perceptual sRGB (pivot 0.46), not linear
+        // values. 0.06 is the tone where 1.18 still crushes to black and 1.12
+        // keeps a sliver of shadow detail.
+        #expect(CCDLook.lumaTarget(luminance: 0.06, strength: 1.18) == 0)
+        #expect(CCDLook.lumaTarget(luminance: 0.06, strength: 1.12) > 0.0005)
     }
 
     @Test("A8 midtones are not flattened by the softer knee")
     func partyMidtonesSurvive() {
         let mid = CCDLook.lumaTarget(luminance: 0.5, strength: 1.12)
-        #expect(abs(mid - 0.5384) < 0.01)
+        #expect(abs(mid - 0.5048) < 0.01)
         #expect(CCDLook.lumaTarget(luminance: 1.0, strength: 1.12) == 1.0)
     }
 }

@@ -262,9 +262,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// A bounded luminance trim preserves channel ratios and visible shadows.
     /// The default keeps the existing contrast curve for the other looks.
+    /// `luminance` is **perceptual sRGB**, not linear: the pivot has to sit at
+    /// the tone the eye reads as middle, not at the tone that is middle in
+    /// light energy. The old 0.18 sat in linear space, where it is sRGB 0.46 -
+    /// so everything the eye called "shadow" was multiplied down and clamped
+    /// into black (a 23/255 shadow came out 0).
     static func lumaTarget(luminance: Double, strength: Double,
                            brightness: Double = 0, minimumGain: Double = 0) -> Double {
-        let pivot = 0.18
+        let pivot = 0.46
         return min(max(pivot + (luminance - pivot) * strength + brightness,
                        luminance * minimumGain), 1)
     }
@@ -288,13 +293,18 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 let green = Float(greenIndex) / Float(dimension - 1)
                 for redIndex in 0..<dimension {
                     let red = Float(redIndex) / Float(dimension - 1)
-                    let luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722
+                    // Contrast in perceptual sRGB, then back to the linear
+                    // working space the cube is sampled in.
+                    let sr = linearToSRGB(red)
+                    let sg = linearToSRGB(green)
+                    let sb = linearToSRGB(blue)
+                    let luminance = sr * 0.2126 + sg * 0.7152 + sb * 0.0722
                     let target = Float(lumaTarget(luminance: Double(luminance),
                                                  strength: strength, brightness: brightness, minimumGain: minimumGain))
-                    let gain = luminance > 0.0005 ? target / luminance : 0
-                    values.append(min(max(red * gain, 0), 1))
-                    values.append(min(max(green * gain, 0), 1))
-                    values.append(min(max(blue * gain, 0), 1))
+                    let gain = luminance > 0.002 ? target / luminance : 1
+                    values.append(srgbToLinear(min(max(sr * gain, 0), 1)))
+                    values.append(srgbToLinear(min(max(sg * gain, 0), 1)))
+                    values.append(srgbToLinear(min(max(sb * gain, 0), 1)))
                     values.append(1)
                 }
             }
