@@ -450,6 +450,30 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         return t * t * (3 - 2 * t)
     }
 
+    /// Cyan-teal water sits between the sky and foliage gates: the sky gate
+    /// needs blue to dominate green, the foliage gate needs green to dominate
+    /// blue, and a lake at g ≈ b trips neither. Requiring blue over red keeps
+    /// a green leaf out, and the g/b balance keeps a pure blue sky out.
+    ///
+    /// Internal rather than private so the selectivity of the gate is testable
+    /// without rendering a frame through the whole grading chain.
+    static func tealGate(red r: Float, green g: Float, blue b: Float, luma: Float) -> Float {
+        smoothstep(0.03, 0.14, min(g, b) - r)
+            * smoothstep(0.10, 0.22, b - r)
+            * (1 - smoothstep(0.10, 0.28, abs(b - g)))
+            * smoothstep(0.15, 0.55, luma)
+    }
+
+    /// Magenta (r ≈ b > g) is the complement of foliage and falls outside the
+    /// warm gate, which requires green over blue. It is deliberately not
+    /// luma-gated: mixed light leaves magenta in shadows, and the shadow
+    /// weight at the call site already limits where it applies.
+    static func magentaGate(red r: Float, green g: Float, blue b: Float) -> Float {
+        smoothstep(0.02, 0.14, min(r, b) - g)
+            * (1 - smoothstep(0.10, 0.28, abs(r - b)))
+            * smoothstep(0.06, 0.20, max(r, max(g, b)) - min(r, min(g, b)))
+    }
+
     /// A7/A8's global saturation amplified already-warm skin into orange in
     /// the 1121 shop originals. Limit the extra saturation in warm midtones,
     /// while blue clothing, foliage and blue-free warm lights keep the recipe.
@@ -900,6 +924,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     let skyGate = smoothstep(0.03, 0.18, sb - max(sr, sg)) * smoothstep(0.18, 0.55, y1)
                     let foliageGate = smoothstep(0.03, 0.16, sg - max(sr, sb))
                     let warmGate = smoothstep(0.04, 0.20, sr - sb) * smoothstep(0.01, 0.12, sg - sb)
+                    // The two families the six-hue wheel leaves uncovered:
+                    // cyan-teal (between sky and foliage) and magenta (opposite
+                    // foliage, outside warm). Kept as gates so a look can clean
+                    // one hue without touching the other five.
+                    let teal = Self.tealGate(red: sr, green: sg, blue: sb, luma: y1)
+                    let magenta = Self.magentaGate(red: sr, green: sg, blue: sb)
 
                     switch look {
                     case .amber:
@@ -934,6 +964,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                         sr += -(shadowW * 0.018 + highW * 0.008) + redGate * 0.028
                         sg += shadowW * 0.006 + highW * 0.004 + redGate * 0.014
                         sb += shadowW * 0.032 + highW * 0.018 - redGate * 0.044
+                        // Mixed light leaves magenta in the darks; C1's identity
+                        // is clean cobalt-cyan shadows, so pull the magenta axis
+                        // back toward the shadow luma rather than flattening the
+                        // whole frame's saturation.
+                        let magentaShadow = magenta * shadowW * 0.10
+                        sr = sr + (y1 - sr) * magentaShadow
+                        sg = sg + (y1 - sg) * magentaShadow
+                        sb = sb + (y1 - sb) * magentaShadow
                         // Punchy cobalt skies & crisp foliage
                         sb += skyGate * 0.034 + foliageGate * 0.014
                         sg += skyGate * 0.016
@@ -965,6 +1003,13 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                         sr -= foliageGate * 0.034
                         sg += foliageGate * 0.024 + skyGate * 0.056
                         sb += foliageGate * 0.042
+                        // Lake water reads as cyan-teal (g ≈ b > r), which the
+                        // sky and foliage gates both miss. Pull red out — the
+                        // complement of cyan — instead of adding blue, which
+                        // would violet the water and lift it off the scene.
+                        sr -= teal * 0.022
+                        sg += teal * 0.004
+                        sb += teal * 0.008
 
                     case .medium:
                         // Calibrated to Hasselblad X2D 100C ISO 100 HNCS:

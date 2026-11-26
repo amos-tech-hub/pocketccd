@@ -425,6 +425,42 @@ struct DateStampRenderingTests {
     }
 }
 
+@Suite("Colour gate selectivity")
+struct ColourGateTests {
+    // The six-hue wheel leaves cyan-teal and magenta uncovered by the older
+    // sky/foliage/warm gates. A gate that fires on the wrong family is a
+    // colour bug no tone test can see, so each gate is pinned here directly.
+    @Test("Teal gate catches water but not blue sky, foliage or grey")
+    func tealOnlySelectsWater() {
+        let water = CCDLook.tealGate(red: 0.10, green: 0.62, blue: 0.66, luma: 0.55)
+        #expect(water > 0.95, "teal water missed: \(water)")
+
+        let sky = CCDLook.tealGate(red: 0.20, green: 0.45, blue: 0.90, luma: 0.50)
+        #expect(sky < 0.001, "blue sky leaked into the teal gate: \(sky)")
+
+        let leaf = CCDLook.tealGate(red: 0.20, green: 0.70, blue: 0.25, luma: 0.55)
+        #expect(leaf < 0.001, "green leaf leaked into the teal gate: \(leaf)")
+
+        let grey = CCDLook.tealGate(red: 0.5, green: 0.5, blue: 0.5, luma: 0.5)
+        #expect(grey < 0.001, "neutral grey triggered the teal gate: \(grey)")
+    }
+
+    @Test("Magenta gate catches violet casts but not skin, grey or red")
+    func magentaOnlySelectsCasts() {
+        let violet = CCDLook.magentaGate(red: 0.30, green: 0.10, blue: 0.40)
+        #expect(violet > 0.95, "violet cast missed: \(violet)")
+
+        let skin = CCDLook.magentaGate(red: 0.62, green: 0.42, blue: 0.35)
+        #expect(skin < 0.001, "warm skin leaked into the magenta gate: \(skin)")
+
+        let grey = CCDLook.magentaGate(red: 0.5, green: 0.5, blue: 0.5)
+        #expect(grey < 0.001, "neutral grey triggered the magenta gate: \(grey)")
+
+        let red = CCDLook.magentaGate(red: 0.90, green: 0.20, blue: 0.15)
+        #expect(red < 0.001, "red subject leaked into the magenta gate: \(red)")
+    }
+}
+
 @Suite("Highlight protection")
 struct HighlightProtectionTests {
     @Test("A white card never reaches clipping", arguments: CCDLook.allCases)
