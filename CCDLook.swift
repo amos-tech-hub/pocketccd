@@ -2153,9 +2153,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// sharpening while keeping eyes, hair, and structural edges crisp.
     private var noiseReduction: Double {
         switch self { case .amber: 0.032; case .party: 0.024; case .chrome: 0.014; case .night: 0.038
-        case .negative: 0.034
+        case .negative: 0.024
         case .medium: 0.018
-        case .glow: 0.036
+        case .glow: 0.022
         case .mono: 0.018
         }
     }

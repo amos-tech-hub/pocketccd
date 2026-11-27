@@ -447,6 +447,10 @@ final class CameraController: NSObject {
         }
 
         try Task.checkCancellation()
+        // If tap-to-focus or continuous AF is actively driving the lens, give
+        // it a brief window to settle so the shutter does not fire mid-sweep.
+        await waitForFocusToSettle(device: activeInput?.device)
+        try Task.checkCancellation()
         let collectDiagnostics = OriginalFrameArchive.isEnabled
         let before = collectDiagnostics ? await exposureState() : nil
         var result = try await requestPhoto(settings)
@@ -743,6 +747,10 @@ final class CameraController: NSObject {
                     device.focusPointOfInterest = point
                     device.focusMode = .autoFocus
                 }
+                // Re-enable subject-area monitoring so moving the camera or
+                // changing shooting distance automatically returns to
+                // continuous AF instead of staying locked on the tapped plane.
+                device.isSubjectAreaChangeMonitoringEnabled = true
                 // Do not move the exposure point with focus. Tapping a dark
                 // subject under the reticle used to re-meter for it and blow
                 // out the rest of the scene; matrix AE protects highlights.
@@ -752,6 +760,45 @@ final class CameraController: NSObject {
                 }
                 device.unlockForConfiguration()
             } catch { }
+        }
+    }
+
+    private func resetFocusToContinuous() {
+        guard !isCapturing, !isAEAFlocked else { return }
+        guard let device = activeInput?.device else { return }
+        let keepManualExposure = proModeEnabled
+        sessionQueue.async {
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                }
+                if device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusMode = .continuousAutoFocus
+                }
+                if !keepManualExposure,
+                   device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.isSubjectAreaChangeMonitoringEnabled = true
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    /// Waits briefly when the lens motor is mid-focus (e.g. immediately after
+    /// tap-to-focus or raising the phone). Already-focused frames return in 0 ms.
+    private func waitForFocusToSettle(device: AVCaptureDevice?, timeoutMs: Int = 300) async {
+        guard let device else { return }
+        let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+        while ContinuousClock.now < deadline {
+            let adjusting = await withCheckedContinuation { continuation in
+                sessionQueue.async {
+                    continuation.resume(returning: device.isAdjustingFocus)
+                }
+            }
+            if !adjusting { return }
+            try? await Task.sleep(for: .milliseconds(30))
         }
     }
 
@@ -1144,6 +1191,19 @@ final class CameraController: NSObject {
                 }
             }
         })
+        sessionObservers.append(center.addObserver(
+            forName: AVCaptureDevice.subjectAreaDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] notification in
+            let changedDeviceID = (notification.object as? AVCaptureDevice)?.uniqueID
+            Task { @MainActor in
+                guard let self,
+                      let currentID = self.activeInput?.device.uniqueID,
+                      changedDeviceID == nil || changedDeviceID == currentID else { return }
+                self.resetFocusToContinuous()
+            }
+        })
     }
 
     /// Rebuilds inputs/outputs after `mediaServicesWereReset`; merely calling
@@ -1253,6 +1313,16 @@ final class CameraController: NSObject {
             sessionQueue.async {
                 do {
                     try device.lockForConfiguration()
+                    if device.isFocusPointOfInterestSupported {
+                        device.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                    }
+                    if device.isFocusModeSupported(.continuousAutoFocus) {
+                        device.focusMode = .continuousAutoFocus
+                    }
+                    if device.isSmoothAutoFocusSupported {
+                        device.isSmoothAutoFocusEnabled = true
+                    }
+                    device.isSubjectAreaChangeMonitoringEnabled = true
                     device.setExposureTargetBias(min(max(0, device.minExposureTargetBias), device.maxExposureTargetBias))
                     device.unlockForConfiguration()
                 } catch { }
