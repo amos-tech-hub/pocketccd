@@ -12,8 +12,15 @@ calibration-*.zip
 # Xcode build products and per-user state (never commit these)
 .build-*/
 .derived-*/
+DerivedData/
+*.xcresult
 .DS_Store
 **/xcuserdata/
+*.xcuserstate
+
+# Python cache
+__pycache__/
+*.pyc
 
 # Local design-skill scratch (taste archive, appearance ledger)
 .huashu-design/
