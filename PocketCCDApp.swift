@@ -3,13 +3,19 @@ import SwiftUI
 @main
 struct PocketCCDApp: App {
     @AppStorage("didCompleteOnboarding") private var didCompleteOnboarding = false
+    @AppStorage("didSeeOnboardingPaywall") private var didSeeOnboardingPaywall = false
     @State private var didFinishOnboardingThisLaunch = false
+    @State private var showOnboardingPaywall = false
 
     private var showsOnboarding: Bool {
         if ProcessInfo.processInfo.arguments.contains("-PCCDForceOnboarding") {
             return !didFinishOnboardingThisLaunch
         }
         return !didCompleteOnboarding
+    }
+
+    private var isUITestRun: Bool {
+        ProcessInfo.processInfo.arguments.contains("-PCCDUITestStubCamera")
     }
 
     init() {
@@ -37,10 +43,17 @@ struct PocketCCDApp: App {
                         PocketOnboardingView {
                             didCompleteOnboarding = true
                             didFinishOnboardingThisLaunch = true
+                            if !isUITestRun && !didSeeOnboardingPaywall && !PurchaseStore.shared.isFullUnlocked {
+                                didSeeOnboardingPaywall = true
+                                showOnboardingPaywall = true
+                            }
                         }
                     } else {
                         NavigationStack {
                             CameraScreen()
+                        }
+                        .fullScreenCover(isPresented: $showOnboardingPaywall) {
+                            UpgradeView(store: PurchaseStore.shared)
                         }
                     }
                 }

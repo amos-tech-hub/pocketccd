@@ -1410,7 +1410,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// A7 and A8 are the two free cameras: one warm, one harsh flash. The paid
     /// tier sells the two recipes that need more compromise (soft day, sodium
     /// night), so the free tier still covers the two screenshots people share.
-    var isFree: Bool { self == .amber || self == .party }
+    var isFree: Bool { self == .amber }
 
     /// SF Symbol used by the in-app camera guide. Kept next to the body list so a
     /// new camera automatically gets a row without editing the guide view.

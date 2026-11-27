@@ -3,7 +3,41 @@ import StoreKit
 import SwiftUI
 
 enum PocketProduct {
+    static let yearlySubscription = "work.doublenine.pocketccd.yearly"
     static let fullUnlock = "work.doublenine.pocketccd.full"
+    static let allIDs = [yearlySubscription, fullUnlock]
+}
+
+enum PocketPlan: String, CaseIterable, Identifiable {
+    case yearly
+    case lifetime
+
+    var id: String { rawValue }
+}
+
+/// Every paid camera body includes 3 free full-resolution saves so users can
+/// feel the look on their own photos before unlocking.
+enum FreeTrialAllowance {
+    static let shotsPerBody = 3
+    private static let prefix = "pocketCCD.freeTrialUsed."
+
+    static func used(for look: CCDLook, defaults: UserDefaults = .standard) -> Int {
+        guard !look.isFree else { return 0 }
+        return max(0, defaults.integer(forKey: prefix + look.rawValue))
+    }
+
+    static func remaining(for look: CCDLook, defaults: UserDefaults = .standard) -> Int {
+        guard !look.isFree else { return Int.max }
+        return max(0, shotsPerBody - used(for: look, defaults: defaults))
+    }
+
+    @discardableResult
+    static func consume(for look: CCDLook, defaults: UserDefaults = .standard) -> Int {
+        guard !look.isFree else { return Int.max }
+        let next = min(shotsPerBody, used(for: look, defaults: defaults) + 1)
+        defaults.set(next, forKey: prefix + look.rawValue)
+        return max(0, shotsPerBody - next)
+    }
 }
 
 enum ProductAccess {
@@ -70,11 +104,13 @@ enum ProductMetrics {
 final class PurchaseStore {
     static let shared = PurchaseStore()
 
+    private(set) var yearlyProduct: Product?
     private(set) var fullProduct: Product?
     private(set) var isFullUnlocked = false
     private(set) var isLoading = false
     private(set) var isRestoring = false
     private(set) var isPurchasing = false
+    private(set) var trialUsageVersion = 0
     /// `nil` until the store has answered once. A failed product request proves
     /// nothing about entitlements, so it must not be read as "no purchase".
     private(set) var storeReachable: Bool?
@@ -107,7 +143,7 @@ final class PurchaseStore {
     /// A revocation can arrive at any time as a transaction update. Revoke
     /// immediately instead of waiting for the next entitlement sweep.
     private func handle(_ transaction: StoreKit.Transaction) async {
-        if transaction.productID == PocketProduct.fullUnlock, transaction.revocationDate != nil {
+        if PocketProduct.allIDs.contains(transaction.productID), transaction.revocationDate != nil {
             isFullUnlocked = false
             UserDefaults.standard.set(false, forKey: Self.unlockCacheKey)
         }
@@ -115,15 +151,16 @@ final class PurchaseStore {
     }
 
     func loadProduct() async {
-        guard fullProduct == nil else { return }
+        guard yearlyProduct == nil || fullProduct == nil else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            let products = try await Product.products(for: [PocketProduct.fullUnlock])
-            fullProduct = products.first
+            let products = try await Product.products(for: PocketProduct.allIDs)
+            yearlyProduct = products.first(where: { $0.id == PocketProduct.yearlySubscription })
+            fullProduct = products.first(where: { $0.id == PocketProduct.fullUnlock })
             storeReachable = true
-            if fullProduct == nil {
-                // Reachable but empty: the product is not configured in App
+            if yearlyProduct == nil && fullProduct == nil {
+                // Reachable but empty: products are not configured in App
                 // Store Connect yet. A different problem from being offline.
                 purchaseMessage = String(localized: "Pocket CCD Full isn't available in the store yet.")
             }
@@ -138,9 +175,10 @@ final class PurchaseStore {
     func refreshEntitlements() async {
         let evidence = await Self.entitlementEvidence()
         // "The store answered" means the product request succeeded *and*
-        // returned a product. A reachable store with an empty product list
+        // returned at least one product. A reachable store with an empty list
         // (configuration lag, account switch) proves nothing about ownership.
-        let availability: StoreAvailability = (storeReachable == true && fullProduct != nil)
+        let hasAnyProduct = yearlyProduct != nil || fullProduct != nil
+        let availability: StoreAvailability = (storeReachable == true && hasAnyProduct)
             ? .reachable : .unreachable
         let cached = UserDefaults.standard.bool(forKey: Self.unlockCacheKey)
         let unlocked = EntitlementPolicy.isUnlocked(
@@ -161,7 +199,7 @@ final class PurchaseStore {
         var sawRevoked = false
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  transaction.productID == PocketProduct.fullUnlock else { continue }
+                  PocketProduct.allIDs.contains(transaction.productID) else { continue }
             if transaction.revocationDate == nil { return .active }
             sawRevoked = true
         }
@@ -170,18 +208,29 @@ final class PurchaseStore {
         // has to be looked up in the full transaction history.
         for await result in StoreKit.Transaction.all {
             guard case .verified(let transaction) = result,
-                  transaction.productID == PocketProduct.fullUnlock else { continue }
+                  PocketProduct.allIDs.contains(transaction.productID) else { continue }
             if transaction.revocationDate != nil { return .revoked }
         }
         return .none
     }
 
+    func product(for plan: PocketPlan) -> Product? {
+        switch plan {
+        case .yearly: yearlyProduct
+        case .lifetime: fullProduct
+        }
+    }
+
     func purchaseFullUnlock() async {
+        await purchase(.lifetime)
+    }
+
+    func purchase(_ plan: PocketPlan) async {
         guard !isPurchasing else { return }
         isPurchasing = true
         defer { isPurchasing = false }
-        if fullProduct == nil { await loadProduct() }
-        guard let fullProduct else {
+        if product(for: plan) == nil { await loadProduct() }
+        guard let target = product(for: plan) else {
             if storeReachable != true {
                 // The failure came from an unreachable store, so the message is
                 // already set by loadProduct; don't claim the product is missing.
@@ -191,7 +240,7 @@ final class PurchaseStore {
             return
         }
         do {
-            switch try await fullProduct.purchase() {
+            switch try await target.purchase() {
             case .success(.verified(let transaction)):
                 isFullUnlocked = true
                 UserDefaults.standard.set(true, forKey: Self.unlockCacheKey)
@@ -238,6 +287,24 @@ final class PurchaseStore {
 
     func canUse(_ look: CCDLook) -> Bool {
         ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
+    }
+
+    func remainingFreeSaves(for look: CCDLook) -> Int {
+        _ = trialUsageVersion
+        if canUse(look) { return Int.max }
+        return FreeTrialAllowance.remaining(for: look)
+    }
+
+    func canCaptureFull(_ look: CCDLook) -> Bool {
+        canUse(look) || remainingFreeSaves(for: look) > 0
+    }
+
+    @discardableResult
+    func consumeFreeSave(for look: CCDLook) -> Int {
+        guard !canUse(look) else { return Int.max }
+        let left = FreeTrialAllowance.consume(for: look)
+        trialUsageVersion += 1
+        return left
     }
 }
 
@@ -477,7 +544,7 @@ struct PocketOnboardingView: View {
         HStack(alignment: .top, spacing: 0) {
             fact("8 cameras", detail: "CCD bodies")
             factDivider
-            fact("2 free", detail: "one-time unlock")
+            fact("3 free shots", detail: "on every pro body")
             factDivider
             fact("On device", detail: "no account, no upload")
         }
@@ -540,101 +607,98 @@ struct PocketOnboardingView: View {
 
 struct UpgradeView: View {
     @Bindable var store: PurchaseStore
+    var initialLook: CCDLook? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var selectedLook: CCDLook
+    @State private var selectedPlan: PocketPlan = .yearly
+    @State private var renderedSamples: [CCDLook: UIImage] = [:]
+
+    private static let privacyURL = URL(string: "https://pocketccd.doublenine.work/privacy")!
+    private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+
+    init(store: PurchaseStore, initialLook: CCDLook? = nil) {
+        self.store = store
+        self.initialLook = initialLook
+        let defaultLook = initialLook ?? .party
+        _selectedLook = State(initialValue: defaultLook.isFree ? .party : defaultLook)
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 CameraTheme.background.ignoresSafeArea()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        LookPreviewDeck(isFullUnlocked: store.isFullUnlocked)
-                            .frame(maxWidth: .infinity)
-
-                        PocketPageTitle(
-                            title: "Pocket CCD Full",
-                            subtitle: "A7 and A8 stay free forever. One purchase unlocks every other camera body."
+                    VStack(alignment: .leading, spacing: 18) {
+                        PaywallHeroPreview(
+                            look: selectedLook,
+                            image: renderedSamples[selectedLook],
+                            isLocked: !ProductAccess.canUse(selectedLook, isFullUnlocked: store.isFullUnlocked)
                         )
 
-                        PocketGroup("INCLUDED") {
-                            PocketLabeledRow(title: "Every other camera body", symbol: "camera.filters")
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                            PocketLabeledRow(title: "Including bodies added in future updates", symbol: "sparkles")
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                            PocketLabeledRow(title: "One purchase, no subscription", symbol: "infinity")
+                        LookPreviewDeck(
+                            isFullUnlocked: store.isFullUnlocked,
+                            selectedLook: $selectedLook,
+                            samples: renderedSamples
+                        )
+                        .frame(maxWidth: .infinity)
+
+                        PocketPageTitle(
+                            title: "Unlock All 8 Cameras",
+                            subtitle: "A7 is free forever, and every pro body includes 3 free saves. Unlock unlimited shooting with a 3-day free trial or a one-time purchase."
+                        )
+
+                        if !store.isFullUnlocked {
+                            planPicker
                         }
 
-                        PocketGroup("ALWAYS FREE") {
-                            ForEach(Array(CCDLook.allCases.filter(\.isFree).enumerated()), id: \.element) { index, look in
-                                if index > 0 {
-                                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                                }
-                                PocketLabeledRow(
-                                    title: LocalizedStringResource("Pocket \(look.shortName)"),
-                                    detail: look.summary,
-                                    symbol: "camera"
-                                )
-                            }
+                        PocketGroup("INCLUDED IN POCKET CCD FULL") {
+                            PocketLabeledRow(
+                                title: "Unlimited shots on A8, C1, N2, N1, H1, P3 & M1",
+                                symbol: "camera.filters",
+                                showsChevron: false
+                            )
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                            PocketLabeledRow(title: "Pocket Roll, notes and sharing", symbol: "film.stack")
+                            PocketLabeledRow(
+                                title: "Full-res saves, sharing & Digital Negatives",
+                                symbol: "square.and.arrow.down",
+                                showsChevron: false
+                            )
+                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                            PocketLabeledRow(
+                                title: "All future camera bodies & Family Sharing",
+                                symbol: "sparkles",
+                                showsChevron: false
+                            )
                         }
 
-                        if store.isFullUnlocked {
-                            HStack(spacing: 8) {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .foregroundStyle(CameraTheme.accent)
-                                Text("Pocket CCD Full unlocked")
-                                    .pocketFont(10, weight: .bold, design: .monospaced)
-                                    .tracking(1.2)
-                                    .foregroundStyle(CameraTheme.ink)
-                                Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: 8) {
+                            PocketFootnote("Yearly plan starts with a 3-day free trial and renews automatically at \(yearlyPriceLabel)/year unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in Apple Account Settings. Lifetime is a one-time non-consumable purchase that never expires.")
+                            HStack(spacing: 16) {
+                                Link("Privacy Policy", destination: Self.privacyURL)
+                                Link("Terms of Use", destination: Self.termsURL)
                             }
-                            .padding(.horizontal, 12)
-                            .frame(height: 48)
-                            .overlay { Rectangle().stroke(CameraTheme.accent, lineWidth: 1) }
-                        } else {
-                            VStack(spacing: 10) {
-                                PocketButton(title: purchaseTitle, filled: true) {
-                                    Task { await store.purchaseFullUnlock() }
-                                }
-                                .disabled(store.isLoading || store.isPurchasing)
-                                Button {
-                                    Task { await store.restorePurchases() }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        if store.isRestoring {
-                                            ProgressView()
-                                                .controlSize(.mini)
-                                                .tint(CameraTheme.muted)
-                                        }
-                                        Text(store.isRestoring
-                                             ? String(localized: "RESTORING…")
-                                             : String(localized: "RESTORE PURCHASES"))
-                                            .pocketFont(8.5, weight: .bold, design: .monospaced)
-                                            .tracking(1.4)
-                                            .foregroundStyle(CameraTheme.muted)
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 36)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(store.isRestoring || store.isLoading)
-                            }
+                            .pocketFont(9, weight: .bold, design: .monospaced)
+                            .tracking(0.8)
+                            .foregroundStyle(CameraTheme.accent)
                         }
-
-                        PocketFootnote("Payment is charged to your Apple Account. This non-consumable purchase does not expire.")
                     }
                     .padding(16)
+                    .padding(.bottom, 12)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top) { PocketDismissBar(label: "DONE") }
+            .safeAreaInset(edge: .top, spacing: 0) { PocketDismissBar(label: "DONE") }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                paywallFooter
+            }
             .pocketSwipeBack()
         }
         .task {
             ProductMetrics.record(.paywallViewed)
-            await store.loadProduct()
-            await store.refreshEntitlements()
+            async let loadTask: Void = store.loadProduct()
+            async let refreshTask: Void = store.refreshEntitlements()
+            await renderPaywallSamples()
+            _ = await (loadTask, refreshTask)
         }
         .overlay {
             PocketAlert(
@@ -648,31 +712,288 @@ struct UpgradeView: View {
         }
     }
 
-    private var purchaseTitle: String {
-        if let product = store.fullProduct {
-            return String(localized: "UNLOCK FOREVER · \(product.displayPrice)")
+    private var yearlyPriceLabel: String {
+        store.yearlyProduct?.displayPrice ?? "$6.99"
+    }
+
+    private var lifetimePriceLabel: String {
+        store.fullProduct?.displayPrice ?? "$9.99"
+    }
+
+    private var planPicker: some View {
+        HStack(spacing: 10) {
+            planCard(
+                plan: .yearly,
+                badge: "3-DAY FREE TRIAL",
+                title: "YEARLY",
+                price: yearlyPriceLabel,
+                cadence: "/ year",
+                detail: "3 days free, cancel anytime"
+            )
+            planCard(
+                plan: .lifetime,
+                badge: "PAY ONCE",
+                title: "LIFETIME",
+                price: lifetimePriceLabel,
+                cadence: "one-time",
+                detail: "No subscription, forever"
+            )
         }
+    }
+
+    private func planCard(
+        plan: PocketPlan,
+        badge: LocalizedStringKey,
+        title: LocalizedStringKey,
+        price: String,
+        cadence: LocalizedStringKey,
+        detail: LocalizedStringKey
+    ) -> some View {
+        let isSelected = selectedPlan == plan
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { selectedPlan = plan }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(badge)
+                    .pocketFont(7.5, weight: .bold, design: .monospaced)
+                    .tracking(0.8)
+                    .foregroundStyle(isSelected ? Color.black : CameraTheme.accent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(isSelected ? CameraTheme.accent : CameraTheme.accent.opacity(0.14))
+
+                Text(title)
+                    .pocketFont(9.5, weight: .bold, design: .monospaced)
+                    .tracking(1.2)
+                    .foregroundStyle(CameraTheme.muted)
+
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(price)
+                        .pocketFont(20, weight: .bold)
+                        .foregroundStyle(CameraTheme.ink)
+                    Text(cadence)
+                        .pocketFont(9, weight: .semibold, design: .monospaced)
+                        .foregroundStyle(CameraTheme.muted)
+                }
+
+                Text(detail)
+                    .pocketFont(10)
+                    .foregroundStyle(CameraTheme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(isSelected ? CameraTheme.cameraWell : CameraTheme.panel)
+            .overlay {
+                Rectangle().stroke(isSelected ? CameraTheme.accent : CameraTheme.line, lineWidth: isSelected ? 1.5 : 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var paywallFooter: some View {
+        VStack(spacing: 8) {
+            if store.isFullUnlocked {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(CameraTheme.accent)
+                    Text("Pocket CCD Full unlocked")
+                        .pocketFont(10, weight: .bold, design: .monospaced)
+                        .tracking(1.2)
+                        .foregroundStyle(CameraTheme.ink)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 48)
+                .overlay { Rectangle().stroke(CameraTheme.accent, lineWidth: 1) }
+            } else {
+                PocketButton(title: purchaseTitle, filled: true) {
+                    Task { await store.purchase(selectedPlan) }
+                }
+                .disabled(store.isLoading || store.isPurchasing)
+
+                HStack(spacing: 12) {
+                    Text(selectedPlan == .yearly
+                         ? String(localized: "3 DAYS FREE · THEN \(yearlyPriceLabel)/YR")
+                         : String(localized: "ONE-TIME · NO SUBSCRIPTION"))
+                        .pocketFont(8, weight: .bold, design: .monospaced)
+                        .tracking(0.9)
+                        .foregroundStyle(CameraTheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    Button {
+                        Task { await store.restorePurchases() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if store.isRestoring {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(CameraTheme.muted)
+                            }
+                            Text(store.isRestoring
+                                 ? String(localized: "RESTORING…")
+                                 : String(localized: "RESTORE"))
+                                .pocketFont(8.5, weight: .bold, design: .monospaced)
+                                .tracking(1.4)
+                                .foregroundStyle(CameraTheme.ink.opacity(0.8))
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isRestoring || store.isLoading)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .background(CameraTheme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
+    }
+
+    private func renderPaywallSamples() async {
+        guard renderedSamples.isEmpty else { return }
+        let base = UIImage(named: "PaywallSample") ?? UIImage(named: "OnboardingProof")
+        guard let source = base else { return }
+        let looks = CCDLook.allCases
+        let generated = await Task.detached(priority: .userInitiated) { () -> [CCDLook: UIImage] in
+            let maxSide: CGFloat = 540
+            let scale = min(1, maxSide / max(source.size.width, source.size.height))
+            let targetSize = CGSize(width: max(1, source.size.width * scale), height: max(1, source.size.height * scale))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let small = UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+                source.draw(in: CGRect(origin: .zero, size: targetSize))
+            }
+            var map: [CCDLook: UIImage] = [:]
+            for look in looks {
+                if let rendered = look.render(small, dateStamp: true, sensor: .generic) {
+                    map[look] = rendered
+                }
+            }
+            return map
+        }.value
+        withAnimation(.easeOut(duration: 0.2)) {
+            renderedSamples = generated
+        }
+    }
+
+    private var purchaseTitle: String {
         if store.isLoading { return String(localized: "CHECKING…") }
-        // A failed request means "we couldn't reach the store", not "the
-        // product is missing" — offer a retry instead of a dead end.
+        switch selectedPlan {
+        case .yearly:
+            if let product = store.yearlyProduct {
+                if product.subscription?.introductoryOffer != nil {
+                    return String(localized: "START 3-DAY FREE TRIAL")
+                }
+                return String(localized: "UNLOCK YEARLY · \(product.displayPrice)")
+            }
+        case .lifetime:
+            if let product = store.fullProduct {
+                return String(localized: "UNLOCK FOREVER · \(product.displayPrice)")
+            }
+        }
         if store.storeReachable == false { return String(localized: "TRY AGAIN") }
-        return String(localized: "CHECK AVAILABILITY")
+        return selectedPlan == .yearly
+            ? String(localized: "START 3-DAY FREE TRIAL")
+            : String(localized: "CHECK AVAILABILITY")
+    }
+}
+
+private struct PaywallHeroPreview: View {
+    let look: CCDLook
+    let image: UIImage?
+    let isLocked: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 250)
+                    .clipped()
+            } else {
+                Rectangle()
+                    .fill(CameraTheme.cameraWell)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 250)
+                    .overlay { ProgressView().tint(CameraTheme.accent) }
+            }
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.82)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+
+            HStack(alignment: .bottom, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(CameraTheme.color(for: look.accent))
+                            .frame(width: 7, height: 7)
+                        Text(look.shortName)
+                            .pocketFont(11, weight: .bold, design: .monospaced)
+                            .tracking(1.2)
+                            .foregroundStyle(CameraTheme.ink)
+                        Text(look.personality)
+                            .pocketFont(9, weight: .bold, design: .monospaced)
+                            .tracking(0.8)
+                            .textCase(.uppercase)
+                            .foregroundStyle(CameraTheme.accent)
+                    }
+                    Text(look.summary)
+                        .pocketFont(12)
+                        .foregroundStyle(CameraTheme.ink.opacity(0.86))
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 6)
+                Text(isLocked ? "PRO BODY" : "FREE")
+                    .pocketFont(8, weight: .bold, design: .monospaced)
+                    .tracking(1.2)
+                    .foregroundStyle(isLocked ? Color.black : CameraTheme.ink)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(isLocked ? CameraTheme.accent : Color.black.opacity(0.6))
+            }
+            .padding(14)
+        }
+        .overlay { Rectangle().stroke(CameraTheme.line, lineWidth: 1) }
+        .clipped()
+        .animation(.easeOut(duration: 0.18), value: look)
     }
 }
 
 private struct LookPreviewDeck: View {
     let isFullUnlocked: Bool
+    @Binding var selectedLook: CCDLook
+    let samples: [CCDLook: UIImage]
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(CCDLook.allCases) { look in
-                LookPreviewCard(
-                    look: look,
-                    isLocked: !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
-                ).frame(width: 82)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) { selectedLook = look }
+                    } label: {
+                        LookPreviewCard(
+                            look: look,
+                            sample: samples[look],
+                            isSelected: selectedLook == look,
+                            isLocked: !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
+                        )
+                        .frame(width: 78)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-        }
         }
         .scrollIndicators(.hidden)
         .animation(.easeOut(duration: 0.2), value: isFullUnlocked)
@@ -681,31 +1002,35 @@ private struct LookPreviewDeck: View {
 
 private struct LookPreviewCard: View {
     let look: CCDLook
+    let sample: UIImage?
+    let isSelected: Bool
     let isLocked: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 5) {
             ZStack {
-                Rectangle().fill(gradient)
-                Rectangle().stroke(.white.opacity(0.14), lineWidth: 1)
-                VStack {
-                    Spacer(minLength: 0)
-                    HStack {
-                        Text(verbatim: "05 11 ’26")
-                            .pocketFont(6, weight: .bold, design: .monospaced)
-                            .tracking(0.6)
-                            .foregroundStyle(.white.opacity(0.75))
-                        Spacer(minLength: 0)
-                    }
+                if let sample {
+                    Image(uiImage: sample)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Rectangle().fill(gradient)
                 }
-                .padding(7)
+                Rectangle().stroke(isSelected ? CameraTheme.accent : .white.opacity(0.16), lineWidth: isSelected ? 2 : 1)
 
                 if isLocked {
-                    Image(systemName: "lock.fill")
-                        .pocketFont(11, weight: .semibold)
-                        .foregroundStyle(.white.opacity(0.92))
-                        .padding(7)
-                        .background(.black.opacity(0.35))
+                    VStack {
+                        HStack {
+                            Spacer(minLength: 0)
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.95))
+                                .padding(4)
+                                .background(.black.opacity(0.55))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(4)
                 }
             }
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
@@ -714,11 +1039,13 @@ private struct LookPreviewCard: View {
             Text(look.shortName)
                 .pocketFont(9, weight: .bold, design: .monospaced)
                 .tracking(1)
-                .foregroundStyle(isLocked ? CameraTheme.muted : CameraTheme.ink)
+                .foregroundStyle(isSelected ? CameraTheme.accent : (isLocked ? CameraTheme.muted : CameraTheme.ink))
             Text(look.personality)
                 .pocketFont(6.5, weight: .semibold, design: .monospaced)
                 .tracking(0.5)
                 .textCase(.uppercase)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(CameraTheme.muted)
         }
     }

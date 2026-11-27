@@ -611,7 +611,7 @@ struct CameraScreen: View {
             try? await Task.sleep(for: .milliseconds(90))
             withAnimation(.easeIn(duration: 0.16)) { shutterFlash = false }
         }
-        let isTrial = !ProductAccess.canUse(selectedLook, isFullUnlocked: purchaseStore.isFullUnlocked)
+        let isTrial = !purchaseStore.canCaptureFull(selectedLook)
         let fastBackgroundPath = captureMode == .standard && !isTrial && (!capturePreviewEnabled || delayedRollEnabled)
         if fastBackgroundPath {
             captureFastStandardInBackground()
@@ -1075,7 +1075,7 @@ struct CameraScreen: View {
     }
 
     private var isTrialLook: Bool {
-        !ProductAccess.canUse(selectedLook, isFullUnlocked: purchaseStore.isFullUnlocked)
+        !purchaseStore.canCaptureFull(selectedLook)
     }
 
     private var activeSensor: SensorIdentity {
@@ -1181,8 +1181,16 @@ struct CameraScreen: View {
     }
 
     private func presentResult(_ result: CaptureResult, wasTrial: Bool) async {
-        let isTrial = wasTrial || !ProductAccess.canUse(result.camera, isFullUnlocked: purchaseStore.isFullUnlocked)
+        let isTrial = wasTrial && !purchaseStore.canUse(result.camera)
         resultIsTrial = isTrial
+        if !isTrial && !purchaseStore.canUse(result.camera) {
+            let remaining = purchaseStore.consumeFreeSave(for: result.camera)
+            if remaining > 0 {
+                showToast("\(result.camera.shortName) · \(remaining) free saves left")
+            } else {
+                showToast("Last free \(result.camera.shortName) save — unlock for unlimited")
+            }
+        }
         if !isTrial {
             let source = result.suggestedFrame.image
             let thumb = await Task.detached(priority: .utility) {
@@ -1269,7 +1277,7 @@ struct CameraScreen: View {
                 },
                 existingNote: savedNote(forFrameID:),
                 keepsNegative: keepOriginalFrames,
-                isTrial: resultIsTrial,
+                isTrial: resultIsTrial && !purchaseStore.canUse(captureResult.camera),
                 rollSaveFailed: rollSaveFailed
             )
         }
@@ -2191,13 +2199,14 @@ private struct LookSelector: View {
                                             .frame(maxWidth: .infinity)
                                             .frame(height: 38)
                                         if isLocked {
-                                            Text("TRIAL")
+                                            let remaining = PurchaseStore.shared.remainingFreeSaves(for: look)
+                                            Text(remaining > 0 ? "\(remaining) FREE" : "TRIAL")
                                                 .pocketHUDFont(5.5, weight: .bold, design: .monospaced)
                                                 .tracking(0.5)
-                                                .foregroundStyle(CameraTheme.accent)
+                                                .foregroundStyle(remaining > 0 ? Color.black : CameraTheme.accent)
                                                 .padding(.horizontal, 3.5)
                                                 .frame(height: 12)
-                                                .background(.black.opacity(0.78))
+                                                .background(remaining > 0 ? CameraTheme.accent : Color.black.opacity(0.78))
                                                 .overlay {
                                                     Rectangle().stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.6)
                                                 }
@@ -3589,8 +3598,9 @@ private struct PhotoResultView: View {
     let keepsNegative: Bool
     let isTrial: Bool
     let rollSaveFailed: Bool
-    @AppStorage("shareBorderEnabled") private var shareBorderEnabled = false
+    @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @Environment(\.dismiss) private var dismiss
+    @State private var showUpgradeSheet = false
     @State private var isSaving = false
     @State private var savedFrameIDs: Set<UUID>
     @State private var savedRescueIDs: Set<UUID> = []
@@ -3693,6 +3703,9 @@ private struct PhotoResultView: View {
 
                 resultDock
             }
+        }
+        .fullScreenCover(isPresented: $showUpgradeSheet) {
+            UpgradeView(store: PurchaseStore.shared, initialLook: result.camera)
         }
         .sheet(isPresented: $showShareSheet) {
             if !shareItems.isEmpty {
@@ -3995,15 +4008,23 @@ private struct PhotoResultView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    save()
+                    if isTrial {
+                        showUpgradeSheet = true
+                    } else {
+                        save()
+                    }
                 } label: {
                     Group {
                         if isSaving || isAutoSaving {
                             ProgressView().tint(Color.black)
                         } else if isTrial {
-                            Text("TRIAL — NOT SAVED")
-                                .pocketFont(9, weight: .bold, design: .monospaced)
-                                .tracking(1.6)
+                            HStack(spacing: 6) {
+                                Image(systemName: "lock.open.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("UNLOCK & SAVE")
+                                    .pocketFont(9, weight: .bold, design: .monospaced)
+                                    .tracking(1.6)
+                            }
                         } else if isSaved {
                             Text("SAVED TO PHOTOS")
                                 .pocketFont(9, weight: .bold, design: .monospaced)
@@ -4019,26 +4040,38 @@ private struct PhotoResultView: View {
                     .background(CameraTheme.accent)
                 }
                 .buttonStyle(.plain)
-                .disabled(isSaving || isAutoSaving || isSaved || isTrial)
+                .disabled(!isTrial && (isSaving || isAutoSaving || isSaved))
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
 
             HStack(spacing: 0) {
                 resultFooterAction("square.and.arrow.up", "SHARE") {
-                    showShareActions = true
+                    if isTrial {
+                        showUpgradeSheet = true
+                    } else {
+                        showShareActions = true
+                    }
                 }
                 Rectangle().fill(CameraTheme.line.opacity(0.55)).frame(width: 1, height: 34)
                 resultFooterAction("text.bubble", "ADD NOTE") {
-                    note = existingNote(selectedFrame.id)
-                    withAnimation(.easeOut(duration: 0.16)) { isEditingNote = true }
+                    if isTrial {
+                        showUpgradeSheet = true
+                    } else {
+                        note = existingNote(selectedFrame.id)
+                        withAnimation(.easeOut(duration: 0.16)) { isEditingNote = true }
+                    }
                 }
                 // Instagram's handoff needs its URL scheme installed; hiding the
                 // action otherwise avoids offering a button that can only fail.
-                if canShareToStory && !isTrial {
+                if canShareToStory {
                     Rectangle().fill(CameraTheme.line.opacity(0.55)).frame(width: 1, height: 34)
                     resultFooterAction("camera.on.rectangle", "IG STORY") {
-                        shareToStory()
+                        if isTrial {
+                            showUpgradeSheet = true
+                        } else {
+                            shareToStory()
+                        }
                     }
                 }
             }

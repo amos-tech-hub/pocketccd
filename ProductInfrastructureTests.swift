@@ -15,12 +15,12 @@ private func isolatedRollDefaults(for root: URL) -> UserDefaults {
 
 @Suite("Product access")
 struct ProductAccessTests {
-    @Test("Free cameras stay available without a purchase", arguments: [CCDLook.amber, .party])
+    @Test("Free camera stays available without a purchase", arguments: [CCDLook.amber])
     func freeCameraIsAvailable(look: CCDLook) {
         #expect(ProductAccess.canUse(look, isFullUnlocked: false))
     }
 
-    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.chrome, .night, .mono, .negative, .medium, .glow])
+    @Test("Paid cameras are locked before Full purchase", arguments: [CCDLook.party, .chrome, .night, .mono, .negative, .medium, .glow])
     func paidCamerasAreLocked(look: CCDLook) {
         #expect(!ProductAccess.canUse(look, isFullUnlocked: false))
     }
@@ -28,6 +28,23 @@ struct ProductAccessTests {
     @Test("Full purchase unlocks every camera", arguments: CCDLook.allCases)
     func fullUnlockIncludesEveryCamera(look: CCDLook) {
         #expect(ProductAccess.canUse(look, isFullUnlocked: true))
+    }
+
+    @Test("Every paid camera starts with 3 free saves and decrements independently")
+    func paidCameraFreeTrialAllowance() {
+        let suiteName = "PocketCCD.FreeTrialTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(FreeTrialAllowance.remaining(for: .party, defaults: defaults) == 3)
+        #expect(FreeTrialAllowance.remaining(for: .chrome, defaults: defaults) == 3)
+        #expect(FreeTrialAllowance.consume(for: .party, defaults: defaults) == 2)
+        #expect(FreeTrialAllowance.consume(for: .party, defaults: defaults) == 1)
+        #expect(FreeTrialAllowance.consume(for: .party, defaults: defaults) == 0)
+        #expect(FreeTrialAllowance.consume(for: .party, defaults: defaults) == 0)
+        #expect(FreeTrialAllowance.remaining(for: .party, defaults: defaults) == 0)
+        #expect(FreeTrialAllowance.remaining(for: .chrome, defaults: defaults) == 3)
+        #expect(FreeTrialAllowance.remaining(for: .amber, defaults: defaults) == Int.max)
     }
 
 }
@@ -135,7 +152,7 @@ struct CameraCopyTests {
     func partyLightBelongsToA8() {
         #expect(CCDLook.party.summary.key.lowercased().contains("flash"))
         #expect(CCDLook.party.shortName == "A8")
-        #expect(CCDLook.party.isFree)
+        #expect(!CCDLook.party.isFree)
     }
 
     @Test("Strip captions are unique and short enough for four cards")

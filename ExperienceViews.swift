@@ -1282,14 +1282,60 @@ struct SensorPassportView: View {
 
 private final class ZoomableScrollView: UIScrollView {
     weak var imageView: UIImageView?
+    private var lastBoundsSize: CGSize = .zero
+    private var lastImageSize: CGSize = .zero
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let imageView, zoomScale <= minimumZoomScale + 0.01 else { return }
-        if imageView.frame != bounds {
-            imageView.frame = bounds
-            contentSize = bounds.size
+        guard let imageView, bounds.width > 0, bounds.height > 0 else { return }
+        let imageSize = imageView.image?.size ?? .zero
+        let needsRefit = bounds.size != lastBoundsSize || imageSize != lastImageSize
+        if needsRefit {
+            let wasZoomed = zoomScale > minimumZoomScale + 0.01
+            let sizeChanged = bounds.size != lastBoundsSize
+            let aspectChanged: Bool = {
+                guard lastImageSize.width > 0, lastImageSize.height > 0,
+                      imageSize.width > 0, imageSize.height > 0 else { return true }
+                let oldAspect = lastImageSize.width / lastImageSize.height
+                let newAspect = imageSize.width / imageSize.height
+                return abs(oldAspect - newAspect) > 0.01
+            }()
+            // If we only upgraded from a lower-res preview to a higher-res copy
+            // of the same photo while zoomed in, preserve the current zoom.
+            if !wasZoomed || sizeChanged || aspectChanged {
+                fitImageToBounds()
+            }
+            lastBoundsSize = bounds.size
+            lastImageSize = imageSize
         }
+        centerImageView()
+    }
+
+    func fitImageToBounds() {
+        guard let imageView, bounds.width > 0, bounds.height > 0 else { return }
+        let fitted = fittedSize(for: imageView.image?.size ?? bounds.size, in: bounds.size)
+        zoomScale = minimumZoomScale
+        imageView.transform = .identity
+        imageView.frame = CGRect(origin: .zero, size: fitted)
+        contentSize = fitted
+        contentOffset = .zero
+        centerImageView()
+    }
+
+    func centerImageView() {
+        guard let imageView else { return }
+        let offsetX = max((bounds.width - contentSize.width) * 0.5, 0)
+        let offsetY = max((bounds.height - contentSize.height) * 0.5, 0)
+        imageView.center = CGPoint(
+            x: contentSize.width * 0.5 + offsetX,
+            y: contentSize.height * 0.5 + offsetY
+        )
+    }
+
+    private func fittedSize(for imageSize: CGSize, in container: CGSize) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0 else { return container }
+        let scale = min(container.width / imageSize.width, container.height / imageSize.height)
+        return CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
     }
 }
 
@@ -1317,7 +1363,6 @@ struct ZoomableImage: UIViewRepresentable {
 
         let imageView = UIImageView(image: image)
         imageView.contentMode = .scaleAspectFit
-        imageView.frame = scroll.bounds
         scroll.addSubview(imageView)
         scroll.imageView = imageView
         context.coordinator.imageView = imageView
@@ -1336,9 +1381,11 @@ struct ZoomableImage: UIViewRepresentable {
         context.coordinator.onZoomIn = onZoomIn
         if context.coordinator.imageView?.image !== image {
             context.coordinator.imageView?.image = image
+            scroll.setNeedsLayout()
         }
         if shouldResetZoom, scroll.zoomScale > scroll.minimumZoomScale + 0.01 {
             scroll.setZoomScale(scroll.minimumZoomScale, animated: false)
+            (scroll as? ZoomableScrollView)?.centerImageView()
             context.coordinator.didNotifyZoomIn = false
         }
     }
@@ -1353,6 +1400,7 @@ struct ZoomableImage: UIViewRepresentable {
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            (scrollView as? ZoomableScrollView)?.centerImageView()
             if scrollView.zoomScale > 1.5, !didNotifyZoomIn {
                 didNotifyZoomIn = true
                 onZoomIn?()
@@ -1367,13 +1415,15 @@ struct ZoomableImage: UIViewRepresentable {
                 scroll.setZoomScale(scroll.minimumZoomScale, animated: true)
                 return
             }
+            let targetScale = min(scroll.maximumZoomScale, 2.5)
             let point = gesture.location(in: imageView)
-            let side = 1 / 3.0
+            let width = scroll.bounds.width / targetScale
+            let height = scroll.bounds.height / targetScale
             let rect = CGRect(
-                x: point.x - imageView.bounds.width * side / 2,
-                y: point.y - imageView.bounds.height * side / 2,
-                width: imageView.bounds.width * side,
-                height: imageView.bounds.height * side
+                x: point.x - width / 2,
+                y: point.y - height / 2,
+                width: width,
+                height: height
             )
             scroll.zoom(to: rect, animated: true)
         }
