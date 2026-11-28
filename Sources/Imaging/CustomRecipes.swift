@@ -1,0 +1,698 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import Observation
+import SwiftUI
+import UIKit
+
+/// Four iconic screen-fill hues for night-out front-camera selfies.
+enum SelfieFillColor: String, CaseIterable, Identifiable, Sendable {
+    case warm
+    case cool
+    case rose
+    case violet
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .warm: "WARM"
+        case .cool: "COOL"
+        case .rose: "ROSE"
+        case .violet: "PARTY"
+        }
+    }
+
+    var swiftUIColor: Color {
+        switch self {
+        case .warm: Color(red: 1.0, green: 0.90, blue: 0.72)
+        case .cool: Color(red: 0.92, green: 0.96, blue: 1.0)
+        case .rose: Color(red: 1.0, green: 0.80, blue: 0.88)
+        case .violet: Color(red: 0.86, green: 0.78, blue: 1.0)
+        }
+    }
+}
+
+/// Shareable photo border templates designed for organic IG/TikTok discovery.
+enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
+    case polaroid
+    case filmStrip
+    case digicam
+    case none
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .polaroid: "Polaroid"
+        case .filmStrip: "35mm Film"
+        case .digicam: "Digicam"
+        case .none: "No Border"
+        }
+    }
+}
+
+/// Video quality presets for the real-time CCD REC mode.
+enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
+    case hd1080
+    case lofi480
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .hd1080: "1080P"
+        case .lofi480: "480P DV"
+        }
+    }
+
+    var targetHeight: Int {
+        switch self {
+        case .hd1080: 1080
+        case .lofi480: 480
+        }
+    }
+
+    var averageBitRate: Int {
+        switch self {
+        case .hd1080: 10_000_000
+        case .lofi480: 2_800_000
+        }
+    }
+}
+
+/// Non-destructive, shareable camera recipe built on top of any Pocket CCD body.
+struct CustomRecipe: Identifiable, Codable, Equatable, Hashable, Sendable {
+    var id: UUID
+    var name: String
+    var baseLookRaw: String
+    /// -1.0 (cooler) ... +1.0 (warmer)
+    var warmth: Double
+    /// -1.0 (softer) ... +1.0 (punchier)
+    var contrast: Double
+    /// -1.0 (muted) ... +1.0 (richer)
+    var saturation: Double
+    /// 0.0 ... 1.0 extra highlight halation / dream glow
+    var halation: Double
+    /// 0.0 ... 1.0 extra organic sensor grain
+    var grain: Double
+    /// 0.0 ... 1.0 extra lens vignette
+    var vignette: Double
+    /// Subtle warm-coral edge light leak
+    var lightLeak: Bool
+    /// Subtle 4-point highlight starburst shimmer
+    var starburst: Bool
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        baseLook: CCDLook,
+        warmth: Double = 0,
+        contrast: Double = 0,
+        saturation: Double = 0,
+        halation: Double = 0.25,
+        grain: Double = 0.15,
+        vignette: Double = 0.15,
+        lightLeak: Bool = false,
+        starburst: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.baseLookRaw = baseLook.rawValue
+        self.warmth = warmth
+        self.contrast = contrast
+        self.saturation = saturation
+        self.halation = halation
+        self.grain = grain
+        self.vignette = vignette
+        self.lightLeak = lightLeak
+        self.starburst = starburst
+    }
+
+    var baseLook: CCDLook {
+        CCDLook(rawValue: baseLookRaw) ?? .amber
+    }
+
+    var isNeutral: Bool {
+        abs(warmth) < 0.01 && abs(contrast) < 0.01 && abs(saturation) < 0.01
+            && halation < 0.01 && grain < 0.01 && vignette < 0.01
+            && !lightLeak && !starburst
+    }
+
+    static let presets: [CustomRecipe] = [
+        CustomRecipe(
+            name: "NYC Flash 04",
+            baseLook: .party,
+            warmth: 0.22,
+            contrast: 0.18,
+            saturation: 0.14,
+            halation: 0.45,
+            grain: 0.25,
+            vignette: 0.28,
+            lightLeak: false,
+            starburst: true
+        ),
+        CustomRecipe(
+            name: "Tokyo Dream",
+            baseLook: .glow,
+            warmth: -0.10,
+            contrast: 0.06,
+            saturation: 0.12,
+            halation: 0.65,
+            grain: 0.18,
+            vignette: 0.15,
+            lightLeak: true,
+            starburst: true
+        ),
+        CustomRecipe(
+            name: "Late Cine",
+            baseLook: .negative,
+            warmth: -0.15,
+            contrast: 0.16,
+            saturation: 0.10,
+            halation: 0.35,
+            grain: 0.32,
+            vignette: 0.24,
+            lightLeak: true,
+            starburst: false
+        ),
+        CustomRecipe(
+            name: "Golden 2003",
+            baseLook: .amber,
+            warmth: 0.34,
+            contrast: 0.10,
+            saturation: 0.18,
+            halation: 0.40,
+            grain: 0.18,
+            vignette: 0.16,
+            lightLeak: true,
+            starburst: false
+        ),
+        CustomRecipe(
+            name: "Silver Street",
+            baseLook: .mono,
+            warmth: 0.0,
+            contrast: 0.32,
+            saturation: 0.0,
+            halation: 0.20,
+            grain: 0.42,
+            vignette: 0.30,
+            lightLeak: false,
+            starburst: false
+        ),
+        CustomRecipe(
+            name: "Neon Night",
+            baseLook: .night,
+            warmth: -0.18,
+            contrast: 0.22,
+            saturation: 0.15,
+            halation: 0.55,
+            grain: 0.35,
+            vignette: 0.25,
+            lightLeak: false,
+            starburst: true
+        ),
+        CustomRecipe(
+            name: "Clean Magazine",
+            baseLook: .medium,
+            warmth: 0.08,
+            contrast: 0.14,
+            saturation: 0.08,
+            halation: 0.18,
+            grain: 0.10,
+            vignette: 0.14,
+            lightLeak: false,
+            starburst: false
+        ),
+    ]
+}
+
+/// Core Image pass that layers Custom Recipe tweaks, Halation, Light Leak, and Starburst
+/// cleanly on top of any CCDLook output (live preview, still capture, or video frames).
+enum RecipeFXPipeline {
+    static func apply(
+        _ image: CIImage,
+        recipe: CustomRecipe?,
+        lightLeakOverride: Bool = false,
+        starburstOverride: Bool = false
+    ) -> CIImage {
+        let extent = image.extent
+        guard extent.width > 1, extent.height > 1 else { return image }
+
+        let warmth = recipe?.warmth ?? 0
+        let contrast = recipe?.contrast ?? 0
+        let saturation = recipe?.saturation ?? 0
+        let halation = recipe?.halation ?? 0
+        let grain = recipe?.grain ?? 0
+        let vignette = recipe?.vignette ?? 0
+        let wantsLightLeak = (recipe?.lightLeak ?? false) || lightLeakOverride
+        let wantsStarburst = (recipe?.starburst ?? false) || starburstOverride
+
+        guard abs(warmth) >= 0.01 || abs(contrast) >= 0.01 || abs(saturation) >= 0.01
+                || halation >= 0.01 || grain >= 0.01 || vignette >= 0.01
+                || wantsLightLeak || wantsStarburst else {
+            return image
+        }
+
+        var out = image
+
+        // 1. Warmth shift (temperature)
+        if abs(warmth) >= 0.01 {
+            let temp = CIFilter.temperatureAndTint()
+            temp.inputImage = out
+            temp.neutral = CIVector(x: 6500, y: 0)
+            temp.targetNeutral = CIVector(x: 6500 - warmth * 1450, y: warmth * 8)
+            if let res = temp.outputImage { out = res.cropped(to: extent) }
+        }
+
+        // 2. Contrast & saturation
+        if abs(contrast) >= 0.01 || abs(saturation) >= 0.01 {
+            let controls = CIFilter.colorControls()
+            controls.inputImage = out
+            controls.contrast = Float(1.0 + contrast * 0.28)
+            controls.saturation = Float(1.0 + saturation * 0.35)
+            if let res = controls.outputImage { out = res.cropped(to: extent) }
+        }
+
+        // 3. Warm filmic halation / glow around specular highlights
+        if halation >= 0.01 {
+            let bloom = CIFilter.bloom()
+            bloom.inputImage = out
+            bloom.radius = Float(max(8, min(extent.width, extent.height) * 0.022 * (0.5 + halation)))
+            bloom.intensity = Float(halation * 0.42)
+            if let res = bloom.outputImage { out = res.cropped(to: extent) }
+        }
+
+        // 4. Subtle 4-point highlight starburst shimmer
+        if wantsStarburst {
+            let star = CIFilter.bloom()
+            star.inputImage = out
+            star.radius = Float(max(12, min(extent.width, extent.height) * 0.036))
+            star.intensity = 0.28
+            if let res = star.outputImage { out = res.cropped(to: extent) }
+        }
+
+        // 5. Extra organic grain
+        if grain >= 0.01, let noise = CIFilter.randomGenerator().outputImage?.cropped(to: extent) {
+            let mono = CIFilter.colorControls()
+            mono.inputImage = noise
+            mono.saturation = 0
+            mono.contrast = 1.4
+            if let grayNoise = mono.outputImage {
+                let matrix = CIFilter.colorMatrix()
+                matrix.inputImage = grayNoise
+                let alpha = CGFloat(grain * 0.075)
+                matrix.aVector = CIVector(x: 0, y: 0, z: 0, w: alpha)
+                if let fadedNoise = matrix.outputImage {
+                    let blend = CIFilter.softLightBlendMode()
+                    blend.inputImage = fadedNoise
+                    blend.backgroundImage = out
+                    if let res = blend.outputImage { out = res.cropped(to: extent) }
+                }
+            }
+        }
+
+        // 6. Extra vignette
+        if vignette >= 0.01 {
+            let vig = CIFilter.vignette()
+            vig.inputImage = out
+            vig.intensity = Float(vignette * 1.15)
+            vig.radius = Float(max(extent.width, extent.height) * 0.65)
+            if let res = vig.outputImage { out = res.cropped(to: extent) }
+        }
+
+        // 7. Organic warm-amber edge light leak
+        if wantsLightLeak {
+            let grad = CIFilter.radialGradient()
+            grad.center = CGPoint(x: extent.minX + extent.width * 0.06, y: extent.minY + extent.height * 0.62)
+            grad.radius0 = Float(extent.width * 0.04)
+            grad.radius1 = Float(extent.width * 0.56)
+            grad.color0 = CIColor(red: 1.0, green: 0.42, blue: 0.14, alpha: 0.42)
+            grad.color1 = CIColor(red: 1.0, green: 0.24, blue: 0.08, alpha: 0.0)
+            if let leak = grad.outputImage?.cropped(to: extent) {
+                let screen = CIFilter.screenBlendMode()
+                screen.inputImage = leak
+                screen.backgroundImage = out
+                if let res = screen.outputImage { out = res.cropped(to: extent) }
+            }
+        }
+
+        return out.cropped(to: extent)
+    }
+
+    static func apply(
+        to uiImage: UIImage,
+        recipe: CustomRecipe?,
+        lightLeakOverride: Bool = false,
+        starburstOverride: Bool = false,
+        context: CIContext
+    ) -> UIImage {
+        guard let cg = uiImage.cgImage else { return uiImage }
+        let input = CIImage(cgImage: cg)
+        let output = apply(
+            input,
+            recipe: recipe,
+            lightLeakOverride: lightLeakOverride,
+            starburstOverride: starburstOverride
+        )
+        guard output !== input, let rendered = ImagingColorPipeline.displayImage(output, using: context) else {
+            return uiImage
+        }
+        return UIImage(cgImage: rendered, scale: uiImage.scale, orientation: uiImage.imageOrientation)
+    }
+}
+
+@MainActor
+@Observable
+final class CustomRecipeStore {
+    static let shared = CustomRecipeStore()
+    private static let storageKey = "pocketCCD.customRecipes.v1"
+    private static let dismissedPresetsKey = "pocketCCD.dismissedPresetRecipes.v1"
+
+    private(set) var recipes: [CustomRecipe] = []
+    var activeRecipeID: UUID? = nil
+
+    var activeRecipe: CustomRecipe? {
+        guard let id = activeRecipeID else { return nil }
+        return recipes.first(where: { $0.id == id })
+    }
+
+    private init() {
+        load()
+    }
+
+    private func dismissedPresetNames() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: Self.dismissedPresetsKey) ?? [])
+    }
+
+    private func markPresetDismissed(_ name: String) {
+        guard CustomRecipe.presets.contains(where: { $0.name == name }) else { return }
+        var dismissed = dismissedPresetNames()
+        if dismissed.insert(name).inserted {
+            UserDefaults.standard.set(Array(dismissed), forKey: Self.dismissedPresetsKey)
+        }
+    }
+
+    private func load() {
+        if let data = UserDefaults.standard.data(forKey: Self.storageKey),
+           var decoded = try? JSONDecoder().decode([CustomRecipe].self, from: data) {
+            // Seed any newly introduced curated presets on app updates, while
+            // respecting presets the user explicitly deleted or renamed.
+            let existingNames = Set(decoded.map(\.name))
+            let dismissed = dismissedPresetNames()
+            let missing = CustomRecipe.presets.filter {
+                !existingNames.contains($0.name) && !dismissed.contains($0.name)
+            }
+            if !missing.isEmpty {
+                decoded.append(contentsOf: missing)
+                recipes = decoded
+                save()
+            } else {
+                recipes = decoded
+            }
+        } else {
+            recipes = CustomRecipe.presets
+            save()
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(recipes) {
+            UserDefaults.standard.set(data, forKey: Self.storageKey)
+        }
+    }
+
+    func upsert(_ recipe: CustomRecipe) {
+        if let index = recipes.firstIndex(where: { $0.id == recipe.id }) {
+            let oldName = recipes[index].name
+            if oldName != recipe.name {
+                markPresetDismissed(oldName)
+            }
+            recipes[index] = recipe
+        } else {
+            recipes.insert(recipe, at: 0)
+            TelemetryService.send("recipeCreated", parameters: ["baseLook": recipe.baseLook.shortName])
+        }
+        activeRecipeID = recipe.id
+        save()
+    }
+
+    func delete(_ recipe: CustomRecipe) {
+        markPresetDismissed(recipe.name)
+        recipes.removeAll { $0.id == recipe.id }
+        if activeRecipeID == recipe.id { activeRecipeID = nil }
+        save()
+    }
+
+    nonisolated static func shareURL(for recipe: CustomRecipe) -> URL? {
+        guard let data = try? JSONEncoder().encode(recipe) else { return nil }
+        let b64 = data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        var components = URLComponents()
+        components.scheme = "pocketccd"
+        components.host = "recipe"
+        components.queryItems = [URLQueryItem(name: "d", value: b64)]
+        return components.url
+    }
+
+    @discardableResult
+    func importFromURL(_ url: URL) -> CustomRecipe? {
+        guard url.scheme?.lowercased() == "pocketccd",
+              url.host?.lowercased() == "recipe",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value else {
+            return nil
+        }
+        var b64 = encoded
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64.append("=") }
+        guard let data = Data(base64Encoded: b64),
+              var decoded = try? JSONDecoder().decode(CustomRecipe.self, from: data) else {
+            return nil
+        }
+        decoded.id = UUID()
+        recipes.insert(decoded, at: 0)
+        activeRecipeID = decoded.id
+        save()
+        TelemetryService.send("recipeImported", parameters: ["baseLook": decoded.baseLook.shortName])
+        return decoded
+    }
+}
+
+/// Renders a shareable editorial Recipe Card with graded sample, parameters, and QR code.
+enum RecipeCardRenderer {
+    static func render(recipe: CustomRecipe, sample: UIImage?) -> UIImage {
+        let size = CGSize(width: 1080, height: 1350)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            let cg = ctx.cgContext
+            UIColor(red: 0.043, green: 0.047, blue: 0.039, alpha: 1).setFill()
+            cg.fill(CGRect(origin: .zero, size: size))
+
+            // Top brand bar
+            let headerAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .bold),
+                .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 1),
+                .kern: 2.0,
+            ]
+            NSString(string: "POCKET CCD · CUSTOM RECIPE").draw(at: CGPoint(x: 56, y: 48), withAttributes: headerAttrs)
+
+            // Sample photo frame
+            let photoRect = CGRect(x: 56, y: 104, width: 968, height: 760)
+            UIColor(red: 0.08, green: 0.09, blue: 0.08, alpha: 1).setFill()
+            cg.fill(photoRect)
+            if let sample {
+                let scale = max(photoRect.width / sample.size.width, photoRect.height / sample.size.height)
+                let drawSize = CGSize(width: sample.size.width * scale, height: sample.size.height * scale)
+                let drawRect = CGRect(
+                    x: photoRect.midX - drawSize.width / 2,
+                    y: photoRect.midY - drawSize.height / 2,
+                    width: drawSize.width,
+                    height: drawSize.height
+                )
+                cg.saveGState()
+                cg.clip(to: photoRect)
+                sample.draw(in: drawRect)
+                cg.restoreGState()
+            }
+            UIColor(white: 1, alpha: 0.14).setStroke()
+            cg.setLineWidth(2)
+            cg.stroke(photoRect)
+
+            // Recipe title & base camera
+            let titleAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 54, weight: .bold),
+                .foregroundColor: UIColor(red: 0.95, green: 0.95, blue: 0.92, alpha: 1),
+            ]
+            NSString(string: recipe.name).draw(at: CGPoint(x: 56, y: 900), withAttributes: titleAttrs)
+
+            let subAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.60, green: 0.62, blue: 0.58, alpha: 1),
+                .kern: 1.4,
+            ]
+            let fxTags = [
+                recipe.lightLeak ? "LIGHT LEAK" : nil,
+                recipe.starburst ? "STARBURST" : nil,
+            ].compactMap { $0 }.joined(separator: " · ")
+            let subtitle = fxTags.isEmpty
+                ? "BASE: \(recipe.baseLook.badgeCode)"
+                : "BASE: \(recipe.baseLook.badgeCode) · \(fxTags)"
+            NSString(string: subtitle).draw(at: CGPoint(x: 56, y: 974), withAttributes: subAttrs)
+
+            // Parameter readout
+            let params = String(
+                format: "WARM %+.0f%%   CON %+.0f%%   SAT %+.0f%%\nGLOW %.0f%%   GRAIN %.0f%%   VIG %.0f%%",
+                recipe.warmth * 100, recipe.contrast * 100, recipe.saturation * 100,
+                recipe.halation * 100, recipe.grain * 100, recipe.vignette * 100
+            )
+            let paramStyle = NSMutableParagraphStyle()
+            paramStyle.lineSpacing = 12
+            let paramAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .medium),
+                .foregroundColor: UIColor(red: 0.88, green: 0.88, blue: 0.84, alpha: 1),
+                .paragraphStyle: paramStyle,
+            ]
+            NSString(string: params).draw(in: CGRect(x: 56, y: 1038, width: 680, height: 140), withAttributes: paramAttrs)
+
+            // QR code for 1-tap import
+            if let url = CustomRecipeStore.shareURL(for: recipe),
+               let qr = makeQRCode(url.absoluteString) {
+                let qrRect = CGRect(x: 824, y: 1018, width: 200, height: 200)
+                UIColor.white.setFill()
+                cg.fill(qrRect.insetBy(dx: -10, dy: -10))
+                qr.draw(in: qrRect)
+            }
+
+            let footerAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 18, weight: .bold),
+                .foregroundColor: UIColor(red: 0.54, green: 0.56, blue: 0.52, alpha: 1),
+                .kern: 1.2,
+            ]
+            NSString(string: "SCAN IN POCKET CCD TO IMPORT THIS RECIPE").draw(at: CGPoint(x: 56, y: 1266), withAttributes: footerAttrs)
+        }
+    }
+
+    private static func makeQRCode(_ string: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(string.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let ctx = CIContext()
+        guard let cg = ctx.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// Renders Polaroid, 35mm Film Strip, or Digicam share borders around any finished photo.
+enum StylizedFrameRenderer {
+    static func render(_ image: UIImage, style: ShareFrameStyle, camera: CCDLook, date: Date, recipeName: String? = nil) -> UIImage {
+        switch style {
+        case .none:
+            return image
+        case .digicam:
+            return ShareBorderRenderer.render(image, camera: camera, date: date)
+        case .polaroid:
+            return renderPolaroid(image, camera: camera, date: date, recipeName: recipeName)
+        case .filmStrip:
+            return renderFilmStrip(image, camera: camera, date: date, recipeName: recipeName)
+        }
+    }
+
+    private static func renderPolaroid(_ image: UIImage, camera: CCDLook, date: Date, recipeName: String?) -> UIImage {
+        let upright = image.withOrientationBakedIn()
+        let imgW = upright.size.width
+        let imgH = upright.size.height
+        let sidePad = round(imgW * 0.065)
+        let topPad = sidePad
+        let bottomPad = round(imgW * 0.24)
+        let canvas = CGSize(width: imgW + sidePad * 2, height: imgH + topPad + bottomPad)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+            let cg = ctx.cgContext
+            // Warm cream instant-film paper
+            UIColor(red: 0.965, green: 0.955, blue: 0.93, alpha: 1).setFill()
+            cg.fill(CGRect(origin: .zero, size: canvas))
+
+            let photoRect = CGRect(x: sidePad, y: topPad, width: imgW, height: imgH)
+            upright.draw(in: photoRect)
+            UIColor(white: 0, alpha: 0.08).setStroke()
+            cg.setLineWidth(max(2, imgW * 0.002))
+            cg.stroke(photoRect)
+
+            let caption = recipeName ?? "POCKET CCD · \(camera.badgeCode)"
+            let dateStr = date.formatted(.dateTime.day(.twoDigits).month(.abbreviated).year()).uppercased()
+            let fontSize = max(24, round(imgW * 0.032))
+            let leftAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .bold),
+                .foregroundColor: UIColor(red: 0.16, green: 0.16, blue: 0.15, alpha: 0.85),
+                .kern: 1.6,
+            ]
+            let rightAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: fontSize * 0.85, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.42, green: 0.41, blue: 0.39, alpha: 0.85),
+                .kern: 1.2,
+            ]
+            let y = topPad + imgH + (bottomPad - fontSize) * 0.48
+            NSString(string: caption.uppercased()).draw(at: CGPoint(x: sidePad, y: y), withAttributes: leftAttrs)
+            let dateNS = NSString(string: dateStr)
+            let dSize = dateNS.size(withAttributes: rightAttrs)
+            dateNS.draw(at: CGPoint(x: canvas.width - sidePad - dSize.width, y: y + fontSize * 0.08), withAttributes: rightAttrs)
+        }
+    }
+
+    private static func renderFilmStrip(_ image: UIImage, camera: CCDLook, date: Date, recipeName: String?) -> UIImage {
+        let upright = image.withOrientationBakedIn()
+        let imgW = upright.size.width
+        let imgH = upright.size.height
+        let sidePad = round(imgW * 0.095)
+        let topPad = round(imgW * 0.06)
+        let bottomPad = round(imgW * 0.10)
+        let canvas = CGSize(width: imgW + sidePad * 2, height: imgH + topPad + bottomPad)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+            let cg = ctx.cgContext
+            UIColor(red: 0.04, green: 0.04, blue: 0.04, alpha: 1).setFill()
+            cg.fill(CGRect(origin: .zero, size: canvas))
+
+            // Draw 35mm sprocket holes along left & right edges
+            let holeW = sidePad * 0.46
+            let holeH = holeW * 1.38
+            let step = holeH * 1.9
+            UIColor(red: 0.14, green: 0.14, blue: 0.13, alpha: 1).setFill()
+            var y = topPad * 0.6
+            while y + holeH < canvas.height - topPad * 0.4 {
+                let leftHole = UIBezierPath(roundedRect: CGRect(x: (sidePad - holeW) * 0.5, y: y, width: holeW, height: holeH), cornerRadius: holeW * 0.22)
+                let rightHole = UIBezierPath(roundedRect: CGRect(x: canvas.width - sidePad + (sidePad - holeW) * 0.5, y: y, width: holeW, height: holeH), cornerRadius: holeW * 0.22)
+                leftHole.fill()
+                rightHole.fill()
+                y += step
+            }
+
+            let photoRect = CGRect(x: sidePad, y: topPad, width: imgW, height: imgH)
+            upright.draw(in: photoRect)
+
+            let fontSize = max(20, round(imgW * 0.025))
+            let rebateAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .bold),
+                .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 0.92),
+                .kern: 1.8,
+            ]
+            let stamp = "POCKET CCD · \(recipeName?.uppercased() ?? camera.badgeCode) · \(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).year(.twoDigits)))"
+            let ns = NSString(string: stamp)
+            let sz = ns.size(withAttributes: rebateAttrs)
+            ns.draw(at: CGPoint(x: (canvas.width - sz.width) * 0.5, y: topPad + imgH + (bottomPad - sz.height) * 0.5), withAttributes: rebateAttrs)
+        }
+    }
+}

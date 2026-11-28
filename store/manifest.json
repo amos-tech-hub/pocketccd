@@ -1,108 +1,75 @@
 {
- "locale": "en",
- "canvases": {
-  "header": [
-   3840,
-   1646
-  ],
-  "search": [
-   1920,
-   1280
-  ],
-  "iphone": [
-   1206,
-   2622
-  ],
-  "duo-outer": [
-   1398,
-   2034
-  ],
-  "duo-inner": [
-   2853,
-   2007
-  ],
-  "ipad": [
-   2064,
-   2752
+  "locale": "en",
+  "canvases": {
+    "header": [
+      3840,
+      1646
+    ],
+    "search": [
+      1920,
+      1280
+    ],
+    "iphone": [
+      1206,
+      2622
+    ],
+    "duo-outer": [
+      1398,
+      2034
+    ],
+    "duo-inner": [
+      2853,
+      2007
+    ],
+    "ipad": [
+      2064,
+      2752
+    ]
+  },
+  "assets": [
+    {
+      "slot": "header",
+      "path": "creative/header-3840x1646.png",
+      "width": 3840,
+      "height": 1646,
+      "mode": "RGB",
+      "sha256": "e1a8aefde844b11a34401ad9a2d1bfb57ed5be1fef718117d2d09c9996044c76",
+      "title": "18 Pocket Cameras.",
+      "subtitle": "CCD · Film · Cinema · Instant",
+      "visual": "Live camera viewfinder on the left and the full-screen 3-column 18-camera picker on the right; central logo and copy stay inside the 1646×661 safe area."
+    },
+    {
+      "slot": "header",
+      "path": "creative/header-3840x1646.jpg",
+      "width": 3840,
+      "height": 1646,
+      "mode": "RGB",
+      "sha256": "925be75a44a34a756c6b6861c34fec86a5aca7d0761608c0456f70191562f04e",
+      "title": "18 Pocket Cameras.",
+      "subtitle": "CCD · Film · Cinema · Instant",
+      "visual": "Live camera viewfinder on the left and the full-screen 3-column 18-camera picker on the right; central logo and copy stay inside the 1646×661 safe area."
+    },
+    {
+      "slot": "search",
+      "path": "creative/search-1920x1280.png",
+      "width": 1920,
+      "height": 1280,
+      "mode": "RGB",
+      "sha256": "378aae3129af9899242c7f5458d6685a9b7b1c8bb2e53bc0c45e7a6219a52f94",
+      "title": "Pocket CCD",
+      "subtitle": "A new look for every roll.",
+      "visual": "Three-device fan showing live viewfinder, 18-camera picker and Pocket Roll; no price or third-party logos."
+    },
+    {
+      "slot": "search",
+      "path": "creative/search-1920x1280.jpg",
+      "width": 1920,
+      "height": 1280,
+      "mode": "RGB",
+      "sha256": "8ff1ada3db3fbc0d9672a1d62b22c33c9886867348e5c0fd6062f783fb34b151",
+      "title": "Pocket CCD",
+      "subtitle": "A new look for every roll.",
+      "visual": "Three-device fan showing live viewfinder, 18-camera picker and Pocket Roll; no price or third-party logos."
+    }
   ]
- },
- "assets": [
-  {
-   "slot": "header",
-   "path": "creative/header-3840x1646.png",
-   "width": 3840,
-   "height": 1646,
-   "mode": "RGB",
-   "sha256": "a1984100b8a9018f26f716624d55e16fb3dc335206528f3cd3af4cb46fb5412d",
-   "title": "Keep the night.",
-   "subtitle": "Pocket cameras · one honest memory",
-   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
-  },
-  {
-   "slot": "header",
-   "path": "creative/header-3840x1646.jpg",
-   "width": 3840,
-   "height": 1646,
-   "mode": "RGB",
-   "sha256": "6fc0555bed41b212f9340253098e9be17394a635fc07dce6fa1fc7a10f57ac9d",
-   "title": "Keep the night.",
-   "subtitle": "Pocket cameras · one honest memory",
-   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
-  },
-  {
-   "slot": "search",
-   "path": "creative/search-1920x1280.png",
-   "width": 1920,
-   "height": 1280,
-   "mode": "RGB",
-   "sha256": "ceb1d2363246d6975888231a9b5f9de6b7494cc12df1731d8d457e8e30ea5d6f",
-   "title": "Pocket CCD",
-   "subtitle": "A real little digital camera",
-   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
-  },
-  {
-   "slot": "search",
-   "path": "creative/search-1920x1280.jpg",
-   "width": 1920,
-   "height": 1280,
-   "mode": "RGB",
-   "sha256": "833d05113e993f5bb6068ab3234aabba661f5208654889ccea84b664e5576148",
-   "title": "Pocket CCD",
-   "subtitle": "A real little digital camera",
-   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
-  },
-  {
-   "slot": "iphone",
-   "path": "iphone/en/01-warm-green-silver.png",
-   "width": 1206,
-   "height": 2622,
-   "mode": "RGB",
-   "sha256": "50864532250a259a1ee813e01ae5fec3886f32e57c289711e6299b890e13434a",
-   "title": "Warm, green, or silver.",
-   "subtitle": "A7 warm 2003 · N2 green grain · M1 silver mono",
-   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
-  },
-  {
-   "slot": "iphone",
-   "path": "iphone/en/02-flash-cold-glow.png",
-   "width": 1206,
-   "height": 2622,
-   "mode": "RGB",
-   "sha256": "00b6fe6e4bce89f8b41d3f02387da3d114ec02faf59a61b9005eed950d94ebbe",
-   "title": "Flash, cold, or glow.",
-   "subtitle": "A8 party flash · C1 cold sharp · P3 soft glow",
-   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
-  },
-  {
-   "slot": "iphone",
-   "path": "iphone/en/03-film-medium-silver.png",
-   "width": 1206,
-   "height": 2622,
-   "mode": "RGB",
-   "sha256": "f26a9293b7f0f3633c40d38b477c61de045172cb96f181198e822c2814b13d4e",
-   "title": "Film, medium, or silver.",
-   "subtitle": "N1 colour film · H1 medium tone · M1 silver mono",
-   "visual": "Same night frame on three bodies, three columns, body code and personality under each."
-  }
- ]
 }

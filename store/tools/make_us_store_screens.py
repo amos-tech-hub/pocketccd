@@ -33,9 +33,10 @@ ACCENT = (240, 174, 61)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # store/
 REPO = os.path.dirname(ROOT)
 HERO_PHOTO = os.path.join(ROOT, "samples-us", "nyc-flash-hero.jpg")
-ICON_PATH = os.path.join(REPO, "Assets.xcassets", "AppIcon.appiconset", "AppIcon-1024.png")
-UI_CAMERA = os.path.join(ROOT, "captures", "iphone", "01-camera.png")
-UI_ROLL = os.path.join(ROOT, "captures", "iphone", "04-roll.png")
+ICON_PATH = os.path.join(REPO, "Resources", "Assets.xcassets", "AppIcon.appiconset", "AppIcon-1024.png")
+UI_CAMERA = os.path.join(ROOT, "captures", "iphone", "01-camera-new.png")
+UI_PICKER = os.path.join(ROOT, "captures", "iphone", "03-look-selector.png")
+UI_ROLL = os.path.join(ROOT, "captures", "iphone", "04-roll-real.png")
 
 
 def load_font(px, weight="Heavy"):
@@ -92,6 +93,14 @@ def apply_grade(img, mode):
         r = r.point(lambda v: int(v * 0.92))
         g = g.point(lambda v: min(255, int(v * 1.02)))
         b = b.point(lambda v: min(255, int(v * 1.12)))
+        return Image.merge("RGB", (r, g, b))
+    if mode == "nc":
+        im = ImageEnhance.Contrast(im).enhance(1.16)
+        im = ImageEnhance.Color(im).enhance(0.86)
+        r, g, b = im.split()
+        r = r.point(lambda v: min(255, int(v * 0.98 + (8 if v > 150 else -4))))
+        g = g.point(lambda v: min(255, int(v * 1.03)))
+        b = b.point(lambda v: min(255, int(v * 0.94 + (10 if v < 90 else -4))))
         return Image.merge("RGB", (r, g, b))
     if mode == "m1":
         g = ImageOps.grayscale(im)
@@ -181,21 +190,21 @@ def make_01_hero(hero, out_dir):
     c.scrim(0, 1250, W, H - 1250, top_alpha=0, bottom_alpha=255)
 
     # Authentic CCD date stamp on the photo
-    c.text(W - 76, 1740, "25 11 '26", load_font(44, "Bold"), (255, 132, 48), anchor="rt")
+    c.text(W - 76, 1740, "28 11 '26", load_font(44, "Bold"), (255, 132, 48), anchor="rt")
 
-    c.header_bar("A8 · PARTY FLASH")
-    c.pill(72, 1890, "3 FREE SHOTS ON EVERY PRO CAMERA")
-    c.multiline(72, 1986, ["Real 2000s", "Digicam Flash."], load_font(108, "Heavy"), INK, line_gap=16)
-    c.text(72, 2290, "Direct flash glow, authentic CCD color & honest grain.", load_font(38, "Medium"), MUTED)
-    c.text(72, 2450, "A7 free forever · 3-day free trial or one-time lifetime unlock", load_font(28, "Semibold"), ACCENT)
+    c.header_bar("IX8 · PARTY FLASH")
+    c.pill(72, 1890, "18 CLASSIC CAMERAS")
+    c.multiline(72, 1986, ["2000s", "Digicam Flash."], load_font(108, "Heavy"), INK, line_gap=16)
+    c.text(72, 2290, "Bright faces, deep shadows, classic digicam grain.", load_font(38, "Medium"), MUTED)
+    c.text(72, 2450, "A70 free forever · Try all 18 cameras on your own photos", load_font(28, "Semibold"), ACCENT)
     c.save(os.path.join(out_dir, "01-flash-hero.png"))
 
 
 def make_02_before_after(hero, out_dir):
     c = Canvas()
-    c.header_bar("STRAIGHT OUT OF CAMERA")
-    c.multiline(72, 180, ["No Filters.", "True CCD Color."], load_font(102, "Heavy"), INK, line_gap=14)
-    c.text(72, 445, "Real-time highlight bloom, flash falloff & sensor grain.", load_font(36, "Medium"), MUTED)
+    c.header_bar("DIRECT FLASH COMPARISON")
+    c.multiline(72, 180, ["See What Direct", "Flash Does."], load_font(96, "Heavy"), INK, line_gap=14)
+    c.text(72, 445, "Look closer at the highlights, color and grain.", load_font(36, "Medium"), MUTED)
 
     box_x, box_y, box_w, box_h = 72, 560, W - 144, 1760
     left_img = fit_cover(apply_grade(hero, "flat"), int(box_w * S), int(box_h * S), cx=0.5, cy=0.46)
@@ -211,36 +220,22 @@ def make_02_before_after(hero, out_dir):
     mid_x = int((box_x + box_w / 2) * S)
     c.d.line([(mid_x, int(box_y * S)), (mid_x, int((box_y + box_h) * S))], fill=ACCENT, width=int(4 * S))
 
-    c.pill(box_x + 34, box_y + 38, "PHONE CAMERA", bg=(24, 25, 23), fg=INK)
-    c.pill(box_x + box_w / 2 + 34, box_y + 38, "POCKET CCD · A8", bg=ACCENT, fg=(11, 12, 10))
-    c.text(box_x + box_w - 44, box_y + box_h - 90, "25 11 '26", load_font(38, "Bold"), (255, 132, 48), anchor="rt")
+    c.pill(box_x + 34, box_y + 38, "ORIGINAL", bg=(24, 25, 23), fg=INK)
+    c.pill(box_x + box_w / 2 + 34, box_y + 38, "IX8 · PARTY FLASH", bg=ACCENT, fg=(11, 12, 10))
+    c.text(box_x + box_w - 44, box_y + box_h - 90, "28 11 '26", load_font(38, "Bold"), (255, 132, 48), anchor="rt")
 
-    c.text(W / 2, 2410, "Zero post-editing · See the final look live in your viewfinder", load_font(30, "Medium"), MUTED, anchor="mt")
+    c.text(W / 2, 2410, "Same photo, same crop · See the final look live in your viewfinder", load_font(30, "Medium"), MUTED, anchor="mt")
     c.save(os.path.join(out_dir, "02-before-after.png"))
 
 
 def make_03_camera_ui(hero, out_dir):
     c = Canvas()
-    c.header_bar("LIVE VIEWFINDER")
-    c.multiline(72, 180, ["8 Distinct", "Pocket Cameras."], load_font(102, "Heavy"), INK, line_gap=14)
-    c.text(72, 445, "A7 · A8 · C1 · N2 · N1 · H1 · P3 · M1 — try all 8 live.", load_font(36, "Medium"), MUTED)
+    c.header_bar("CAMERA LINEUP")
+    c.multiline(72, 180, ["18 Distinct", "Cameras."], load_font(104, "Heavy"), INK, line_gap=14)
+    c.text(72, 445, "CCD · Medium Format · Film · Cinema · Instant.", load_font(36, "Medium"), MUTED)
 
-    ui = Image.open(UI_CAMERA).convert("RGB")
-    # Replace the synthetic illustration inside the viewfinder with our real NYC flash portrait
+    ui = Image.open(UI_PICKER).convert("RGB")
     uw, uh = ui.size
-    vf_top, vf_bot = int(uh * 0.165), int(uh * 0.758)
-    vf_img = fit_cover(apply_grade(hero, "a7"), uw, vf_bot - vf_top, cx=0.5, cy=0.45)
-    ui.paste(vf_img, (0, vf_top))
-    # Subtle rule-of-thirds & date stamp overlay on the live viewfinder
-    ud = ImageDraw.Draw(ui, "RGBA")
-    for frac in (1 / 3, 2 / 3):
-        gx = int(uw * frac)
-        gy = vf_top + int((vf_bot - vf_top) * frac)
-        ud.line([(gx, vf_top), (gx, vf_bot)], fill=(255, 255, 255, 65), width=2)
-        ud.line([(0, gy), (uw, gy)], fill=(255, 255, 255, 65), width=2)
-    f_stamp = ImageFont.truetype(SF if os.path.exists(SF) else FALLBACK, int(uw * 0.042))
-    ud.text((int(uw * 0.72), int(vf_bot - uw * 0.09)), "25 11 '26", font=f_stamp, fill=(255, 168, 62, 235))
-
     frame_w = 880
     frame_h = int(frame_w * (uh / uw))
     frame_x = (W - frame_w) / 2
@@ -252,14 +247,14 @@ def make_03_camera_ui(hero, out_dir):
 def make_04_develop_looks(hero, out_dir):
     c = Canvas()
     c.header_bar("DIGITAL NEGATIVES")
-    c.multiline(72, 180, ["Shoot Once.", "Develop Any Look."], load_font(98, "Heavy"), INK, line_gap=14)
-    c.text(72, 445, "Every shot keeps its untouched negative for re-developing.", load_font(35, "Medium"), MUTED)
+    c.multiline(72, 180, ["One Shot,", "Four Looks."], load_font(102, "Heavy"), INK, line_gap=14)
+    c.text(72, 445, "Keep the original and revisit it with any of the 18 cameras.", load_font(34, "Medium"), MUTED)
 
     cards = [
-        ("A7", "WARM 2003", ACCENT, "a7"),
-        ("A8", "PARTY FLASH", (245, 98, 76), "a8"),
-        ("C1", "COLD SHARP", (110, 190, 245), "c1"),
-        ("M1", "SILVER MONO", (220, 222, 218), "m1"),
+        ("A70", "WARM DAILY", ACCENT, "a7"),
+        ("IX8", "PARTY FLASH", (245, 98, 76), "a8"),
+        ("NC", "CLASSIC NEG", (120, 196, 152), "nc"),
+        ("BW", "SILVER MONO", (220, 222, 218), "m1"),
     ]
     gap = 28
     cw = (W - 144 - gap) / 2
@@ -284,8 +279,8 @@ def make_04_develop_looks(hero, out_dir):
 def make_05_pocket_roll(out_dir):
     c = Canvas()
     c.header_bar("POCKET ROLL")
-    c.multiline(72, 180, ["24-Shot Roll &", "Contact Sheets."], load_font(98, "Heavy"), INK, line_gap=14)
-    c.text(72, 445, "Add notes, export 9:16 sheets, or build a Pocket Day video.", load_font(35, "Medium"), MUTED)
+    c.multiline(72, 180, ["24-Shot", "Pocket Roll."], load_font(102, "Heavy"), INK, line_gap=14)
+    c.text(72, 445, "Select shots, add notes and export a 9:16 contact sheet.", load_font(34, "Medium"), MUTED)
 
     ui = Image.open(UI_ROLL).convert("RGB")
     uw, uh = ui.size
@@ -301,21 +296,21 @@ def make_06_no_subscription(out_dir):
     c = Canvas()
     c.header_bar("PRIVATE BY DESIGN")
 
-    # Center our new brushed-metal CCD lens App Icon
+    # Center our brushed-metal CCD lens App Icon
     icon = Image.open(ICON_PATH).convert("RGB")
     icon_sz = 360
-    c.paste_rounded(icon, (W - icon_sz) / 2, 340, icon_sz, icon_sz, radius=82, border=(85, 88, 82), border_w=4)
+    c.paste_rounded(icon, (W - icon_sz) / 2, 310, icon_sz, icon_sz, radius=82, border=(85, 88, 82), border_w=4)
 
-    c.multiline(W / 2, 790, ["Try Free.", "Keep Forever."], load_font(114, "Heavy"), INK, line_gap=18, anchor="mt")
-    c.text(W / 2, 1095, "3 free shots per pro camera · Yearly trial or one-time unlock.", load_font(35, "Medium"), ACCENT, anchor="mt")
+    c.multiline(W / 2, 750, ["Private.", "No Account Needed."], load_font(96, "Heavy"), INK, line_gap=16, anchor="mt")
+    c.text(W / 2, 1045, "Photos, Live Photos and video, processed on your device.", load_font(34, "Medium"), ACCENT, anchor="mt")
 
     bullets = [
-        ("A7 WARM 2003 — FREE FOREVER", "Unlimited full-res capture, Pocket Roll, date stamps & sharing."),
-        ("3 FREE SAVES ON EVERY PRO BODY", "Try A8 Party Flash, C1, N2, N1, H1, P3 & M1 on your own photos."),
-        ("FLEXIBLE UNLOCK: YEARLY OR LIFETIME", "Start with a 3-day free trial ($6.99/yr) or pay once forever."),
+        ("A70 WARM DAILY — FREE FOREVER", "Unlimited full-res capture, Pocket Roll, date stamps & sharing."),
+        ("TRY ALL 18 CAMERAS", "CCD, medium format, film, cinema & instant — test on your shots."),
+        ("ONE-TIME UNLOCK AVAILABLE", "Pay once to keep forever, or choose a flexible yearly pass."),
         ("100% ON-DEVICE & PRIVATE", "No accounts, no cloud uploads, no ads or tracking SDKs."),
     ]
-    y = 1270
+    y = 1230
     for title, desc in bullets:
         c.d.rounded_rectangle([72 * S, y * S, (W - 72) * S, (y + 230) * S], radius=int(28 * S), fill=PANEL, outline=LINE, width=int(2 * S))
         c.d.ellipse([112 * S, (y + 52) * S, 134 * S, (y + 74) * S], fill=ACCENT)

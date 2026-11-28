@@ -3,7 +3,7 @@
  "locale": "en",
  "app": {
   "name": "Pocket CCD",
-  "icon": "../Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+  "icon": "../Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
  },
  "brand": {
   "bg_top": "#E9E3D5",
@@ -14,114 +14,67 @@
  },
  "creative": {
   "header": {
-   "headline": "Keep the night.",
-   "subtitle": "Pocket cameras · one honest memory",
-   "pill": "NO SUBSCRIPTION",
-   "left": "captures/iphone/01-camera.png",
-   "right": "captures/iphone/02-result.png",
-   "visual": "Camera viewfinder on the left and a finished direct-flash result on the right; central logo and copy stay inside the 1646×661 safe area."
+   "headline": "18 Pocket Cameras.",
+   "subtitle": "CCD · Film · Cinema · Instant",
+   "pill": "ON-DEVICE",
+   "left": "captures/iphone/01-camera-live.png",
+   "right": "captures/iphone/03-look-selector.png",
+   "visual": "Live camera viewfinder on the left and the full-screen 3-column 18-camera picker on the right; central logo and copy stay inside the 1646×661 safe area."
   },
   "search": {
    "title": "Pocket CCD",
-   "subtitle": "A real little digital camera",
-   "pill": "ON-DEVICE",
+   "subtitle": "A new look for every roll.",
+   "pill": "18 BODIES",
    "shots": [
-    "captures/iphone/01-camera.png",
-    "captures/iphone/02-result.png",
-    "captures/iphone/04-roll.png"
+    "captures/iphone/01-camera-live.png",
+    "captures/iphone/03-look-selector.png",
+    "captures/iphone/04-roll-real.png"
    ],
-   "visual": "Three-device fan showing capture, result and Pocket Roll; no price or third-party logos."
+   "visual": "Three-device fan showing live viewfinder, 18-camera picker and Pocket Roll; no price or third-party logos."
   }
  },
  "screens": {
   "iphone": [
    {
-    "kind": "samples",
-    "slug": "samples",
-    "title": "One night, eight cameras",
-    "subtitle": "One frame, eight bodies, no edits",
-    "visual": "2×4 grid of the same night frame on all eight bodies — A7 warm, A8 party, C1 cold, N2 green, N1 colour film, H1 medium, P3 soft glow, M1 silver mono; each tile keeps the in-app date stamp. No price, no paywall.",
-    "tile_aspect": 0.8,
-    "note": "Shot on iPhone 16 Plus · 25 Nov 2026 · one frame per body",
-    "photos": [
-     {
-      "path": "samples-1125/IMG_6959.jpg",
-      "label": "A7 · WARM 2003",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6960.jpg",
-      "label": "A8 · PARTY FLASH",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6961.jpg",
-      "label": "C1 · COLD SHARP",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6962.jpg",
-      "label": "N2 · GREEN GRAIN",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6964.jpg",
-      "label": "N1 · COLOR FILM",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6965.jpg",
-      "label": "H1 · MEDIUM TONE",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6966.jpg",
-      "label": "P3 · SOFT GLOW",
-      "cx": 0.5,
-      "cy": 0.58
-     },
-     {
-      "path": "samples-1125/IMG_6963.jpg",
-      "label": "M1 · SILVER MONO",
-      "cx": 0.5,
-      "cy": 0.58
-     }
-    ]
-   },
-   {
-    "title": "Keep the night",
-    "subtitle": "Direct flash that feels like a real pocket camera",
-    "visual": "A8 finished direct-flash result; the photo is the focus and the result controls remain visibly real.",
+    "slug": "01-flash-hero",
+    "title": "2000s Digicam Flash.",
+    "subtitle": "Bright faces, deep shadows, classic digicam grain.",
+    "visual": "Full-bleed night direct-flash portrait with IX8 Party Flash look and classic orange date stamp.",
     "raw": "captures/iphone/02-result.png"
    },
    {
-    "title": "Never miss the frame",
-    "subtitle": "Flash Party suggests a keeper on your iPhone",
-    "visual": "Flash Party result with the selected frame and alternative-frame control visible; use synthetic or owned faces only.",
-    "raw": "captures/iphone/03-flash-party.png"
+    "slug": "02-before-after",
+    "title": "See What Direct Flash Does.",
+    "subtitle": "Look closer at the highlights, color and grain.",
+    "visual": "Same photo and crop side-by-side split: Original on the left vs IX8 Party Flash on the right.",
+    "raw": "captures/iphone/01-camera-live.png"
    },
    {
-    "title": "Make a Pocket Roll",
-    "subtitle": "12 or 24 frames · notes · contact sheets",
-    "visual": "Pocket Roll grid with a safe synthetic demo photo, 01 / 24 progress and remaining-frame placeholders.",
-    "raw": "captures/iphone/04-roll.png"
+    "slug": "03-camera-ui",
+    "title": "18 Distinct Cameras.",
+    "subtitle": "CCD · Medium Format · Film · Cinema · Instant.",
+    "visual": "Full-screen 3-column grouped camera picker showcasing all 18 camera bodies.",
+    "raw": "captures/iphone/03-look-selector.png"
    },
    {
-    "title": "Save the whole moment",
-    "subtitle": "Photo · Live Photo · two-second video",
-    "visual": "Live camera interface with Pocket Moment selected, clearly showing the two-second capture mode before shooting.",
-    "raw": "captures/iphone/05-moment.png"
+    "slug": "04-develop-looks",
+    "title": "One Shot, Four Looks.",
+    "subtitle": "Keep the original and revisit it with any of the 18 cameras.",
+    "visual": "2×2 grid of the same portrait developed across A70 Warm Daily, IX8 Party Flash, NC Classic Neg and BW Silver Mono.",
+    "raw": "captures/iphone/01-camera-live.png"
    },
    {
-    "title": "Private by design",
-    "subtitle": "No account · no cloud photo processing",
-    "visual": "In-app Privacy page showing on-device processing and permissions in the real Pocket CCD UI.",
+    "slug": "05-pocket-roll",
+    "title": "24-Shot Pocket Roll.",
+    "subtitle": "Select shots, add notes and export a 9:16 contact sheet.",
+    "visual": "Pocket Roll 24-frame grid with real Pocket CCD photos, notes and 9:16 contact sheet export.",
+    "raw": "captures/iphone/04-roll-real.png"
+   },
+   {
+    "slug": "06-no-subscription",
+    "title": "Private. No Account Needed.",
+    "subtitle": "Photos, Live Photos and video, processed on your device.",
+    "visual": "Brushed-metal lens icon with four privacy and unlock benefit cards; no prices.",
     "raw": "captures/iphone/06-privacy.png"
    }
   ]
