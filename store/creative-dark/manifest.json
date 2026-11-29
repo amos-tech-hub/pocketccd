@@ -1,0 +1,20 @@
+{
+ "assets": [
+  {
+   "path": "header-3840x1646.png",
+   "width": 3840,
+   "height": 1646,
+   "mode": "RGB",
+   "sha256": "f72b2e66b8ebd37f14997f3abe624173a351bd94f637aee629b8f225ed552ca4",
+   "bytes": 4810298
+  },
+  {
+   "path": "search-1920x1280.png",
+   "width": 1920,
+   "height": 1280,
+   "mode": "RGB",
+   "sha256": "2d5334fdad72f62dd24018c39bff37dac47c00f438a85285917a33c29ad8b2eb",
+   "bytes": 2205131
+  }
+ ]
+}

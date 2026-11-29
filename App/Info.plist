@@ -50,7 +50,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pocket CCD adds your location to new photos only when you turn on Location tag.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Pocket CCD records sound only when you choose a two-second Pocket Moment.</string>
+	<string>Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Pocket CCD saves finished photos, rolls, and contact sheets to your library.</string>
 	<key>PocketCCDInstagramAppID</key>

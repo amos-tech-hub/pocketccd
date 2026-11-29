@@ -7,7 +7,8 @@ import UIKit
 enum ImagingColorPipeline {
     static let output = CGColorSpace(name: CGColorSpace.sRGB)!
     static let working = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
-    private static let exportContext = makeContext()
+    static let sharedContext = makeContext()
+    private static var exportContext: CIContext { sharedContext }
 
     static func makeContext() -> CIContext {
         CIContext(options: [.workingColorSpace: working,
@@ -209,7 +210,7 @@ struct CaptureColorAnchor: Codable, Sendable {
         )
     }
 
-    static let sharedRenderContext = ImagingColorPipeline.makeContext()
+    static var sharedRenderContext: CIContext { ImagingColorPipeline.sharedContext }
 
     static func measure(_ image: UIImage, aspectRatio: CaptureAspectRatio) -> CaptureColorAnchor? {
         // Measure on a small proxy: the anchor only needs average colour, and a

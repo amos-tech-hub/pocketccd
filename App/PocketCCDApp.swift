@@ -69,6 +69,10 @@ struct PocketCCDApp: App {
             }
             .onOpenURL { url in
                 guard url.scheme?.lowercased() == "pocketccd" else { return }
+                guard ProductAccess.canUseRecipeStudio(isFullUnlocked: PurchaseStore.shared.isFullUnlocked) else {
+                    showOnboardingPaywall = true
+                    return
+                }
                 if let imported = CustomRecipeStore.shared.importFromURL(url) {
                     recipeImportFeedback = RecipeImportFeedback(
                         title: String(localized: "Recipe imported"),

@@ -8,7 +8,7 @@ import Vision
 /// `@unchecked` is only the bridge for delegate APIs lacking Sendable metadata.
 final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private let context = ImagingColorPipeline.makeContext()
+    private let context = CCDLook.sharedRenderContext
     private var sensor = SensorIdentity.current()
     private var look: CCDLook = .amber
     private var aspectRatio = CaptureAspectRatio.fourThree

@@ -8,7 +8,7 @@ import UIKit
 final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let writeQueue = DispatchQueue(label: "work.doublenine.pocketccd.video-writer", qos: .userInitiated)
-    private let ciContext = ImagingColorPipeline.makeContext()
+    private let ciContext = CCDLook.sharedRenderContext
 
     private var writer: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
@@ -17,6 +17,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private var outputURL: URL?
     private var sessionStarted = false
     private var isRecordingFlag = false
+    private var isRenderingFrame = false
     private var startTime: CMTime = .invalid
     private var targetSize: CGSize = CGSize(width: 1080, height: 1440)
     private var dateStampEnabled = true
@@ -115,17 +116,25 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             self.dateStampEnabled = dateStamp
             self.dateStampImage = stamp
             self.dateStampSize = size
+            self.isRenderingFrame = false
             self.isRecordingFlag = true
         }
         return url
     }
 
     func appendVideoFrame(_ image: CIImage, timestamp: CMTime) {
-        let shouldWrite = lock.withLock { isRecordingFlag }
-        guard shouldWrite else { return }
+        // Backpressure guard: drop incoming frames if the previous GPU render
+        // is still in flight so `writeQueue` never piles up camera pixel buffers.
+        let claimed = lock.withLock { () -> Bool in
+            guard isRecordingFlag, !isRenderingFrame else { return false }
+            isRenderingFrame = true
+            return true
+        }
+        guard claimed else { return }
 
         writeQueue.async { [weak self] in
             guard let self else { return }
+            defer { self.lock.withLock { self.isRenderingFrame = false } }
             let state = self.lock.withLock {
                 (self.isRecordingFlag, self.writer, self.videoInput, self.adaptor, self.targetSize, self.dateStampImage)
             }
@@ -185,9 +194,11 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         let boxed = UncheckedBox(value: sampleBuffer)
         writeQueue.async { [weak self] in
             guard let self else { return }
-            let state = self.lock.withLock { (self.isRecordingFlag, self.sessionStarted, self.writer, self.audioInput) }
-            guard state.0, state.1, let writer = state.2, let aInput = state.3,
+            let state = self.lock.withLock { (self.isRecordingFlag, self.sessionStarted, self.startTime, self.writer, self.audioInput) }
+            guard state.0, state.1, let writer = state.3, let aInput = state.4,
                   writer.status == .writing, aInput.isReadyForMoreMediaData else { return }
+            let audioPTS = CMSampleBufferGetPresentationTimeStamp(boxed.value)
+            guard !state.2.isValid || CMTimeCompare(audioPTS, state.2) >= 0 else { return }
             aInput.append(boxed.value)
         }
     }
@@ -202,6 +213,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             audioInput = nil
             outputURL = nil
             sessionStarted = false
+            isRenderingFrame = false
             return res
         }
         guard let writer = snapshot.0, let url = snapshot.3 else { return nil }

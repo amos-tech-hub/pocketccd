@@ -25,6 +25,8 @@ struct RecipeStudioSheet: View {
     @Binding var lightLeakEnabled: Bool
     @Binding var starburstEnabled: Bool
     @Binding var shareFrameStyle: ShareFrameStyle
+    let isFullUnlocked: Bool
+    let onUpgrade: () -> Void
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @Environment(\.dismiss) private var dismiss
 
@@ -46,7 +48,7 @@ struct RecipeStudioSheet: View {
     @State private var isComparingOriginal = false
     @State private var savedToast: String?
 
-    nonisolated private static let previewContext = ImagingColorPipeline.makeContext()
+    nonisolated private static let previewContext = CCDLook.sharedRenderContext
 
     private var draftRecipe: CustomRecipe {
         CustomRecipe(
@@ -415,6 +417,10 @@ struct RecipeStudioSheet: View {
                         tags: tags,
                         isActive: isSelected,
                         onTap: {
+                            guard ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) else {
+                                onUpgrade()
+                                return
+                            }
                             store.activeRecipeID = recipe.id
                             load(recipe)
                             refreshPreview()
@@ -563,8 +569,26 @@ struct RecipeStudioSheet: View {
                     .tracking(1.5)
                     .foregroundStyle(CameraTheme.muted)
                 HStack(spacing: 10) {
-                    accessoryToggle("LIGHT LEAK", symbol: "sun.max.fill", isOn: $lightLeakEnabled)
-                    accessoryToggle("STARBURST", symbol: "sparkle", isOn: $starburstEnabled)
+                    accessoryToggle("LIGHT LEAK", symbol: "sun.max.fill", isOn: Binding(
+                        get: { lightLeakEnabled },
+                        set: { newValue in
+                            if newValue && !ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) {
+                                onUpgrade()
+                                return
+                            }
+                            lightLeakEnabled = newValue
+                        }
+                    ))
+                    accessoryToggle("STARBURST", symbol: "sparkle", isOn: Binding(
+                        get: { starburstEnabled },
+                        set: { newValue in
+                            if newValue && !ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) {
+                                onUpgrade()
+                                return
+                            }
+                            starburstEnabled = newValue
+                        }
+                    ))
                 }
             }
 
@@ -579,6 +603,10 @@ struct RecipeStudioSheet: View {
                     ForEach(ShareFrameStyle.allCases) { style in
                         let selected = shareFrameStyle == style
                         Button {
+                            if style != .none && !ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) {
+                                onUpgrade()
+                                return
+                            }
                             withAnimation(.easeOut(duration: 0.16)) {
                                 shareFrameStyle = style
                                 shareBorderEnabled = (style != .none)
@@ -622,6 +650,10 @@ struct RecipeStudioSheet: View {
     private var studioFooter: some View {
         HStack(spacing: 10) {
             PocketButton(title: "SAVE RECIPE", filled: true) {
+                guard ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) else {
+                    onUpgrade()
+                    return
+                }
                 let saved = draftRecipe
                 editingID = saved.id
                 store.upsert(saved)
@@ -630,6 +662,10 @@ struct RecipeStudioSheet: View {
                 showSavedToast("SAVED · \(saved.name.uppercased())")
             }
             PocketButton(title: "SHARE CARD", filled: false) {
+                guard ProductAccess.canUseRecipeStudio(isFullUnlocked: isFullUnlocked) else {
+                    onUpgrade()
+                    return
+                }
                 let recipe = draftRecipe
                 editingID = recipe.id
                 store.upsert(recipe)

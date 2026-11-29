@@ -461,7 +461,8 @@ final class CustomRecipeStore {
         guard url.scheme?.lowercased() == "pocketccd",
               url.host?.lowercased() == "recipe",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value else {
+              let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
+              encoded.count <= 4096 else {
             return nil
         }
         var b64 = encoded
@@ -583,7 +584,7 @@ enum RecipeCardRenderer {
         filter.correctionLevel = "M"
         guard let output = filter.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        let ctx = CIContext()
+        let ctx = CCDLook.sharedRenderContext
         guard let cg = ctx.createCGImage(scaled, from: scaled.extent) else { return nil }
         return UIImage(cgImage: cg)
     }

@@ -1,0 +1,28 @@
+{
+  "locale": "en",
+  "note": "Dark 2000s digicam flash creative for Pocket CCD 1.1.0. Header 3840x1646 + search 1920x1280.",
+  "assets": {
+    "photo": "../samples-us/nyc-flash-hero.jpg",
+    "icon": "../../Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+    "card_stamp": "28 11 '26"
+  },
+  "header": {
+    "wordmark": "POCKET CCD",
+    "tagline": "RETRO DIGITAL CAMERA",
+    "headline": ["Real 2000s", "Digicam Flash."],
+    "subtitle": "18 cameras \u00b7 Film, cinema, instant.",
+    "pill": "3-DAY FREE TRIAL OR LIFETIME",
+    "visual": "Blurred night-street bokeh; logo lockup, two-line headline, subtitle and trial pill inside the 1646x661 safe area, with a flash portrait card on the safe area's right edge."
+  },
+  "search": {
+    "title": "Pocket CCD",
+    "subtitle": "Real 2000s Digicam Flash.",
+    "pill": "18 CAMERAS \u00b7 6 FREE SHOTS",
+    "shots": [
+      "../captures/iphone/01-camera-live.png",
+      "../captures/iphone/03-look-selector.png",
+      "../captures/iphone/04-roll-real.png"
+    ],
+    "visual": "Same 2000s night grade; centred icon, name and one-liner, three-device fan showing the A8 viewfinder, the 18-camera picker and Pocket Roll."
+  }
+}

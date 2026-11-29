@@ -122,19 +122,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD records sound only when you choose a two-second Pocket Moment."
+            "value" : "Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "仅当你拍摄两秒 Pocket 瞬间时，PocketCCD 才会录制声音。"
+            "state" : "translated",
+            "value" : "当你拍摄 CCD 视频或两秒 Pocket 瞬间时，Pocket CCD 会录制声音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "僅當你拍攝兩秒 Pocket 瞬間時，PocketCCD 才會錄製聲音。"
+            "state" : "translated",
+            "value" : "當你拍攝 CCD 影片或兩秒 Pocket 瞬間時，Pocket CCD 會錄製聲音。"
           }
         }
       }

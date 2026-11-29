@@ -164,7 +164,7 @@ final class CameraController: NSObject {
     private let movieOutput = AVCaptureMovieFileOutput()
     let previewPipeline = LivePreviewPipeline()
     private let videoRecorder = CCDVideoRecorder()
-    private nonisolated static let captureContext = ImagingColorPipeline.makeContext()
+    private nonisolated static let captureContext = CCDLook.sharedRenderContext
     private var activeInput: AVCaptureDeviceInput?
     private var highlightExposure = HighlightExposureState()
     private var captureContinuation: CheckedContinuation<CapturedPhoto, Error>?

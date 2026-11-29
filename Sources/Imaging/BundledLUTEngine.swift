@@ -23,6 +23,7 @@ extension CCDLook {
     enum Category: String, CaseIterable, Identifiable, Sendable {
         case all
         case ccd
+        case studio
         case film
         case cinema
         case instant
@@ -33,6 +34,7 @@ extension CCDLook {
             switch self {
             case .all: "ALL"
             case .ccd: "CCD"
+            case .studio: "Portrait & Studio"
             case .film: "FILM"
             case .cinema: "CINEMA"
             case .instant: "INSTANT"
@@ -42,17 +44,18 @@ extension CCDLook {
 
     var category: Category {
         switch self {
-        case .amber, .party, .chrome, .compact, .portrait, .glow, .kodak645: .ccd
-        case .negative, .medium, .street, .fujiNeg, .fujiReala, .nostalgic, .mono: .film
-        case .night, .filmLook, .cinema: .cinema
+        case .amber, .party, .chrome, .compact, .glow, .night: .ccd
+        case .portrait, .medium, .kodak645: .studio
+        case .negative, .street, .fujiNeg, .fujiReala, .nostalgic, .mono: .film
+        case .filmLook, .cinema: .cinema
         case .instant: .instant
         }
     }
 
     var bundledLUT: BundledLUTSpec? {
         switch self {
-        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.85, flashStrength: 0.78)
-        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.90, flashStrength: 0.82)
+        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.72, flashStrength: 0.66)
+        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.78, flashStrength: 0.70)
         case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.70, flashStrength: 0.65)
         case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.92, flashStrength: 0.82)
         case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.92, flashStrength: 0.78)
@@ -63,12 +66,12 @@ extension CCDLook {
         case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.90, flashStrength: 0.82)
         case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.92, flashStrength: 0.80)
         case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 0.95, flashStrength: 0.88)
-        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.90, flashStrength: 0.80)
-        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.82, flashStrength: 0.72)
+        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.80, flashStrength: 0.70)
+        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.70, flashStrength: 0.62)
         case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.85, flashStrength: 0.75)
-        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.70, flashStrength: 0.62)
+        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.80, flashStrength: 0.70)
         case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.75, flashStrength: 0.55)
-        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.88, flashStrength: 0.75)
+        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.75, flashStrength: 0.65)
         }
     }
 

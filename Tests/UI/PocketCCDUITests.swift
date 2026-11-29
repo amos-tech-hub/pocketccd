@@ -47,4 +47,33 @@ final class PocketCCDUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(shutter.waitForExistence(timeout: 10), "camera did not return after closing result")
     }
+
+    func testCameraPickerOpensAndDismissesCleanly() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-PCCDUITestResetState",
+            "-PCCDUITestStubCamera",
+            "-didCompleteOnboarding", "YES",
+            "-didSeeOnboardingPaywall", "YES",
+            "-hasSeenCaptureGuide", "YES",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US"
+        ]
+        app.launch()
+
+        let shutter = app.buttons["Take photo"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 20), "camera chrome missing")
+
+        let pickerTrigger = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "tap to switch cameras")
+        ).firstMatch
+        XCTAssertTrue(pickerTrigger.waitForExistence(timeout: 10), "camera switcher button missing")
+        pickerTrigger.tap()
+
+        let closePicker = app.buttons["Close camera picker"]
+        XCTAssertTrue(closePicker.waitForExistence(timeout: 10), "18-body camera picker did not open")
+        closePicker.tap()
+
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10), "camera did not return after closing picker")
+    }
 }

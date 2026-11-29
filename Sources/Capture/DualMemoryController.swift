@@ -18,7 +18,7 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
     private var continuation: CheckedContinuation<(rear: CapturedPhoto, front: CapturedPhoto), Error>?
     private var isCapturing = false
 
-    private nonisolated static let captureContext = ImagingColorPipeline.makeContext()
+    private nonisolated static let captureContext = CCDLook.sharedRenderContext
 
     func capture() async throws -> (rear: CapturedPhoto, front: CapturedPhoto) {
         guard Self.isSimultaneousSupported else { throw CameraIssue.configurationFailed }

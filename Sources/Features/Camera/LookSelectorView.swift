@@ -40,7 +40,7 @@ struct LookSelector: View {
     }
 
     private var sections: [(category: CCDLook.Category, looks: [CCDLook])] {
-        let categories: [CCDLook.Category] = [.ccd, .film, .cinema, .instant]
+        let categories: [CCDLook.Category] = [.ccd, .studio, .film, .cinema, .instant]
         return categories.compactMap { category in
             let allInCategory = CCDLook.allCases.filter { $0.category == category }
             let looks = isManaging

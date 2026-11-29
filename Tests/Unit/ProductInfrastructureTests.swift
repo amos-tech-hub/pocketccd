@@ -52,6 +52,14 @@ struct ProductAccessTests {
         #expect(FreeTrialAllowance.remaining(for: .amber, defaults: defaults) == Int.max)
     }
 
+    @Test("CCD video recording and Recipe Studio require full unlock")
+    func videoAndRecipeStudioRequireUnlock() {
+        #expect(!ProductAccess.canRecordVideo(isFullUnlocked: false))
+        #expect(ProductAccess.canRecordVideo(isFullUnlocked: true))
+        #expect(!ProductAccess.canUseRecipeStudio(isFullUnlocked: false))
+        #expect(ProductAccess.canUseRecipeStudio(isFullUnlocked: true))
+    }
+
 }
 
 @Suite("Entitlement policy")
@@ -3977,14 +3985,41 @@ struct NewLookAcceptanceTests {
         }
     }
 
-    @Test("Photographed camera bodies ship their thumbnail assets")
+    @Test("All 18 camera bodies ship their thumbnail assets")
     func bodyAssetsArePackaged() {
         let bundle = Bundle(for: CameraController.self)
-        let photographedBodies: [CCDLook] = [.amber, .party, .chrome, .night, .mono, .negative, .medium, .glow, .compact, .fujiReala, .filmLook]
-        for look in photographedBodies {
+        for look in CCDLook.allCases {
             let image = UIImage(named: look.bodyAssetName, in: bundle, compatibleWith: nil)
                 ?? UIImage(named: look.bodyAssetName)
             #expect(image != nil, "missing body asset \(look.bodyAssetName)")
+        }
+    }
+
+    @Test("All 18 camera bodies render neutral midtones without black or white collapse")
+    func allEighteenBodiesRenderCleanly() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let sample = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 96), format: format).image { ctx in
+            UIColor(red: 0.52, green: 0.50, blue: 0.48, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 96))
+        }
+        for look in CCDLook.allCases {
+            let rendered = look.render(sample, dateStamp: false, aspectRatio: .square)
+            let cg = try #require(rendered?.cgImage, "\(look.shortName) failed to render")
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let ctx = CGContext(
+                data: &pixel,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            ctx?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            let luma = (0.2126 * Double(pixel[0]) + 0.7152 * Double(pixel[1]) + 0.0722 * Double(pixel[2])) / 255.0
+            #expect(luma > 0.15 && luma < 0.90, "\(look.shortName) collapsed to luma \(luma)")
         }
     }
 
