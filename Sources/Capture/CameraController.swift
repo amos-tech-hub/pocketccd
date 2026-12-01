@@ -184,6 +184,8 @@ final class CameraController: NSObject {
     var isConfigured = false
     var isCapturing = false
     var isRecordingVideo = false
+    private var isChangingVideoRecording = false
+    private var videoStartCancelled = false
     var videoRecordingDuration: TimeInterval = 0
     var isProRAWSupported = false
     var proRAWEnabled = UserDefaults.standard.object(forKey: "proRAWEnabled") as? Bool ?? true {
@@ -1005,8 +1007,18 @@ final class CameraController: NSObject {
 
     static func saveToLibrary(_ image: UIImage, capturedAt: Date,
                               metadata: PhotoFrameMetadata? = nil, location: CLLocation? = nil) async -> Bool {
+        var outcome = "failed"
+        var reason = "write"
+        defer {
+            TelemetryService.send("saveResult", parameters: [
+                "destination": "photos", "media": "photo", "outcome": outcome, "reason": reason,
+            ])
+        }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else { return false }
+        guard status == .authorized || status == .limited else {
+            reason = "permission"
+            return false
+        }
         let encoded = await Task.detached(priority: .userInitiated) { [image] in
             Self.encodedPhoto(
                 image,
@@ -1017,7 +1029,10 @@ final class CameraController: NSObject {
                 sourceGpsData: metadata?.gps
             )
         }.value
-        guard let encoded else { return false }
+        guard let encoded else {
+            reason = "encode"
+            return false
+        }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let request = PHAssetCreationRequest.forAsset()
@@ -1026,6 +1041,8 @@ final class CameraController: NSObject {
                 options.uniformTypeIdentifier = encoded.type.identifier
                 request.addResource(with: .photo, data: encoded.data, options: options)
             }
+            outcome = "success"
+            reason = "none"
             return true
         } catch {
             return false
@@ -1145,13 +1162,25 @@ final class CameraController: NSObject {
     }
 
     func saveVideo(at url: URL, capturedAt: Date = .now) async -> Bool {
+        var outcome = "failed"
+        var reason = "write"
+        defer {
+            TelemetryService.send("saveResult", parameters: [
+                "destination": "photos", "media": "video", "outcome": outcome, "reason": reason,
+            ])
+        }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else { return false }
+        guard status == .authorized || status == .limited else {
+            reason = "permission"
+            return false
+        }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let request = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
                 request?.creationDate = capturedAt
             }
+            outcome = "success"
+            reason = "none"
             return true
         } catch {
             return false
@@ -1159,8 +1188,18 @@ final class CameraController: NSObject {
     }
 
     func saveLivePhoto(image: UIImage, videoURL: URL, capturedAt: Date = .now) async -> Bool {
+        var outcome = "failed"
+        var reason = "write"
+        defer {
+            TelemetryService.send("saveResult", parameters: [
+                "destination": "photos", "media": "livePhoto", "outcome": outcome, "reason": reason,
+            ])
+        }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else { return false }
+        guard status == .authorized || status == .limited else {
+            reason = "permission"
+            return false
+        }
         do {
             let resources = try await LivePhotoResourceBuilder.make(image: image, videoURL: videoURL)
             try await PHPhotoLibrary.shared().performChanges {
@@ -1171,6 +1210,8 @@ final class CameraController: NSObject {
             }
             try? FileManager.default.removeItem(at: resources.photoURL)
             try? FileManager.default.removeItem(at: resources.videoURL)
+            outcome = "success"
+            reason = "none"
             return true
         } catch {
             return false
@@ -1492,13 +1533,24 @@ final class CameraController: NSObject {
         return UIImage(cgImage: cg, scale: 1, orientation: .up)
     }
 
+    func cancelPendingVideoStart() {
+        videoStartCancelled = true
+    }
+
     func startCCDVideoRecording(
         quality: CCDVideoQuality,
         aspectRatio: CaptureAspectRatio,
         dateStamp: Bool
     ) async -> Bool {
-        guard !isRecordingVideo else { return false }
+        guard !isRecordingVideo, !isChangingVideoRecording else { return false }
+        isChangingVideoRecording = true
+        videoStartCancelled = false
+        defer { isChangingVideoRecording = false }
         await addMomentAudioIfAuthorized()
+        guard !videoStartCancelled, !Task.isCancelled else {
+            await releaseMomentAudioIfNeeded()
+            return false
+        }
         let hasAudio = activeAudioInput != nil
         do {
             _ = try videoRecorder.start(
@@ -1527,7 +1579,9 @@ final class CameraController: NSObject {
     }
 
     func stopCCDVideoRecording() async -> URL? {
-        guard isRecordingVideo else { return nil }
+        guard isRecordingVideo, !isChangingVideoRecording else { return nil }
+        isChangingVideoRecording = true
+        defer { isChangingVideoRecording = false }
         recordingTimerTask?.cancel()
         recordingTimerTask = nil
         isRecordingVideo = false

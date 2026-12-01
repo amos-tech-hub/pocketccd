@@ -18,6 +18,14 @@ private func isolatedRollDefaults(for root: URL) -> UserDefaults {
 
 @Suite("Product access")
 struct ProductAccessTests {
+    @Test func coldLaunchRecipeLinkWaitsForAccess() {
+        #expect(RecipeLinkAction.resolve(onboarding: true, checked: true, unlocked: true, showingUpgrade: false) == .wait)
+        #expect(RecipeLinkAction.resolve(onboarding: false, checked: false, unlocked: false, showingUpgrade: false) == .wait)
+        #expect(RecipeLinkAction.resolve(onboarding: false, checked: true, unlocked: false, showingUpgrade: false) == .offerUpgrade)
+        #expect(RecipeLinkAction.resolve(onboarding: false, checked: true, unlocked: true, showingUpgrade: true) == .dismissUpgrade)
+        #expect(RecipeLinkAction.resolve(onboarding: false, checked: true, unlocked: true, showingUpgrade: false) == .importRecipe)
+    }
+
     @Test("Free camera stays available without a purchase", arguments: [CCDLook.amber])
     func freeCameraIsAvailable(look: CCDLook) {
         #expect(ProductAccess.canUse(look, isFullUnlocked: false))
@@ -64,27 +72,32 @@ struct ProductAccessTests {
 
 @Suite("Entitlement policy")
 struct EntitlementPolicyTests {
-    @Test("A verified purchase unlocks regardless of cache")
-    func activeUnlocks() {
-        #expect(EntitlementPolicy.isUnlocked(evidence: .active, availability: .unreachable, cached: false))
-        #expect(EntitlementPolicy.isUnlocked(evidence: .active, availability: .reachable, cached: false))
+    @Test func subscriptionCacheAndGrace() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let cache = EntitlementCache(defaults: defaults)
+        let now = Date()
+        let end = now.addingTimeInterval(60)
+        #expect(cache.apply(.subscription(end), now: now))
+        #expect(!cache.apply(.unknown, now: end))
+        #expect(cache.apply(.subscription(expiration: end, current: true, now: end), now: end))
+        #expect(!cache.apply(.subscription(expiration: end, current: false, now: end), now: end))
+        #expect(!cache.isUnlocked(at: now))
     }
 
-    @Test("An explicit revocation wins over a warm cache")
-    func revokedLocks() {
-        #expect(!EntitlementPolicy.isUnlocked(evidence: .revoked, availability: .unreachable, cached: true))
-        #expect(!EntitlementPolicy.isUnlocked(evidence: .revoked, availability: .reachable, cached: true))
-    }
-
-    @Test("An unreachable store keeps the last known state")
-    func unreachableKeepsCache() {
-        #expect(EntitlementPolicy.isUnlocked(evidence: .none, availability: .unreachable, cached: true))
-        #expect(!EntitlementPolicy.isUnlocked(evidence: .none, availability: .unreachable, cached: false))
-    }
-
-    @Test("A reachable store with no purchase record locks")
-    func reachableNoRecordLocks() {
-        #expect(!EntitlementPolicy.isUnlocked(evidence: .none, availability: .reachable, cached: true))
+    @Test func lifetimeSurvivesOfflineUntilRevoked() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "pocketCCD.lastKnownUnlock")
+        let cache = EntitlementCache(defaults: defaults)
+        let now = Date()
+        #expect(!cache.isUnlocked(at: now))
+        #expect(cache.apply(.lifetime, now: now))
+        #expect(cache.apply(.unknown, now: now))
+        #expect(!cache.apply(.inactive, now: now))
+        #expect(!cache.apply(.unknown, now: now))
     }
 }
 
@@ -3625,6 +3638,34 @@ struct MonochromeLiveDeviceTests {
 @Suite("Pocket Roll backup")
 @MainActor
 struct PocketRollBackupTests {
+    @Test("Concurrent restores deduplicate an archived frame at commit")
+    func concurrentRestoreDeduplicates() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let source = RollStore(root: root.appendingPathComponent("source"), defaults: defaults)
+        let target = RollStore(root: root.appendingPathComponent("target"), defaults: defaults)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { renderer in
+            UIColor.orange.setFill()
+            renderer.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        }
+        let id = try #require(await source.add(
+            image, camera: .amber, mode: .standard, createdAt: .now, qualityScore: 1
+        ))
+        source.startNewRoll()
+        let url = try #require(await source.exportBackup())
+        defer { try? FileManager.default.removeItem(at: url) }
+        async let first = try? target.importBackup(from: url)
+        async let second = try? target.importBackup(from: url)
+        let counts = await [first, second].compactMap { $0 }
+        #expect(counts == [1])
+        #expect(target.archives.flatMap(\.entries).map(\.id) == [id])
+    }
+
     @Test("Backup restores a re-adopted frame whose file name is not its UUID")
     func adoptedFrameSurvivesRoundTrip() async throws {
         let sourceRoot = FileManager.default.temporaryDirectory

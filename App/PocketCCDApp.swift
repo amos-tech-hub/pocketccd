@@ -1,5 +1,15 @@
 import SwiftUI
 
+enum RecipeLinkAction {
+    case wait, offerUpgrade, dismissUpgrade, importRecipe
+
+    static func resolve(onboarding: Bool, checked: Bool, unlocked: Bool, showingUpgrade: Bool) -> Self {
+        guard !onboarding, checked else { return .wait }
+        guard unlocked else { return .offerUpgrade }
+        return showingUpgrade ? .dismissUpgrade : .importRecipe
+    }
+}
+
 @main
 struct PocketCCDApp: App {
     @AppStorage("didCompleteOnboarding") private var didCompleteOnboarding = false
@@ -10,9 +20,17 @@ struct PocketCCDApp: App {
         let message: String
     }
 
+    /// Eagerly initialize `PurchaseStore` at app launch so StoreKit 2 begins
+    /// verifying existing purchases during onboarding instead of waiting until
+    /// the user taps into the camera.
+    @State private var purchaseStore = PurchaseStore.shared
     @State private var didFinishOnboardingThisLaunch = false
-    @State private var showOnboardingPaywall = false
+    @State private var resolvedOnboardingOffer = false
+    @State private var pendingRecipe: CustomRecipe?
+    @State private var paywallSource: PaywallSource = .onboarding
+    @State private var showUpgradePaywall = false
     @State private var recipeImportFeedback: RecipeImportFeedback?
+    @Environment(\.scenePhase) private var scenePhase
 
     private var showsOnboarding: Bool {
         if ProcessInfo.processInfo.arguments.contains("-PCCDForceOnboarding") {
@@ -67,23 +85,34 @@ struct PocketCCDApp: App {
             .onAppear {
                 TelemetryService.send("appLaunched")
             }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task {
+                        await purchaseStore.refreshEntitlements()
+                        showOnboardingOfferIfNeeded()
+                    }
+                }
+            }
+            .onChange(of: purchaseStore.hasCheckedEntitlements) {
+                processPendingRecipe()
+                showOnboardingOfferIfNeeded()
+            }
+            .onChange(of: purchaseStore.isFullUnlocked) { processPendingRecipe() }
+            .onChange(of: showsOnboarding) {
+                processPendingRecipe()
+                showOnboardingOfferIfNeeded()
+            }
             .onOpenURL { url in
                 guard url.scheme?.lowercased() == "pocketccd" else { return }
-                guard ProductAccess.canUseRecipeStudio(isFullUnlocked: PurchaseStore.shared.isFullUnlocked) else {
-                    showOnboardingPaywall = true
-                    return
-                }
-                if let imported = CustomRecipeStore.shared.importFromURL(url) {
-                    recipeImportFeedback = RecipeImportFeedback(
-                        title: String(localized: "Recipe imported"),
-                        message: String(localized: "“\(imported.name)” is now active on \(imported.baseLook.shortName).")
-                    )
-                } else {
+                guard let recipe = CustomRecipeStore.decodeRecipeURL(url) else {
                     recipeImportFeedback = RecipeImportFeedback(
                         title: String(localized: "Couldn’t import recipe"),
                         message: String(localized: "This Pocket CCD recipe link is invalid or incomplete.")
                     )
+                    return
                 }
+                pendingRecipe = recipe
+                processPendingRecipe()
             }
             .alert(item: $recipeImportFeedback) { feedback in
                 Alert(
@@ -95,6 +124,41 @@ struct PocketCCDApp: App {
         }
     }
 
+    private func showOnboardingOfferIfNeeded() {
+        guard didFinishOnboardingThisLaunch, !showsOnboarding, !resolvedOnboardingOffer,
+              !didSeeOnboardingPaywall, !isUITestRun, scenePhase == .active,
+              purchaseStore.hasCheckedEntitlements else { return }
+        resolvedOnboardingOffer = true
+        guard !purchaseStore.isFullUnlocked else { return }
+        didSeeOnboardingPaywall = true
+        if !showUpgradePaywall { paywallSource = .onboarding }
+        showUpgradePaywall = true
+    }
+
+    private func processPendingRecipe() {
+        guard let recipe = pendingRecipe else { return }
+        switch RecipeLinkAction.resolve(
+            onboarding: showsOnboarding, checked: purchaseStore.hasCheckedEntitlements,
+            unlocked: purchaseStore.isFullUnlocked, showingUpgrade: showUpgradePaywall
+        ) {
+        case .wait: return
+        case .offerUpgrade:
+            if !showUpgradePaywall { paywallSource = .recipeLink }
+            showUpgradePaywall = true
+            return
+        case .dismissUpgrade:
+            showUpgradePaywall = false
+            return
+        case .importRecipe:
+            pendingRecipe = nil
+        }
+        let imported = CustomRecipeStore.shared.importRecipe(recipe)
+        recipeImportFeedback = RecipeImportFeedback(
+            title: String(localized: "Recipe imported"),
+            message: String(localized: "“\(imported.name)” is now active on \(imported.baseLook.shortName).")
+        )
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         if showsOnboarding {
@@ -103,10 +167,6 @@ struct PocketCCDApp: App {
                     didCompleteOnboarding = true
                     didFinishOnboardingThisLaunch = true
                 }
-                if !isUITestRun && !didSeeOnboardingPaywall && !PurchaseStore.shared.isFullUnlocked {
-                    didSeeOnboardingPaywall = true
-                    showOnboardingPaywall = true
-                }
             }
             .transition(.opacity.combined(with: .scale(scale: 0.985)))
         } else {
@@ -114,8 +174,11 @@ struct PocketCCDApp: App {
                 CameraScreen()
             }
             .transition(.opacity)
-            .fullScreenCover(isPresented: $showOnboardingPaywall) {
-                UpgradeView(store: PurchaseStore.shared)
+            .fullScreenCover(isPresented: $showUpgradePaywall, onDismiss: {
+                if purchaseStore.isFullUnlocked { processPendingRecipe() }
+                else { pendingRecipe = nil }
+            }) {
+                UpgradeView(store: purchaseStore, source: paywallSource)
             }
         }
     }

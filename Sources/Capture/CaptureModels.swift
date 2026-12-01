@@ -128,6 +128,7 @@ struct CaptureResult: Identifiable {
     let frames: [CapturedFrame]
     let suggestedIndex: Int
     var momentVideoURL: URL? = nil
+    let recipeName: String?
 
     init(
         mode: CaptureMode,
@@ -135,7 +136,8 @@ struct CaptureResult: Identifiable {
         createdAt: Date,
         frames: [CapturedFrame],
         suggestedIndex: Int,
-        momentVideoURL: URL? = nil
+        momentVideoURL: URL? = nil,
+        recipeName: String? = nil
     ) {
         // A result without frames used to crash later on `suggestedFrame`;
         // fail at the construction site where the missing capture is obvious.
@@ -146,6 +148,7 @@ struct CaptureResult: Identifiable {
         self.frames = frames
         self.suggestedIndex = suggestedIndex
         self.momentVideoURL = momentVideoURL
+        self.recipeName = recipeName
     }
 
     var suggestedFrame: CapturedFrame {

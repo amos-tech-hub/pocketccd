@@ -333,43 +333,46 @@ final class RollStore {
         defaults.set(currentNote, forKey: "pocketCCD.roll.note")
     }
 
-    /// Preferred path: the caller knows exactly which roll entry it saved.
-    func updateNote(_ note: String, forEntryID entryID: UUID) {
-        guard let index = entries.firstIndex(where: { $0.id == entryID }) else { return }
-        applyNote(note, at: index)
+    func entry(withID id: UUID) -> RollEntry? {
+        entries.first { $0.id == id }
+            ?? archives.lazy.compactMap { $0.entries.first { $0.id == id } }.first
     }
 
-    /// Fallback for notes written before the roll write reported its entry id.
-    /// Every frame of one burst shares `createdAt`, so the nearest-time match
-    /// alone always picked the ambient frame; the index disambiguates.
-    func updateNote(_ note: String, forCaptureAt createdAt: Date, frameIndex: Int = 0) {
-        let matches = entries.indices.filter {
-            abs(entries[$0].createdAt.timeIntervalSince(createdAt)) < 2
-        }
-        guard !matches.isEmpty else { return }
-        applyNote(note, at: matches[min(max(frameIndex, 0), matches.count - 1)])
-    }
-
-    private func applyNote(_ note: String, at index: Int) {
-        let entry = entries[index]
-        entries[index] = RollEntry(
-            id: entry.id,
-            fileName: entry.fileName,
-            createdAt: entry.createdAt,
-            cameraRawValue: entry.cameraRawValue,
-            mode: entry.mode,
-            qualityScore: entry.qualityScore,
-            note: String(note.prefix(120)).nilIfBlank,
+    @discardableResult
+    func updateNote(_ note: String, forEntryID entryID: UUID) -> Bool {
+        guard let entry = entry(withID: entryID) else { return false }
+        let updated = RollEntry(
+            id: entry.id, fileName: entry.fileName, createdAt: entry.createdAt,
+            cameraRawValue: entry.cameraRawValue, mode: entry.mode,
+            qualityScore: entry.qualityScore, note: String(note.prefix(120)).nilIfBlank,
             metadata: entry.metadata
         )
-        persist()
+        if let index = entries.firstIndex(where: { $0.id == entryID }) {
+            entries[index] = updated
+            if persist() { return true }
+            entries[index] = entry
+            return false
+        }
+        guard let archiveIndex = archives.firstIndex(where: { $0.entries.contains { $0.id == entryID } }) else {
+            return false
+        }
+        let archive = archives[archiveIndex]
+        let updatedEntries = archive.entries.map { $0.id == entryID ? updated : $0 }
+        archives[archiveIndex] = RollArchive(
+            id: archive.id, createdAt: archive.createdAt, entries: updatedEntries,
+            title: archive.title, note: archive.note
+        )
+        if persistArchives() { return true }
+        archives[archiveIndex] = archive
+        return false
     }
 
-    func deleteEntry(_ entry: RollEntry, in archiveID: UUID? = nil) {
+    @discardableResult
+    func deleteEntry(_ entry: RollEntry, in archiveID: UUID? = nil) -> Bool {
         if let archiveID {
-            guard let archiveIndex = archives.firstIndex(where: { $0.id == archiveID }) else { return }
+            guard let archiveIndex = archives.firstIndex(where: { $0.id == archiveID }) else { return false }
             let archive = archives[archiveIndex]
-            guard let entryIndex = archive.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+            guard let entryIndex = archive.entries.firstIndex(where: { $0.id == entry.id }) else { return false }
             let previousArchives = archives
             var remaining = archive.entries
             let removed = remaining.remove(at: entryIndex)
@@ -386,29 +389,33 @@ final class RollStore {
             }
             // Write the index before deleting pixels: a failed write used to
             // leave an entry pointing at a file that no longer exists.
-            guard persist() else {
+            guard persistArchives() else {
                 archives = previousArchives
-                return
+                return false
             }
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
-            return
+            return true
         }
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
         let removed = entries.remove(at: index)
         guard persist() else {
             entries.insert(removed, at: index)
-            return
+            return false
         }
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+        return true
     }
 
     func deleteArchive(_ archive: RollArchive) {
         guard let index = archives.firstIndex(where: { $0.id == archive.id }) else { return }
-        for entry in archives[index].entries {
+        let removed = archives.remove(at: index)
+        guard persistArchives() else {
+            archives.insert(removed, at: index)
+            return
+        }
+        for entry in removed.entries {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry.fileName))
         }
-        archives.remove(at: index)
-        persist()
     }
 
     func contactSheet(for archive: RollArchive, format: ExportPreset) -> UIImage? {
@@ -564,56 +571,84 @@ final class RollStore {
 
     @discardableResult
     func importBackup(data: Data) async throws -> Int {
-        let knownEntryIDs = Set((entries + archives.flatMap(\.entries)).map(\.id))
-        let knownArchiveIDs = Set(archives.map(\.id))
-        let availableSlots = max(Self.capacity - entries.count, 0)
-        let rollDirectory = directory
+        let staging = directory.appendingPathComponent(".restore-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: staging) }
         let prepared = try await Task.detached(priority: .utility) {
             try Self.prepareBackupImport(
                 data: data,
-                knownEntryIDs: knownEntryIDs,
-                knownArchiveIDs: knownArchiveIDs,
-                availableSlots: availableSlots,
-                directory: rollDirectory
+                knownEntryIDs: [],
+                knownArchiveIDs: [],
+                availableSlots: .max,
+                directory: staging
             )
         }.value
-        return try applyPreparedImport(prepared)
+        return try applyPreparedImport(prepared, staging: staging)
     }
 
     /// Streaming import. v2 backups are read one line at a time, so only one
     /// photo is resident in memory; v1 files fall back to the legacy decoder.
     @discardableResult
     func importBackup(from url: URL) async throws -> Int {
-        let knownEntryIDs = Set((entries + archives.flatMap(\.entries)).map(\.id))
-        let knownArchiveIDs = Set(archives.map(\.id))
-        let availableSlots = max(Self.capacity - entries.count, 0)
-        let rollDirectory = directory
+        let staging = directory.appendingPathComponent(".restore-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: staging) }
         let prepared = try await Task.detached(priority: .utility) {
             try Self.prepareStreamingImport(
                 url: url,
-                knownEntryIDs: knownEntryIDs,
-                knownArchiveIDs: knownArchiveIDs,
-                availableSlots: availableSlots,
-                directory: rollDirectory
+                knownEntryIDs: [],
+                knownArchiveIDs: [],
+                availableSlots: .max,
+                directory: staging
             )
         }.value
-        return try applyPreparedImport(prepared)
+        return try applyPreparedImport(prepared, staging: staging)
     }
 
-    private func applyPreparedImport(_ prepared: PreparedBackupImport) throws -> Int {
+    private func applyPreparedImport(_ prepared: PreparedBackupImport, staging: URL) throws -> Int {
+        let files = FileManager.default
+        let existing = entries + archives.flatMap(\.entries)
+        let knownNames = Set(existing.map { $0.fileName.lowercased() })
+        let merged = try Self.mergeBackup(
+            currentEntries: prepared.currentEntries, archives: prepared.archives,
+            title: prepared.title, note: prepared.note, exportedAt: .now,
+            knownEntryIDs: Set(existing.map(\.id)), knownArchiveIDs: Set(archives.map(\.id)),
+            availableSlots: max(capacity - entries.count, 0),
+            imageExists: { name in
+                !knownNames.contains(name.lowercased())
+                    && !files.fileExists(atPath: directory.appendingPathComponent(name).path)
+                    && files.fileExists(atPath: staging.appendingPathComponent(name).path)
+            }
+        )
         let previousEntries = entries
         let previousArchives = archives
-        entries.append(contentsOf: prepared.currentEntries)
-        archives.insert(contentsOf: prepared.archives, at: 0)
-        guard persist() else {
+        var moved: [URL] = []
+        do {
+            for entry in merged.currentEntries + merged.archives.flatMap(\.entries) {
+                let destination = directory.appendingPathComponent(entry.fileName)
+                try files.moveItem(at: staging.appendingPathComponent(entry.fileName), to: destination)
+                moved.append(destination)
+            }
+            entries.append(contentsOf: merged.currentEntries)
+            archives.insert(contentsOf: merged.archives, at: 0)
+            guard persistArchives() else { throw PocketRollBackupError.unreadable }
+            guard persistCurrentEntries() else {
+                archives = previousArchives
+                // The archive index is written before the current roll index.
+                // Keep the photo files if restoring the archive index also fails.
+                if !persistArchives() { moved.removeAll() }
+                throw PocketRollBackupError.unreadable
+            }
+        } catch {
             entries = previousEntries
             archives = previousArchives
-            throw PocketRollBackupError.unreadable
+            for url in moved { try? files.removeItem(at: url) }
+            throw error
         }
-        if currentTitle.isEmpty, !prepared.title.isEmpty {
-            updateCurrentMetadata(title: prepared.title, note: prepared.note)
+        if currentTitle.isEmpty, !merged.title.isEmpty {
+            updateCurrentMetadata(title: merged.title, note: merged.note)
         }
-        return prepared.usableCount
+        return merged.usableCount
     }
 
     private nonisolated static func prepareBackupImport(
@@ -786,13 +821,13 @@ final class RollStore {
         }
         // Overflow is already represented by the archive inserted above; do
         // not count or write those entries a second time.
-        let acceptedEntries = restoredCurrent + restoredArchives.flatMap(\.entries)
+        let acceptedEntries = restoredCurrent + restoredArchives.flatMap(\.entries).filter { !knownEntryIDs.contains($0.id) }
         let usableEntries = acceptedEntries.filter { imageExists($0.fileName) }
         guard !usableEntries.isEmpty else { throw PocketRollBackupError.noUsablePhotos }
         let usableIDs = Set(usableEntries.map(\.id))
         let current = restoredCurrent.filter { usableIDs.contains($0.id) }
         let usableArchives: [RollArchive] = restoredArchives.compactMap { archive -> RollArchive? in
-            let usable = archive.entries.filter { usableIDs.contains($0.id) }
+            let usable = archive.entries.filter { usableIDs.contains($0.id) && !knownEntryIDs.contains($0.id) }
             guard !usable.isEmpty else { return nil }
             return RollArchive(
                 id: archive.id,
@@ -990,20 +1025,32 @@ final class RollStore {
 
     @discardableResult
     private func persist() -> Bool {
-        // Archives first: startNewRoll clears `entries` in memory before this
-        // call, so writing the manifest first could orphan a full roll if the
-        // process died between the two writes.
-        guard let archiveData = try? JSONEncoder().encode(RollArchiveFile(version: 1, archives: archives)),
-              (try? archiveData.write(to: archivesURL, options: .atomic)) != nil,
-              let data = try? JSONEncoder().encode(RollManifestFile(version: 1, entries: entries)),
-              (try? data.write(to: manifestURL, options: .atomic)) != nil else {
-            // The frame files are already written; a failed index write means
-            // they can only be found by the adoption pass on the next launch.
+        // Persist archives first so moving a roll cannot orphan its photos.
+        guard persistArchives(), persistCurrentEntries() else { return false }
+        indexHealth.writeFailed = false
+        return true
+    }
+
+    private func persistCurrentEntries() -> Bool {
+        do {
+            let data = try JSONEncoder().encode(RollManifestFile(version: 1, entries: entries))
+            try data.write(to: manifestURL, options: .atomic)
+            return true
+        } catch {
             indexHealth.writeFailed = true
             return false
         }
-        indexHealth.writeFailed = false
-        return true
+    }
+
+    private func persistArchives() -> Bool {
+        do {
+            let data = try JSONEncoder().encode(RollArchiveFile(version: 1, archives: archives))
+            try data.write(to: archivesURL, options: .atomic)
+            return true
+        } catch {
+            indexHealth.writeFailed = true
+            return false
+        }
     }
 
     private func persistColorAnchors() {

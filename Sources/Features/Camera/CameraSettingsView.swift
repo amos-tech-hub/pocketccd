@@ -309,13 +309,13 @@ struct CameraSettingsView: View {
                             )
                         } else {
                             NavigationLink {
-                                UpgradeView(store: purchaseStore)
+                                UpgradeView(store: purchaseStore, source: .settings)
                             } label: {
                                 SettingsLinkRow("Pocket CCD Full", symbol: "sparkles", value: String(localized: "One-time purchase"))
                             }
                             SettingsDivider()
                             Button {
-                                Task { await purchaseStore.restorePurchases() }
+                                Task { await purchaseStore.restorePurchases(source: .settings) }
                             } label: {
                                 SettingsLinkRow("Restore Purchases", symbol: "arrow.clockwise", showsChevron: false)
                             }

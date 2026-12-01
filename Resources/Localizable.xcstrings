@@ -1329,6 +1329,22 @@
         }
       }
     },
+    "all pro bodies ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部专业机身已就绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部專業機身已就緒"
+          }
+        }
+      }
+    },
     "Allow camera access in Settings to take CCD photos." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2917,6 +2933,22 @@
         }
       }
     },
+    "Checking purchases" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查购买记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查購買紀錄"
+          }
+        }
+      }
+    },
     "CHECKING…" : {
       "localizations" : {
         "en" : {
@@ -4198,6 +4230,12 @@
           }
         }
       }
+    },
+    "Couldn’t delete photo" : {
+
+    },
+    "Couldn’t finish CCD video recording." : {
+
     },
     "Couldn’t import recipe" : {
       "localizations" : {
@@ -6800,6 +6838,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FULL"
+          }
+        }
+      }
+    },
+    "Full unlocked" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完整解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完整解鎖"
           }
         }
       }

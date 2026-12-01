@@ -14,10 +14,10 @@ struct PhotoResultView: View {
     let onSave: (UIImage, CapturedFrame) async -> Bool
     let onSaveVideo: (URL) async -> Bool
     let onSaveLivePhoto: (UIImage, URL) async -> Bool
-    let onUpdateNote: (String, UUID, Int) -> Void
+    let onUpdateNote: (String, CapturedFrame) async -> Bool
     /// Reads the note already saved for a frame so editing resumes from it
     /// instead of from an empty field.
-    let existingNote: (UUID) -> String
+    let existingNote: (UUID) async -> String?
     /// Whether this shot kept its untouched camera file. Shown as a small chip,
     /// because the strongest moment to explain negatives is right after shooting.
     let keepsNegative: Bool
@@ -41,6 +41,8 @@ struct PhotoResultView: View {
     @State private var note = ""
     @State private var showVideoPreview = false
     @State private var isEditingNote = false
+    @State private var isSavingNote = false
+    @State private var noteSaveFailed = false
     @State private var showShareActions = false
     /// The 2-second clip lives in the temporary directory and is deleted when
     /// this screen goes away; closing without saving is the one way a Moment is
@@ -58,8 +60,8 @@ struct PhotoResultView: View {
         onSave: @escaping (UIImage, CapturedFrame) async -> Bool,
         onSaveVideo: @escaping (URL) async -> Bool,
         onSaveLivePhoto: @escaping (UIImage, URL) async -> Bool,
-        onUpdateNote: @escaping (String, UUID, Int) -> Void,
-        existingNote: @escaping (UUID) -> String,
+        onUpdateNote: @escaping (String, CapturedFrame) async -> Bool,
+        existingNote: @escaping (UUID) async -> String?,
         keepsNegative: Bool,
         isTrial: Bool,
         rollSaveFailed: Bool = false
@@ -124,7 +126,8 @@ struct PhotoResultView: View {
                     ResultFilmstrip(
                         frames: result.frames,
                         selectedIndex: $selectedIndex,
-                        suggestedIndex: result.suggestedIndex
+                        suggestedIndex: result.suggestedIndex,
+                        isTrial: isTrial
                     )
                     .frame(height: 74)
                     .background(CameraTheme.background)
@@ -134,9 +137,11 @@ struct PhotoResultView: View {
             }
         }
         .fullScreenCover(isPresented: $showUpgradeSheet) {
-            UpgradeView(store: PurchaseStore.shared, initialLook: result.camera)
+            UpgradeView(store: PurchaseStore.shared, source: .trialResult, initialLook: result.camera)
         }
-        .pocketEdgeSwipeDismiss { dismiss() }
+        .pocketEdgeSwipeDismiss {
+            if !isSavingNote { dismiss() }
+        }
         .sheet(isPresented: $showShareSheet) {
             if !shareItems.isEmpty {
                 ActivityShareSheet(items: shareItems) { completed in
@@ -210,7 +215,9 @@ struct PhotoResultView: View {
                 ZStack {
                     Color.black.opacity(0.6)
                         .ignoresSafeArea()
-                        .onTapGesture { isEditingNote = false }
+                        .onTapGesture {
+                            if !isSavingNote { isEditingNote = false }
+                        }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("NOTE")
                             .pocketFont(8.5, weight: .bold, design: .monospaced)
@@ -235,13 +242,21 @@ struct PhotoResultView: View {
                         }
                         HStack(spacing: 8) {
                             PocketButton(title: "CANCEL", filled: false) {
-                                note = existingNote(selectedFrame.id)
                                 isEditingNote = false
                             }
+                            .disabled(isSavingNote)
                             PocketButton(title: "SAVE NOTE", filled: true) {
-                                onUpdateNote(note, selectedFrame.id, selectedIndex)
-                                isEditingNote = false
+                                let frame = selectedFrame
+                                let draft = note
+                                isSavingNote = true
+                                Task {
+                                    let saved = await onUpdateNote(draft, frame)
+                                    isSavingNote = false
+                                    if saved { isEditingNote = false }
+                                    noteSaveFailed = !saved
+                                }
                             }
+                            .disabled(isSavingNote)
                         }
                     }
                     .padding(18)
@@ -333,10 +348,12 @@ struct PhotoResultView: View {
         .onChange(of: autoSaved) { _, saved in
             if saved { savedFrameIDs.insert(result.suggestedFrame.id) }
         }
-        .onDisappear {
-            if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                onUpdateNote(note, selectedFrame.id, selectedIndex)
-            }
+        .overlay {
+            PocketAlert(
+                title: "ROLL SAVE INCOMPLETE",
+                message: String(localized: "Couldn’t save to the roll. Save this photo to Photos."),
+                isPresented: $noteSaveFailed
+            )
         }
         .preferredColorScheme(.dark)
     }
@@ -495,8 +512,17 @@ struct PhotoResultView: View {
                     if isTrial {
                         showUpgradeSheet = true
                     } else {
-                        note = existingNote(selectedFrame.id)
-                        withAnimation(.easeOut(duration: 0.16)) { isEditingNote = true }
+                        let frameID = selectedFrame.id
+                        Task {
+                            let existing = await existingNote(frameID)
+                            guard selectedFrame.id == frameID, !isEditingNote else { return }
+                            guard let existing else {
+                                noteSaveFailed = true
+                                return
+                            }
+                            note = existing
+                            withAnimation(.easeInOut(duration: 0.16)) { isEditingNote = true }
+                        }
                     }
                 }
                 // Instagram's handoff needs its URL scheme installed; hiding the
@@ -579,7 +605,7 @@ struct PhotoResultView: View {
                     style: style,
                     camera: result.camera,
                     date: result.createdAt,
-                    recipeName: CustomRecipeStore.shared.activeRecipe?.name
+                    recipeName: result.recipeName
                 )
             }
             item = ImagingColorPipeline.exportImage(image) ?? image
@@ -912,6 +938,15 @@ private struct ResultFilmstrip: View {
     let frames: [CapturedFrame]
     @Binding var selectedIndex: Int
     let suggestedIndex: Int
+    let isTrial: Bool
+
+    private func thumbnail(_ frame: CapturedFrame) -> some View {
+        Image(uiImage: frame.image)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 76, height: 58)
+            .clipped()
+    }
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -920,9 +955,13 @@ private struct ResultFilmstrip: View {
                     Button {
                         selectedIndex = index
                     } label: {
-                        Image(uiImage: frame.image)
-                            .resizable()
-                            .scaledToFill()
+                        Group {
+                            if isTrial {
+                                SecurePreview { thumbnail(frame) }
+                            } else {
+                                thumbnail(frame)
+                            }
+                        }
                             .frame(width: 76, height: 58)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay {

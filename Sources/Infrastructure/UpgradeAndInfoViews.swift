@@ -1,8 +1,13 @@
 import StoreKit
 import SwiftUI
 
+enum PaywallSource: String {
+    case onboarding, recipeLink, recipeStudio, settings, trialResult, camera, roll
+}
+
 struct UpgradeView: View {
     @Bindable var store: PurchaseStore
+    let source: PaywallSource
     var initialLook: CCDLook? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var selectedLook: CCDLook
@@ -12,8 +17,9 @@ struct UpgradeView: View {
     private static let privacyURL = URL(string: "https://pocketccd.doublenine.work/privacy.html")!
     private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
-    init(store: PurchaseStore, initialLook: CCDLook? = nil) {
+    init(store: PurchaseStore, source: PaywallSource, initialLook: CCDLook? = nil) {
         self.store = store
+        self.source = source
         self.initialLook = initialLook
         let defaultLook = initialLook ?? .party
         _selectedLook = State(initialValue: defaultLook.isFree ? .party : defaultLook)
@@ -113,8 +119,11 @@ struct UpgradeView: View {
             .pocketSwipeBack()
             .pocketEdgeSwipeDismiss { dismiss() }
         }
+        .onChange(of: store.isFullUnlocked) { _, unlocked in
+            if unlocked { dismiss() }
+        }
         .task {
-            ProductMetrics.record(.paywallViewed)
+            ProductMetrics.record(.paywallViewed, parameters: ["source": source.rawValue])
             async let loadTask: Void = store.loadProduct()
             async let refreshTask: Void = store.refreshEntitlements()
             await renderPaywallSamples()
@@ -247,7 +256,7 @@ struct UpgradeView: View {
                 }
             } else {
                 PocketButton(title: purchaseTitle, filled: true) {
-                    Task { await store.purchase(selectedPlan) }
+                    Task { await store.purchase(selectedPlan, source: source) }
                 }
                 .disabled(store.isLoading || store.isPurchasing)
 
@@ -262,7 +271,7 @@ struct UpgradeView: View {
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     Button {
-                        Task { await store.restorePurchases() }
+                        Task { await store.restorePurchases(source: source) }
                     } label: {
                         HStack(spacing: 5) {
                             if store.isRestoring {

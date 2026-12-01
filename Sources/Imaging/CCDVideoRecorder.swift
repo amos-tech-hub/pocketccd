@@ -251,7 +251,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         format.opaque = false
         let stamp = Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits))
             .replacingOccurrences(of: "/", with: " ")
-        let fontSize = max(18, round(canvasSize.width * 0.044))
+        let fontSize = max(12, round(canvasSize.width * 0.029))
         let img = UIGraphicsImageRenderer(size: canvasSize, format: format).image { _ in
             let shadow = NSShadow()
             shadow.shadowColor = UIColor(red: 1.0, green: 0.35, blue: 0.05, alpha: 0.75)

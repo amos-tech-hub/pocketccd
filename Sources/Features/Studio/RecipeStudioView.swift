@@ -43,6 +43,7 @@ struct RecipeStudioSheet: View {
     @State private var recipeStarburst = false
     @State private var shareCardImage: UIImage?
     @State private var showShareSheet = false
+    @State private var sharedRecipeURL: URL?
     @State private var previewImage: UIImage?
     @State private var stockImage: UIImage?
     @State private var isComparingOriginal = false
@@ -147,10 +148,8 @@ struct RecipeStudioSheet: View {
             }
             .onChange(of: activeTab) { _, _ in refreshPreview() }
             .sheet(isPresented: $showShareSheet) {
-                if let shareCardImage {
-                    let url = CustomRecipeStore.shareURL(for: draftRecipe)
-                    let items: [Any] = url != nil ? [shareCardImage, url!] : [shareCardImage]
-                    ActivityShareSheet(items: items) { _ in showShareSheet = false }
+                if let shareCardImage, let sharedRecipeURL {
+                    ActivityShareSheet(items: [shareCardImage, sharedRecipeURL]) { _ in showShareSheet = false }
                 }
             }
             .pocketEdgeSwipeDismiss { dismiss() }
@@ -667,8 +666,13 @@ struct RecipeStudioSheet: View {
                     return
                 }
                 let recipe = draftRecipe
+                guard let url = CustomRecipeStore.shareURL(for: recipe) else {
+                    showSavedToast("Recipe name is too long to share.")
+                    return
+                }
                 editingID = recipe.id
                 store.upsert(recipe)
+                sharedRecipeURL = url
                 shareCardImage = RecipeCardRenderer.render(recipe: recipe, sample: previewImage)
                 TelemetryService.send("recipeShared", parameters: ["baseLook": recipe.baseLook.shortName])
                 showShareSheet = true

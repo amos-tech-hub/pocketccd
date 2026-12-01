@@ -38,9 +38,14 @@ enum TelemetryService {
     static func send(_ type: String, parameters: [String: String] = [:]) {
         guard !appID.isEmpty, !isUITest else { return }
 
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
         var payload: [String: String] = [
-            "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0",
-            "buildNumber": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1",
+            "appVersion": version,
+            "buildNumber": build,
+            "TelemetryDeck.AppInfo.version": version,
+            "TelemetryDeck.AppInfo.buildNumber": build,
+            "TelemetryDeck.AppInfo.versionAndBuildNumber": "\(version) \(build)",
             "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
             "locale": Locale.current.identifier,
         ]

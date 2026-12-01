@@ -44,12 +44,27 @@ struct CameraScreen: View {
     @State private var recordedVideoURL: URL?
     @State private var showRecipeStudio = false
     @State private var recipeStore = CustomRecipeStore.shared
-    @State private var captureResult: CaptureResult?
-    @State private var resultIsTrial = false
+    @MainActor @Observable
+    fileprivate final class ResultPresentation {
+        let result: CaptureResult
+        let isTrial: Bool
+        var wasSaved = false
+        var isAutoSaving = false
+        var rollTask: Task<Bool, Never>?
+        var rollSaveFailed = false
+        var entryIDs: [UUID: UUID] = [:]
+
+        init(result: CaptureResult, isTrial: Bool) {
+            self.result = result
+            self.isTrial = isTrial
+        }
+    }
+
+    @State private var currentResult: ResultPresentation?
+    @State private var queuedResults: [ResultPresentation] = []
     /// Last frame, shown in the import slot the way a real compact camera shows
     /// the previous shot.
     @State private var lastCaptureThumbnail: UIImage?
-    @State private var noteEntryIDByFrame: [UUID: UUID] = [:]
     @State private var rollStore = RollStore.shared
     @State private var pairedCapture = PairedCaptureService()
     @State private var dualMemory = DualMemoryController()
@@ -67,16 +82,14 @@ struct CameraScreen: View {
     @State private var countdownTask: Task<Void, Never>?
     @State private var showSettings = false
     @State private var showRoll = false
-    @State private var resultWasSaved = false
-    @State private var rollSaveFailed = false
-    @State private var isAutoSavingResult = false
-    @State private var autoSavingResultID: UUID?
     @State private var consumedTrialResultIDs: Set<UUID> = []
     @State private var captureProgress: (current: Int, total: Int)?
     @State private var isProcessingCapture = false
     @State private var inFlightRollWrites = 0
+    @State private var pendingFreeSaveIDs: Set<UUID> = []
     @State private var toastMessage: LocalizedStringResource?
     @State private var purchaseStore = PurchaseStore.shared
+    @State private var paywallSource: PaywallSource = .camera
     @State private var showUpgrade = false
     @State private var showRollFull = false
     @AppStorage("hasSeenCaptureGuide") private var hasSeenCaptureGuide = false
@@ -136,11 +149,11 @@ struct CameraScreen: View {
                     videoQuality: videoQuality,
                     isProRAWActive: camera.isProRAWActive,
                     selfieFillColor: selfieFillColor,
-                    hasActiveFX: recipeStore.activeRecipe != nil || lightLeakEnabled || starburstEnabled,
-                    activeRecipeName: recipeStore.activeRecipe?.name,
+                    hasActiveFX: entitledRecipe != nil || entitledLightLeak || entitledStarburst,
+                    activeRecipeName: entitledRecipe?.name,
                     isFullUnlocked: purchaseStore.isFullUnlocked,
                     lastThumbnail: lastCaptureThumbnail,
-                    onLockedLook: { showUpgrade = true },
+                    onLockedLook: { paywallSource = .camera; showUpgrade = true },
                     onToggleVideoQuality: {
                         videoQualityRaw = (videoQuality == .hd1080 ? CCDVideoQuality.lofi480 : .hd1080).rawValue
                     },
@@ -249,8 +262,8 @@ struct CameraScreen: View {
             updateGestureDetection()
             camera.previewPipeline.update(sensorFingerprintEnabled: sensorFingerprintEnabled)
             camera.previewPipeline.update(focalCrop: CGFloat(focalLengthRaw) / 35.0)
-            camera.previewPipeline.update(recipe: recipeStore.activeRecipe)
-            camera.previewPipeline.update(lightLeak: lightLeakEnabled, starburst: starburstEnabled)
+            camera.previewPipeline.update(recipe: entitledRecipe)
+            camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
             pairedCapture.onRemoteShutter = { beginPairedCapture() }
             if !hasSeenCaptureGuide {
                 Task { @MainActor in
@@ -268,16 +281,16 @@ struct CameraScreen: View {
             camera.previewPipeline.update(focalCrop: CGFloat(focal) / 35.0)
         }
         .onChange(of: recipeStore.activeRecipeID) { _, _ in
-            camera.previewPipeline.update(recipe: recipeStore.activeRecipe)
-            if let base = recipeStore.activeRecipe?.baseLook {
+            camera.previewPipeline.update(recipe: entitledRecipe)
+            if let base = entitledRecipe?.baseLook {
                 selectedLook = base
             }
         }
         .onChange(of: lightLeakEnabled) { _, _ in
-            camera.previewPipeline.update(lightLeak: lightLeakEnabled, starburst: starburstEnabled)
+            camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
         }
         .onChange(of: starburstEnabled) { _, _ in
-            camera.previewPipeline.update(lightLeak: lightLeakEnabled, starburst: starburstEnabled)
+            camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
         }
         .fullScreenCover(isPresented: $showRecipeStudio) {
             RecipeStudioSheet(
@@ -289,12 +302,13 @@ struct CameraScreen: View {
                 isFullUnlocked: purchaseStore.isFullUnlocked,
                 onUpgrade: {
                     showRecipeStudio = false
+                    paywallSource = .recipeStudio
                     showUpgrade = true
                 }
             )
             .onDisappear {
-                camera.previewPipeline.update(recipe: recipeStore.activeRecipe)
-                camera.previewPipeline.update(lightLeak: lightLeakEnabled, starburst: starburstEnabled)
+                camera.previewPipeline.update(recipe: entitledRecipe)
+                camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
             }
         }
         .fullScreenCover(isPresented: Binding(
@@ -320,6 +334,8 @@ struct CameraScreen: View {
         .onChange(of: purchaseStore.isFullUnlocked) { _, unlocked in
             // A refund or a family-sharing revoke removes the entitlement while
             // a paid camera may still be selected; fall back to a free camera.
+            camera.previewPipeline.update(recipe: entitledRecipe)
+            camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
             if !unlocked && !selectedLook.isFree { selectedLook = .amber }
         }
         .onChange(of: selectedLook) { _, look in
@@ -366,6 +382,9 @@ struct CameraScreen: View {
                     Task { await camera.start() }
                 }
             case .inactive, .background:
+                // Microphone permission can make the scene inactive while
+                // the camera is still visible. Cancel only on actual backgrounding.
+                if phase == .background { camera.cancelPendingVideoStart() }
                 endSelfieFillLight()
                 // A timer running while the app is not visible would fire a
                 // stale shutter the moment the user comes back.
@@ -378,6 +397,7 @@ struct CameraScreen: View {
             }
         }
         .onDisappear {
+            camera.cancelPendingVideoStart()
             endSelfieFillLight()
             // A cancelled countdown task returns before clearing its state;
             // without this the overlay and shutter lock survived a navigation
@@ -385,6 +405,9 @@ struct CameraScreen: View {
             countdownTask?.cancel()
             countdownTask = nil
             countdown = nil
+            if camera.isRecordingVideo {
+                finishCCDVideoRecording()
+            }
             camera.stop()
         }
         .onChange(of: rollStore.entries.last?.id) { _, _ in
@@ -399,8 +422,10 @@ struct CameraScreen: View {
             // Do not delete a Moment clip here: a failed roll write re-opens
             // the result and its preview/share actions would point at a
             // deleted file. Stale clips are purged from tmp on launch instead.
-            captureResult = nil
-            noteEntryIDByFrame = [:]
+            currentResult = nil
+            if !queuedResults.isEmpty {
+                presentPreview(queuedResults.removeFirst())
+            }
         }) {
             resultCover
         }
@@ -435,7 +460,7 @@ struct CameraScreen: View {
             }
         }
         .fullScreenCover(isPresented: $showUpgrade) {
-            UpgradeView(store: purchaseStore)
+            UpgradeView(store: purchaseStore, source: paywallSource)
         }
         .overlay {
             PocketAlert(
@@ -702,31 +727,42 @@ struct CameraScreen: View {
     private func toggleCCDVideoRecording() {
         if camera.isRecordingVideo {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            Task { @MainActor in
-                if let url = await camera.stopCCDVideoRecording() {
-                    recordedVideoURL = url
-                    TelemetryService.send("videoRecorded", parameters: [
-                        "look": selectedLook.shortName,
-                        "quality": videoQuality.rawValue,
-                    ])
-                }
-            }
+            finishCCDVideoRecording()
         } else {
             guard ProductAccess.canRecordVideo(isFullUnlocked: purchaseStore.isFullUnlocked) else {
+                paywallSource = .camera
                 showUpgrade = true
                 return
             }
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
             Task { @MainActor in
+                guard scenePhase == .active else { return }
                 let started = await camera.startCCDVideoRecording(
                     quality: videoQuality,
                     aspectRatio: aspectRatio,
                     dateStamp: dateStampEnabled
                 )
-                if !started {
+                if !started && scenePhase == .active {
                     showToast("Couldn’t start CCD video recording.")
                 }
             }
+        }
+    }
+
+    private func finishCCDVideoRecording() {
+        let look = selectedLook
+        let quality = videoQuality
+        Task { @MainActor in
+            guard camera.isRecordingVideo else { return }
+            guard let url = await camera.stopCCDVideoRecording() else {
+                statusMessage = "Couldn’t finish CCD video recording."
+                return
+            }
+            recordedVideoURL = url
+            TelemetryService.send("videoRecorded", parameters: [
+                "look": look.shortName,
+                "quality": quality.rawValue,
+            ])
         }
     }
 
@@ -753,7 +789,7 @@ struct CameraScreen: View {
             withAnimation(.easeIn(duration: 0.16)) { shutterFlash = false }
         }
         let isTrial = !purchaseStore.canCaptureFull(selectedLook)
-        let fastBackgroundPath = captureMode == .standard && !isTrial && (!capturePreviewEnabled || delayedRollEnabled)
+        let fastBackgroundPath = captureMode == .standard && purchaseStore.canUse(selectedLook) && (!capturePreviewEnabled || delayedRollEnabled)
         if fastBackgroundPath {
             captureFastStandardInBackground()
             return
@@ -775,6 +811,7 @@ struct CameraScreen: View {
     private func captureFastStandardInBackground() {
         let capturedAt = Date()
         let look = selectedLook
+        let recipe = entitledRecipe
         let shouldMirror = camera.cameraPosition == .front
         let focalCrop = CGFloat(focalLengthRaw) / 35.0
         let stampFormat = dateStampFormat
@@ -809,7 +846,7 @@ struct CameraScreen: View {
                 let didFlash = hasHardwareFlash && Self.flashFired(in: photo.originalData)
                 guard let rendered = await renderCapture(
                     photo.image,
-                    look: look,
+                    look: look, recipe: recipe,
                     dateStamp: stamp,
                     aspectRatio: ratio,
                     sensor: sensor,
@@ -824,7 +861,7 @@ struct CameraScreen: View {
                 ) else { throw CameraIssue.captureFailed }
 
                 let frame = CapturedFrame(image: rendered, role: .standard, assessment: .empty, metadata: photo.metadata)
-                let result = CaptureResult(mode: .standard, camera: look, createdAt: capturedAt, frames: [frame], suggestedIndex: 0)
+                let result = CaptureResult(mode: .standard, camera: look, createdAt: capturedAt, frames: [frame], suggestedIndex: 0, recipeName: recipe?.name)
                 await presentResult(result, wasTrial: false)
                 inFlightRollWrites = max(0, inFlightRollWrites - 1)
             } catch {
@@ -840,6 +877,7 @@ struct CameraScreen: View {
         guard !blockIfStorageCritical() else { return }
         guard !rollIsFullInsteadOfCapture() else { return }
         let look = selectedLook
+        let recipe = entitledRecipe
         let wasTrial = isTrialLook
         let ratio = aspectRatio
         let sensor = activeSensor
@@ -886,11 +924,11 @@ struct CameraScreen: View {
                 }.value
                 let anchor = sample.map { wasTrial ? $0 : rollStore.colorAnchor(for: look, sample: $0) }
                 guard let renderedRear = await renderCapture(
-                    rear, look: look, dateStamp: stamp, aspectRatio: ratio, sensor: sensor,
+                    rear, look: look, recipe: recipe, dateStamp: stamp, aspectRatio: ratio, sensor: sensor,
                     colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt,
                     stampFormat: stampFormat, conditions: rearPhoto.metadata.imagingConditions
                 ), let renderedFront = await renderCapture(
-                    front, look: look, dateStamp: stamp, aspectRatio: ratio, sensor: sensor,
+                    front, look: look, recipe: recipe, dateStamp: stamp, aspectRatio: ratio, sensor: sensor,
                     colorAnchor: anchor, consistencyStrength: 0.14, stampDate: capturedAt,
                     stampFormat: stampFormat, conditions: frontPhoto.metadata.imagingConditions
                 ) else { throw CameraIssue.captureFailed }
@@ -899,7 +937,7 @@ struct CameraScreen: View {
                     CapturedFrame(image: renderedRear, role: .standard, assessment: assessments[0], metadata: rearPhoto.metadata),
                     CapturedFrame(image: renderedFront, role: .reaction, assessment: assessments[1], metadata: frontPhoto.metadata)
                 ]
-                await presentResult(CaptureResult(mode: .flashPair, camera: look, createdAt: capturedAt, frames: frames, suggestedIndex: 0), wasTrial: wasTrial)
+                await presentResult(CaptureResult(mode: .flashPair, camera: look, createdAt: capturedAt, frames: frames, suggestedIndex: 0, recipeName: recipe?.name), wasTrial: wasTrial)
             } catch {
                 statusMessage = "Couldn’t capture Dual Memory."
             }
@@ -923,6 +961,7 @@ struct CameraScreen: View {
     private func renderCapture(
         _ image: UIImage,
         look: CCDLook,
+        recipe: CustomRecipe?,
         dateStamp: Bool,
         aspectRatio: CaptureAspectRatio,
         sensor: SensorIdentity,
@@ -935,9 +974,8 @@ struct CameraScreen: View {
         mirror: Bool = false,
         conditions: CaptureImagingConditions
     ) async -> UIImage? {
-        let activeRecipe = recipeStore.activeRecipe
-        let leakOn = lightLeakEnabled
-        let starOn = starburstEnabled
+        let leakOn = entitledLightLeak
+        let starOn = entitledStarburst
         let grade: @Sendable () -> UIImage? = {
             let source = mirror ? image.mirroredForSelfie() : image
             let faces = (look.faceSkinProtection > 0 && conditions.faceRects.isEmpty)
@@ -958,7 +996,7 @@ struct CameraScreen: View {
             ) else { return nil }
             return RecipeFXPipeline.apply(
                 to: base,
-                recipe: activeRecipe,
+                recipe: recipe,
                 lightLeakOverride: leakOn,
                 starburstOverride: starOn,
                 context: CCDLook.sharedRenderContext
@@ -971,6 +1009,7 @@ struct CameraScreen: View {
         defer { captureProgress = nil }
         let capturedAt = Date()
         let look = selectedLook
+        let recipe = entitledRecipe
         let mode = captureMode
         let shouldMirror = camera.cameraPosition == .front
         let focalCrop = CGFloat(focalLengthRaw) / 35.0
@@ -1054,7 +1093,7 @@ struct CameraScreen: View {
             let anchor = strength > 0 ? colorAnchor : nil
             guard let rendered = await renderCapture(
                 image,
-                look: look,
+                look: look, recipe: recipe,
                 dateStamp: stamp,
                 aspectRatio: ratio,
                 sensor: sensor,
@@ -1085,13 +1124,15 @@ struct CameraScreen: View {
             camera: look,
             createdAt: capturedAt,
             frames: frames,
-            suggestedIndex: bestIndex
+            suggestedIndex: bestIndex,
+            recipeName: recipe?.name
         )
     }
 
     private func performMomentCapture() async throws -> CaptureResult {
         captureProgress = (1, 1)
         let look = selectedLook
+        let recipe = entitledRecipe
         let wasTrial = isTrialLook
         let capturedAt = Date()
         let shouldMirror = camera.cameraPosition == .front
@@ -1132,7 +1173,7 @@ struct CameraScreen: View {
             }
             guard let rendered = await renderCapture(
                 still,
-                look: look,
+                look: look, recipe: recipe,
                 dateStamp: stamp,
                 aspectRatio: ratio,
                 sensor: sensor,
@@ -1174,7 +1215,8 @@ struct CameraScreen: View {
             createdAt: capturedAt,
             frames: frames,
             suggestedIndex: bestIndex,
-            momentVideoURL: videoURL
+            momentVideoURL: videoURL,
+            recipeName: recipe?.name
         )
     }
 
@@ -1224,6 +1266,13 @@ struct CameraScreen: View {
     private var dateStampFormat: DateStampFormat {
         DateStampFormat(rawValue: dateStampFormatRaw) ?? .dayMonthYear
     }
+
+    private var entitledRecipe: CustomRecipe? {
+        purchaseStore.isFullUnlocked ? recipeStore.activeRecipe : nil
+    }
+
+    private var entitledLightLeak: Bool { purchaseStore.isFullUnlocked && lightLeakEnabled }
+    private var entitledStarburst: Bool { purchaseStore.isFullUnlocked && starburstEnabled }
 
     private var isTrialLook: Bool {
         !purchaseStore.canCaptureFull(selectedLook)
@@ -1282,6 +1331,7 @@ struct CameraScreen: View {
     private func importPhoto(_ item: PhotosPickerItem?) {
         guard let item else { return }
         let look = selectedLook
+        let recipe = entitledRecipe
         let wasTrial = isTrialLook
         // Clear immediately: a failed transfer used to leave the same item
         // selected, so re-picking it never fired onChange again.
@@ -1306,7 +1356,7 @@ struct CameraScreen: View {
             let anchor = sample.map { wasTrial ? $0 : rollStore.colorAnchor(for: look, sample: $0) }
             guard let rendered = await renderCapture(
                     image,
-                    look: look,
+                    look: look, recipe: recipe,
                     dateStamp: stamp,
                     aspectRatio: ratio,
                     sensor: sensor,
@@ -1325,7 +1375,8 @@ struct CameraScreen: View {
                 camera: look,
                 createdAt: importedAt,
                 frames: [frame],
-                suggestedIndex: 0
+                suggestedIndex: 0,
+                recipeName: recipe?.name
             ), wasTrial: wasTrial)
             pickedItem = nil
         }
@@ -1344,8 +1395,16 @@ struct CameraScreen: View {
     }
 
     private func presentResult(_ result: CaptureResult, wasTrial: Bool) async {
-        let isTrial = wasTrial && !purchaseStore.canUse(result.camera)
-        resultIsTrial = isTrial
+        let needsAllowance = !purchaseStore.canUse(result.camera)
+        let isTrial = needsAllowance && (wasTrial || purchaseStore.remainingFreeSaves(for: result.camera) <= pendingFreeSaveIDs.count)
+        let reservesSave = needsAllowance && !isTrial
+        if reservesSave { pendingFreeSaveIDs.insert(result.id) }
+        defer { if reservesSave { pendingFreeSaveIDs.remove(result.id) } }
+        let presentation = ResultPresentation(result: result, isTrial: isTrial)
+        TelemetryService.send("captureRendered", parameters: [
+            "mode": result.mode.rawValue,
+            "access": isTrial ? "previewOnly" : (needsAllowance ? "freeAllowance" : "available"),
+        ])
         if !isTrial {
             let source = result.suggestedFrame.image
             let thumb = await Task.detached(priority: .utility) {
@@ -1358,105 +1417,133 @@ struct CameraScreen: View {
         // and Moment clips (temporary video) still open the preview sheet.
         let isDelayed = delayedRollEnabled && result.mode != .moment && !isTrial
         let shouldShowPreview = isTrial || result.mode == .moment || (capturePreviewEnabled && !isDelayed)
-        resultWasSaved = false
-        rollSaveFailed = false
-        isAutoSavingResult = autoSaveEnabled && !isTrial
-        autoSavingResultID = isAutoSavingResult ? result.id : nil
-        if shouldShowPreview {
-            captureResult = result
-            showResult = true
+        presentation.isAutoSaving = autoSaveEnabled && !isTrial
+        if !isTrial {
+            presentation.rollTask = Task { await storeInRoll(presentation) }
         }
-        // JPEG encoding and the Photos transaction can take noticeably longer
-        // than presenting the already-rendered result. Keep the manual save
-        // action disabled until this finishes so the asset cannot be duplicated.
-        if isAutoSavingResult {
-            Task { @MainActor in
+        if shouldShowPreview { presentPreview(presentation) }
+
+        if presentation.isAutoSaving {
+            let save = Task { @MainActor in
                 let saved = await camera.save(
                     result.suggestedFrame.image,
                     capturedAt: result.createdAt,
                     metadata: result.suggestedFrame.metadata
                 )
-                // An earlier save may finish after the user has already taken
-                // another photo. Never apply that completion to the new result.
-                guard autoSavingResultID == result.id else { return }
-                resultWasSaved = saved
-                isAutoSavingResult = false
-                autoSavingResultID = nil
-                if saved {
-                    consumeFreeSaveIfNeeded(for: result)
-                }
+                if saved { consumeFreeSaveIfNeeded(for: result) }
+                presentation.wasSaved = saved
+                presentation.isAutoSaving = false
             }
+            if needsAllowance { await save.value }
         }
-        if !isTrial {
-            let stored = await storeInRoll(result)
-            rollSaveFailed = !stored
-            if stored {
-                consumeFreeSaveIfNeeded(for: result)
-            } else {
-                // Preserve the pixels even if the result was dismissed while
-                // encoding. A failed roll write must leave a direct-save copy.
-                captureResult = result
-                showResult = true
-            }
+        if let rollTask = presentation.rollTask {
+            let stored = await rollTask.value
+            presentation.rollTask = nil
+            if !stored { presentPreview(presentation) }
         }
     }
 
-    /// Note already saved for a frame, so the editor opens with it filled in.
-    private func savedNote(forFrameID frameID: UUID) -> String {
-        guard let entryID = noteEntryIDByFrame[frameID],
-              let entry = rollStore.entries.first(where: { $0.id == entryID }) else { return "" }
-        return entry.note ?? ""
+    private func presentPreview(_ presentation: ResultPresentation) {
+        if let currentResult {
+            guard currentResult !== presentation,
+                  !queuedResults.contains(where: { $0 === presentation }) else { return }
+            queuedResults.append(presentation)
+        } else {
+            currentResult = presentation
+            showResult = true
+        }
+    }
+
+    private func canKeepResult(_ presentation: ResultPresentation) -> Bool {
+        let result = presentation.result
+        if purchaseStore.canUse(result.camera) { return true }
+        guard !presentation.isTrial else { return false }
+        return consumedTrialResultIDs.contains(result.id)
+            || pendingFreeSaveIDs.contains(result.id)
+            || purchaseStore.remainingFreeSaves(for: result.camera) > pendingFreeSaveIDs.count
     }
 
     /// Split out of `body`: the result screen's initialiser is large enough that
     /// inlining it pushed the whole camera screen past the type checker's limit.
     @ViewBuilder
     private var resultCover: some View {
-        if let captureResult {
+        if let presentation = currentResult {
+            let captureResult = presentation.result
             PhotoResultView(
                 result: captureResult,
-                initiallySaved: resultWasSaved,
-                autoSaved: resultWasSaved,
-                isAutoSaving: isAutoSavingResult,
+                initiallySaved: presentation.wasSaved,
+                autoSaved: presentation.wasSaved,
+                isAutoSaving: presentation.isAutoSaving,
                 sensor: activeSensor,
                 pairedCapture: pairedCapture,
                 onSave: { image, frame in
+                    guard canKeepResult(presentation) else { return false }
                     let saved = await camera.save(image, capturedAt: captureResult.createdAt, metadata: frame.metadata)
-                    if saved && !resultIsTrial { consumeFreeSaveIfNeeded(for: captureResult) }
+                    if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
                 onSaveVideo: {
+                    guard canKeepResult(presentation) else { return false }
                     let saved = await camera.saveVideo(at: $0, capturedAt: captureResult.createdAt)
-                    if saved && !resultIsTrial { consumeFreeSaveIfNeeded(for: captureResult) }
+                    if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
                 onSaveLivePhoto: { image, video in
+                    guard canKeepResult(presentation) else { return false }
                     let saved = await camera.saveLivePhoto(image: image, videoURL: video, capturedAt: captureResult.createdAt)
-                    if saved && !resultIsTrial { consumeFreeSaveIfNeeded(for: captureResult) }
+                    if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
-                onUpdateNote: { note, frameID, frameIndex in
-                    guard !resultIsTrial else { return }
-                    if let entryID = noteEntryIDByFrame[frameID] {
-                        rollStore.updateNote(note, forEntryID: entryID)
-                    } else {
-                        rollStore.updateNote(note, forCaptureAt: captureResult.createdAt, frameIndex: frameIndex)
+                onUpdateNote: { note, frame in
+                    if let task = presentation.rollTask { _ = await task.value }
+                    if let entryID = presentation.entryIDs[frame.id] {
+                        return rollStore.updateNote(note, forEntryID: entryID)
                     }
+                    guard purchaseStore.isFullUnlocked, presentation.isTrial || presentation.rollSaveFailed else { return false }
+                    let receipt = await rollStore.addFrames(
+                        [frame], camera: captureResult.camera, mode: captureResult.mode,
+                        createdAt: captureResult.createdAt
+                    )
+                    presentation.entryIDs.merge(receipt.entryIDs) { _, new in new }
+                    guard receipt.isComplete, let entryID = receipt.entryIDs[frame.id] else { return false }
+                    return rollStore.updateNote(note, forEntryID: entryID)
                 },
-                existingNote: savedNote(forFrameID:),
+                existingNote: { frameID in
+                    if let task = presentation.rollTask { _ = await task.value }
+                    guard let entryID = presentation.entryIDs[frameID] else { return "" }
+                    guard let entry = rollStore.entry(withID: entryID) else { return nil }
+                    return entry.note ?? ""
+                },
                 keepsNegative: keepOriginalFrames,
-                isTrial: resultIsTrial && !purchaseStore.canUse(captureResult.camera),
-                rollSaveFailed: rollSaveFailed
+                isTrial: !canKeepResult(presentation),
+                rollSaveFailed: presentation.rollSaveFailed
             )
         }
     }
 
-    private func storeInRoll(_ result: CaptureResult) async -> Bool {
+    private func storeInRoll(_ presentation: ResultPresentation) async -> Bool {
+        let result = presentation.result
         // Encoding yields off the main actor, but callers await the receipt.
         let frames = result.mode == .moment ? [result.suggestedFrame] : result.frames
         let receipt = await rollStore.addFrames(frames, camera: result.camera, mode: result.mode,
                                                 createdAt: result.createdAt)
-        noteEntryIDByFrame.merge(receipt.entryIDs) { _, new in new }
+        presentation.entryIDs.merge(receipt.entryIDs) { _, new in new }
+        presentation.rollSaveFailed = !receipt.isComplete
+        let failureReason: String
+        switch receipt.failure {
+        case .full: failureReason = "rollFull"
+        case .storage: failureReason = "lowStorage"
+        case .write: failureReason = "fileWrite"
+        case .index: failureReason = "indexWrite"
+        case nil: failureReason = "none"
+        }
+        TelemetryService.send("saveResult", parameters: [
+            "destination": "pocketRoll",
+            "outcome": receipt.isComplete ? "success" : (receipt.storedCount > 0 && receipt.failure != .index ? "partial" : "failed"),
+            "reason": failureReason,
+            "mode": result.mode.rawValue,
+        ])
+        if receipt.storedCount > 0 { consumeFreeSaveIfNeeded(for: result) }
         switch receipt.failure {
         case .full:
             showToast(receipt.storedCount == 0

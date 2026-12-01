@@ -68,33 +68,44 @@ enum ProductAccess {
     }
 }
 
-/// What StoreKit could tell us about the entitlement on this check.
+/// A verified current subscription includes billing grace, even after its
+/// original period ends. Only cache access through a known expiration date.
 enum EntitlementEvidence: Equatable {
-    /// A verified, unrevoked transaction for the product.
-    case active
-    /// The product exists in purchase history but was refunded or revoked.
-    case revoked
-    /// No record of the product at all.
-    case none
+    case lifetime
+    case subscription(Date)
+    case inactive
+    case unknown
+
+    static func subscription(expiration: Date?, current: Bool, now: Date) -> Self {
+        guard let expiration else { return .inactive }
+        return current || expiration > now ? .subscription(expiration) : .inactive
+    }
 }
 
-/// Whether the App Store answered at all. An offline or failing check proves
-/// nothing about a purchase, so it must never overwrite a paying user's cached
-/// unlock — while an explicit revocation always wins.
-enum StoreAvailability: Equatable {
-    case reachable
-    case unreachable
-}
+struct EntitlementCache {
+    let defaults: UserDefaults
+    private let key = "pocketCCD.verifiedAccess.v2"
 
-enum EntitlementPolicy {
-    static func isUnlocked(evidence: EntitlementEvidence, availability: StoreAvailability, cached: Bool) -> Bool {
-        switch evidence {
-        case .active: true
-        case .revoked: false
-        // "No record" only means "never bought" when the store actually
-        // answered; otherwise the last known state stands.
-        case .none: availability == .reachable ? false : cached
+    func isUnlocked(at date: Date) -> Bool {
+        if let expiration = defaults.object(forKey: key) as? Date {
+            return expiration > date
         }
+        return defaults.string(forKey: key) == "lifetime"
+    }
+
+    func apply(_ evidence: EntitlementEvidence, now: Date) -> Bool {
+        switch evidence {
+        case .lifetime:
+            defaults.set("lifetime", forKey: key)
+        case .subscription(let expiration):
+            defaults.set(expiration, forKey: key)
+        case .inactive:
+            defaults.removeObject(forKey: key)
+            return false
+        case .unknown:
+            return isUnlocked(at: now)
+        }
+        return true
     }
 }
 
@@ -142,16 +153,18 @@ final class PurchaseStore {
     private(set) var storeReachable: Bool?
     private(set) var purchaseMessage: String?
     private var updatesTask: Task<Void, Never>?
-    private static let unlockCacheKey = "pocketCCD.lastKnownUnlock"
+    private let entitlementCache = EntitlementCache(defaults: .standard)
+    private var refreshGeneration = 0
+    private(set) var hasCheckedEntitlements = false
 
     private init() {
         // Avoid a locked-looking launch frame for a paying user while StoreKit
         // verifies the entitlement in the background.
-        isFullUnlocked = UserDefaults.standard.bool(forKey: Self.unlockCacheKey)
+        isFullUnlocked = entitlementCache.isUnlocked(at: Date())
         updatesTask = Task { [weak self] in
             for await result in StoreKit.Transaction.updates {
                 guard case .verified(let transaction) = result else { continue }
-                await self?.handle(transaction)
+                await self?.refreshEntitlements()
                 await transaction.finish()
             }
         }
@@ -160,20 +173,9 @@ final class PurchaseStore {
             // keep a paying user locked out (or show the paywall again).
             await self?.refreshEntitlements()
             await self?.loadProduct()
-            // Once the store has answered, the entitlement check becomes
-            // authoritative — this is where a refund gets caught.
+            // Recheck after product loading in case purchase history arrived late.
             await self?.refreshEntitlements()
         }
-    }
-
-    /// A revocation can arrive at any time as a transaction update. Revoke
-    /// immediately instead of waiting for the next entitlement sweep.
-    private func handle(_ transaction: StoreKit.Transaction) async {
-        if PocketProduct.allIDs.contains(transaction.productID), transaction.revocationDate != nil {
-            isFullUnlocked = false
-            UserDefaults.standard.set(false, forKey: Self.unlockCacheKey)
-        }
-        await refreshEntitlements()
     }
 
     func loadProduct() async {
@@ -200,25 +202,13 @@ final class PurchaseStore {
     }
 
     func refreshEntitlements() async {
+        refreshGeneration += 1
+        let generation = refreshGeneration
         let evidence = await Self.entitlementEvidence()
-        // "The store answered" means the product request succeeded *and*
-        // returned at least one product. A reachable store with an empty list
-        // (configuration lag, account switch) proves nothing about ownership.
-        let hasAnyProduct = yearlyProduct != nil || fullProduct != nil
-        let availability: StoreAvailability = (storeReachable == true && hasAnyProduct)
-            ? .reachable : .unreachable
-        let cached = UserDefaults.standard.bool(forKey: Self.unlockCacheKey)
-        let unlocked = EntitlementPolicy.isUnlocked(
-            evidence: evidence,
-            availability: availability,
-            cached: cached
-        )
-        isFullUnlocked = unlocked
-        // Only an explicit revocation, or a verified active purchase, may
-        // rewrite the cache. A transient empty `currentEntitlements` used to
-        // lock paying users out and destroy their last known state.
-        if unlocked || evidence == .revoked {
-            UserDefaults.standard.set(unlocked, forKey: Self.unlockCacheKey)
+        guard generation == refreshGeneration else { return }
+        isFullUnlocked = entitlementCache.apply(evidence, now: Date())
+        if isFullUnlocked || evidence != .unknown || storeReachable != nil {
+            hasCheckedEntitlements = true
         }
         await refreshYearlyIntroOfferEligibility()
     }
@@ -247,22 +237,30 @@ final class PurchaseStore {
     }
 
     private static func entitlementEvidence() async -> EntitlementEvidence {
-        var sawRevoked = false
+        var subscription: EntitlementEvidence?
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  PocketProduct.allIDs.contains(transaction.productID) else { continue }
-            if transaction.revocationDate == nil { return .active }
-            sawRevoked = true
+                  transaction.revocationDate == nil else { continue }
+            switch transaction.productID {
+            case PocketProduct.fullUnlock:
+                return .lifetime
+            case PocketProduct.yearlySubscription:
+                subscription = .subscription(expiration: transaction.expirationDate, current: true, now: Date())
+            default: continue
+            }
         }
-        if sawRevoked { return .revoked }
-        // `currentEntitlements` only lists active purchases, so a refunded one
-        // has to be looked up in the full transaction history.
-        for await result in StoreKit.Transaction.all {
-            guard case .verified(let transaction) = result,
-                  PocketProduct.allIDs.contains(transaction.productID) else { continue }
-            if transaction.revocationDate != nil { return .revoked }
+
+        var inactive = false
+        if case .verified(let lifetime)? = await StoreKit.Transaction.latest(for: PocketProduct.fullUnlock) {
+            if lifetime.revocationDate == nil { return .lifetime }
+            inactive = true
         }
-        return .none
+        if let subscription { return subscription }
+        if case .verified(let yearly)? = await StoreKit.Transaction.latest(for: PocketProduct.yearlySubscription) {
+            guard yearly.revocationDate == nil, !yearly.isUpgraded else { return .inactive }
+            return .subscription(expiration: yearly.expirationDate, current: false, now: Date())
+        }
+        return inactive ? .inactive : .unknown
     }
 
     func product(for plan: PocketPlan) -> Product? {
@@ -276,12 +274,21 @@ final class PurchaseStore {
         await purchase(.lifetime)
     }
 
-    func purchase(_ plan: PocketPlan) async {
+    func purchase(_ plan: PocketPlan, source: PaywallSource? = nil) async {
         guard !isPurchasing else { return }
         isPurchasing = true
-        defer { isPurchasing = false }
+        var context = ["plan": plan.rawValue]
+        if let source { context["source"] = source.rawValue }
+        TelemetryService.send("purchaseStarted", parameters: context)
+        var outcome = "failed"
+        defer {
+            isPurchasing = false
+            context["outcome"] = outcome
+            TelemetryService.send("purchaseResult", parameters: context)
+        }
         if product(for: plan) == nil { await loadProduct() }
         guard let target = product(for: plan) else {
+            outcome = "productUnavailable"
             if storeReachable != true {
                 // The failure came from an unreachable store, so the message is
                 // already set by loadProduct; don't claim the product is missing.
@@ -293,17 +300,24 @@ final class PurchaseStore {
         do {
             switch try await target.purchase() {
             case .success(.verified(let transaction)):
-                isFullUnlocked = true
-                UserDefaults.standard.set(true, forKey: Self.unlockCacheKey)
-                ProductMetrics.record(.purchaseCompleted)
+                refreshGeneration += 1
+                let evidence: EntitlementEvidence = transaction.productID == PocketProduct.fullUnlock
+                    ? .lifetime : .subscription(expiration: transaction.expirationDate, current: false, now: Date())
+                isFullUnlocked = entitlementCache.apply(evidence, now: Date())
+                hasCheckedEntitlements = true
+                outcome = "success"
+                ProductMetrics.record(.purchaseCompleted, parameters: context)
                 await transaction.finish()
-                purchaseMessage = String(localized: "Pocket CCD Full is unlocked.")
+                await refreshEntitlements()
+                if isFullUnlocked { purchaseMessage = String(localized: "Pocket CCD Full is unlocked.") }
             case .success(.unverified):
+                outcome = "unverified"
                 purchaseMessage = String(localized: "The purchase couldn't be verified.")
             case .pending:
+                outcome = "pending"
                 purchaseMessage = String(localized: "The purchase is waiting for approval.")
             case .userCancelled:
-                break
+                outcome = "cancelled"
             @unknown default:
                 purchaseMessage = String(localized: "The purchase couldn't be completed.")
             }
@@ -314,16 +328,21 @@ final class PurchaseStore {
         }
     }
 
-    func restorePurchases() async {
+    func restorePurchases(source: PaywallSource) async {
         // AppStore.sync() is expensive and shows a system prompt; a double tap
         // used to start two overlapping syncs.
         guard !isRestoring else { return }
         isRestoring = true
-        defer { isRestoring = false }
+        var outcome = "failed"
+        defer {
+            isRestoring = false
+            TelemetryService.send("restoreResult", parameters: ["source": source.rawValue, "outcome": outcome])
+        }
         do {
             try await AppStore.sync()
             await loadProduct()
             await refreshEntitlements()
+            outcome = isFullUnlocked ? "restored" : "noPurchaseFound"
             purchaseMessage = isFullUnlocked
                 ? String(localized: "Your purchase was restored.")
                 : String(localized: "No previous Pocket CCD Full purchase was found.")

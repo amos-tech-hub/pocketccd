@@ -424,7 +424,7 @@ struct RollPhotoPreview: View {
             }
         }
         .fullScreenCover(isPresented: $showUpgrade) {
-            UpgradeView(store: purchaseStore)
+            UpgradeView(store: purchaseStore, source: .roll)
         }
         .overlay {
             PocketSheet("DELETE PHOTO?", isPresented: $showDeleteConfirm) {
@@ -522,7 +522,10 @@ struct RollPhotoPreview: View {
     private func deleteCurrent() {
         guard let entry = currentEntry else { return }
         let oldIndex = currentIndex
-        store.deleteEntry(entry, in: archiveID)
+        guard store.deleteEntry(entry, in: archiveID) else {
+            showNote(String(localized: "Couldn’t delete photo"))
+            return
+        }
         items.removeAll { $0.id == entry.id }
         if items.isEmpty {
             dismiss()

@@ -269,7 +269,13 @@ struct PocketOnboardingView: View {
         HStack(alignment: .top, spacing: 0) {
             fact("\(CCDLook.allCases.count) bodies", detail: "CCD, film, cinema & instant")
             factDivider
-            fact("\(FreeTrialAllowance.totalFreeShots) free shots", detail: "across all pro bodies")
+            if PurchaseStore.shared.isFullUnlocked {
+                fact("Full unlocked", detail: "all pro bodies ready")
+            } else if PurchaseStore.shared.hasCheckedEntitlements {
+                fact("\(FreeTrialAllowance.totalFreeShots) free shots", detail: "across all pro bodies")
+            } else {
+                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("Checking purchases"))
+            }
             factDivider
             fact("On device", detail: "no account, no upload")
         }

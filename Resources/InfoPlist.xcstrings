@@ -12,14 +12,14 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD"
+            "state" : "translated",
+            "value" : "Pocket CCD"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD"
+            "state" : "translated",
+            "value" : "Pocket CCD"
           }
         }
       }
@@ -35,14 +35,14 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD"
+            "state" : "translated",
+            "value" : "Pocket CCD"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD"
+            "state" : "translated",
+            "value" : "Pocket CCD"
           }
         }
       }

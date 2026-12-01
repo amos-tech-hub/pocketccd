@@ -443,12 +443,15 @@ final class CustomRecipeStore {
         save()
     }
 
+    nonisolated private static let maxRecipePayloadLength = 4096
+
     nonisolated static func shareURL(for recipe: CustomRecipe) -> URL? {
         guard let data = try? JSONEncoder().encode(recipe) else { return nil }
         let b64 = data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+        guard b64.count <= maxRecipePayloadLength else { return nil }
         var components = URLComponents()
         components.scheme = "pocketccd"
         components.host = "recipe"
@@ -456,23 +459,30 @@ final class CustomRecipeStore {
         return components.url
     }
 
-    @discardableResult
-    func importFromURL(_ url: URL) -> CustomRecipe? {
+    nonisolated static func decodeRecipeURL(_ url: URL) -> CustomRecipe? {
         guard url.scheme?.lowercased() == "pocketccd",
               url.host?.lowercased() == "recipe",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
-              encoded.count <= 4096 else {
+              encoded.count <= maxRecipePayloadLength else {
             return nil
         }
         var b64 = encoded
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
         while b64.count % 4 != 0 { b64.append("=") }
-        guard let data = Data(base64Encoded: b64),
-              var decoded = try? JSONDecoder().decode(CustomRecipe.self, from: data) else {
-            return nil
-        }
+        guard let data = Data(base64Encoded: b64) else { return nil }
+        return try? JSONDecoder().decode(CustomRecipe.self, from: data)
+    }
+
+    @discardableResult
+    func importFromURL(_ url: URL) -> CustomRecipe? {
+        guard let recipe = Self.decodeRecipeURL(url) else { return nil }
+        return importRecipe(recipe)
+    }
+
+    func importRecipe(_ recipe: CustomRecipe) -> CustomRecipe {
+        var decoded = recipe
         decoded.id = UUID()
         recipes.insert(decoded, at: 0)
         activeRecipeID = decoded.id
