@@ -176,7 +176,7 @@ struct ArchivedRollsView: View {
 
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(archive.entries.prefix(8)) { entry in
+                    ForEach(archive.entries.sorted { $0.createdAt > $1.createdAt }.prefix(8)) { entry in
                         RollThumbnailView(url: store.thumbnailURL(for: entry), maxPixel: 240)
                             .frame(width: 64, height: 50)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -282,6 +282,10 @@ struct SensorPassportView: View {
         case .instant: String(localized: "Lifted violet-blue instant blacks")
         case .kodak645: String(localized: "Deep creamy medium-format CCD shadows")
         case .nostalgic: String(localized: "Warm nostalgic shadow depth")
+        case .leica: String(localized: "Deep obsidian rangefinder blacks")
+        case .seagull: String(localized: "Lifted warm 6×6 twin-lens shadows")
+        case .pocket4: String(localized: "Clean open gimbal shadow detail")
+        case .kodakGold: String(localized: "Warm golden-brown film shadows")
         case .mono: String(localized: "Neutral silver shadows")
         }
     }
@@ -300,6 +304,10 @@ struct SensorPassportView: View {
         case .instant: String(localized: "Creamy low-contrast instant fade")
         case .kodak645: String(localized: "Silky Studio 645 highlight roll-off")
         case .nostalgic: String(localized: "Amber-lit nostalgic film highlights")
+        case .leica: String(localized: "Sculpted luminous optical highlights")
+        case .seagull: String(localized: "Creamy golden vintage highlights")
+        case .pocket4: String(localized: "Smooth HDR cinema highlights")
+        case .kodakGold: String(localized: "Sunny golden-amber highlight glow")
         case .mono: String(localized: "Soft silver shoulder")
         }
     }
@@ -309,8 +317,11 @@ struct SensorPassportView: View {
         case .medium: String(localized: "Ultra-fine micro grain")
         case .glow: String(localized: "Clean modern sensor")
         case .compact, .portrait, .fujiReala, .kodak645: String(localized: "Ultra-fine micro grain")
-        case .street, .fujiNeg, .filmLook, .cinema, .nostalgic: String(localized: "Fine film grain")
+        case .street, .fujiNeg, .filmLook, .cinema, .nostalgic, .kodakGold: String(localized: "Fine film grain")
         case .instant: String(localized: "Organic instant film grain")
+        case .leica: String(localized: "Ultra-fine full-frame grain")
+        case .seagull: String(localized: "Classic 6×6 vintage grain")
+        case .pocket4: String(localized: "Clean 1-inch sensor")
         case .mono: String(localized: "Fine neutral grain")
         }
     }
@@ -329,6 +340,10 @@ struct SensorPassportView: View {
         case .instant: String(localized: "Vintage instant print camera")
         case .kodak645: String(localized: "Medium-format CCD portrait back")
         case .nostalgic: String(localized: "Nostalgic amber negative film")
+        case .leica: String(localized: "Classic German rangefinder body")
+        case .seagull: String(localized: "Vintage 6×6 twin-lens reflex")
+        case .pocket4: String(localized: "1-inch pocket gimbal cinema camera")
+        case .kodakGold: String(localized: "Classic 200-speed warm color negative")
         case .mono: String(localized: "Silver monochrome compact")
         }
     }
@@ -345,8 +360,12 @@ struct SensorPassportView: View {
         case .filmLook: String(localized: "Cool teal-blue film balance")
         case .cinema: String(localized: "Cinema green shadow bias")
         case .instant: String(localized: "Retro violet-cream instant cast")
-        case .kodak645: String(localized: "Creamy Kodak portrait balance")
+        case .kodak645: String(localized: "Creamy Studio 645 portrait balance")
         case .nostalgic: String(localized: "Warm amber film balance")
+        case .leica: String(localized: "Rich red & cobalt optical balance")
+        case .seagull: String(localized: "Warm vintage emulsion balance")
+        case .pocket4: String(localized: "Clean porcelain skin & azure sky")
+        case .kodakGold: String(localized: "Sunny golden-amber negative balance")
         case .mono: String(localized: "Neutral monochrome")
         }
     }

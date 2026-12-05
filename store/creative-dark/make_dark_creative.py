@@ -194,9 +194,7 @@ def card_photo(photo: Image.Image, size, radius, border=7, stamp=None):
     w, h = size
     src = photo.convert("RGB")
     # zoom into the two faces, drop a little of the table at the bottom
-    crop_box = (40, 185, 856, 1165)  # 816 x 980 source pixels
-    src = src.crop(crop_box)
-    img = cover(src, (w, h), centering=(0.5, 0.5))
+    img = cover(src, (w, h), centering=(0.50, 0.45))
     img = grade(img, brightness=1.10, warm=(1.04, 0.99, 0.93), contrast=1.06, color=1.04)
     img = add_grain(img, sigma=5.5, seed=11)
 

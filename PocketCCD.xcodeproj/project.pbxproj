@@ -47,6 +47,7 @@
 		A00000000000000000000139 /* RollArchiveAndPassportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000239 /* RollArchiveAndPassportViews.swift */; };
 		A00000000000000000000140 /* RollPhotoPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* RollPhotoPreviewViews.swift */; };
 		A00000000000000000000141 /* CCDLookColorCubes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000241 /* CCDLookColorCubes.swift */; };
+		A00000000000000000000148 /* PocketShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000248 /* PocketShortcuts.swift */; };
 		A00000000000000000000191 /* TelemetryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000291 /* TelemetryService.swift */; };
 		A00000000000000000000192 /* CustomRecipes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000292 /* CustomRecipes.swift */; };
 		A00000000000000000000193 /* CCDVideoRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000293 /* CCDVideoRecorder.swift */; };
@@ -114,6 +115,7 @@
 		A00000000000000000000239 /* RollArchiveAndPassportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RollArchiveAndPassportViews.swift; path = Sources/Features/Roll/RollArchiveAndPassportViews.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000240 /* RollPhotoPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RollPhotoPreviewViews.swift; path = Sources/Features/Roll/RollPhotoPreviewViews.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000241 /* CCDLookColorCubes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CCDLookColorCubes.swift; path = Sources/Imaging/CCDLookColorCubes.swift; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000248 /* PocketShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PocketShortcuts.swift; path = Sources/Infrastructure/PocketShortcuts.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000291 /* TelemetryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TelemetryService.swift; path = Sources/Infrastructure/TelemetryService.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000292 /* CustomRecipes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CustomRecipes.swift; path = Sources/Imaging/CustomRecipes.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000293 /* CCDVideoRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CCDVideoRecorder.swift; path = Sources/Imaging/CCDVideoRecorder.swift; sourceTree = SOURCE_ROOT; };
@@ -270,6 +272,7 @@
 				A00000000000000000000219 /* ProductInfrastructure.swift */,
 				A00000000000000000000238 /* UpgradeAndInfoViews.swift */,
 				A00000000000000000000237 /* OnboardingView.swift */,
+				A00000000000000000000248 /* PocketShortcuts.swift */,
 				A00000000000000000000291 /* TelemetryService.swift */,
 			);
 			name = Infrastructure;
@@ -396,6 +399,11 @@
 				en,
 				"zh-Hans",
 				"zh-Hant",
+				de,
+				fr,
+				ja,
+				"pt-BR",
+				es,
 				Base,
 			);
 			mainGroup = A00000000000000000000003;
@@ -464,6 +472,7 @@
 				A00000000000000000000135 /* CameraChromeView.swift in Sources */,
 				A00000000000000000000136 /* CameraOverlayViews.swift in Sources */,
 				A00000000000000000000137 /* OnboardingView.swift in Sources */,
+				A00000000000000000000148 /* PocketShortcuts.swift in Sources */,
 				A00000000000000000000138 /* UpgradeAndInfoViews.swift in Sources */,
 				A00000000000000000000139 /* RollArchiveAndPassportViews.swift in Sources */,
 				A00000000000000000000140 /* RollPhotoPreviewViews.swift in Sources */,
@@ -527,7 +536,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = PocketCCD.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -537,7 +546,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = work.doublenine.pocketccd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -557,7 +566,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = PocketCCD.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
@@ -566,7 +575,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = work.doublenine.pocketccd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

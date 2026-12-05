@@ -20,12 +20,13 @@ struct CameraScreen: View {
     @AppStorage("dateStampEnabled") private var dateStampEnabled = true
     @AppStorage("gridEnabled") private var gridEnabled = true
     @AppStorage("captureAspectRatio") private var aspectRatio = CaptureAspectRatio.fourThree
+    @AppStorage("captureAspectRatioBeforeSeagull") private var aspectRatioBeforeSeagullRaw = ""
     /// 35 mm or 50 mm. 50 mm is a centre crop of the same CCD frame, set in
     /// Camera Setup rather than next to the shutter, so the camera keeps its
     /// one-lens identity.
     @AppStorage("cameraFocalLength") private var focalLengthRaw = 35
     @AppStorage("dateStampFormat") private var dateStampFormatRaw = "dayMonthYear"
-    @AppStorage("autoSaveEnabled") private var autoSaveEnabled = false
+    @AppStorage("autoSaveEnabled") private var autoSaveEnabled = true
     @AppStorage("capturePreviewEnabled") private var capturePreviewEnabled = false
     @AppStorage("captureMode") private var captureMode = CaptureMode.standard
     @AppStorage("gestureShutterEnabled") private var gestureShutterEnabled = false
@@ -89,6 +90,7 @@ struct CameraScreen: View {
     @State private var pendingFreeSaveIDs: Set<UUID> = []
     @State private var toastMessage: LocalizedStringResource?
     @State private var purchaseStore = PurchaseStore.shared
+    @State private var shortcutRouter = ShortcutLaunchRouter.shared
     @State private var paywallSource: PaywallSource = .camera
     @State private var showUpgrade = false
     @State private var showRollFull = false
@@ -105,6 +107,21 @@ struct CameraScreen: View {
         CCDVideoQuality(rawValue: videoQualityRaw) ?? .hd1080
     }
 
+    /// Keep the screen awake only while actively viewing/shooting on the live
+    /// camera viewfinder (photo or video); restore normal auto-lock on all
+    /// secondary screens, sheets, or background transitions.
+    private var shouldKeepScreenAwake: Bool {
+        scenePhase == .active
+            && camera.issue == nil
+            && !showSettings
+            && !showRoll
+            && !showResult
+            && !showUpgrade
+            && !showRecipeStudio
+            && !showRollFull
+            && recordedVideoURL == nil
+    }
+
     private var shareFrameStyleBinding: Binding<ShareFrameStyle> {
         Binding(
             get: { ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .polaroid },
@@ -116,6 +133,52 @@ struct CameraScreen: View {
         // Read the remembered body before the first frame so the viewfinder
         // never flashes A7 on the way to the camera the user actually uses.
         _selectedLook = State(initialValue: ShootingIdentity.look())
+    }
+
+    private func syncIdleTimer() {
+        let keepAwake = shouldKeepScreenAwake || camera.isRecordingVideo
+        if keepAwake {
+            // Re-arm iOS idle timer in case system gestures or AVKit cleared it.
+            UIApplication.shared.isIdleTimerDisabled = false
+            UIApplication.shared.isIdleTimerDisabled = true
+        } else {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    private func scheduleCaptureGuideIfReady() {
+        guard !hasSeenCaptureGuide, !showCaptureGuide, camera.isConfigured, camera.issue == nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !hasSeenCaptureGuide, camera.isConfigured, camera.issue == nil else { return }
+            withAnimation(.snappy) { showCaptureGuide = true }
+        }
+    }
+
+    private func handleShortcutLaunchIfNeeded() {
+        guard let request = shortcutRouter.consume() else { return }
+        showSettings = false
+        showRoll = false
+        showResult = false
+        showUpgrade = false
+        showRecipeStudio = false
+        showRollFull = false
+        if let look = request.look {
+            if ProductAccess.canUse(look, isFullUnlocked: purchaseStore.isFullUnlocked)
+                || PurchaseStore.shared.remainingFreeSaves(for: look) > 0 {
+                selectedLook = look
+            } else {
+                paywallSource = .camera
+                showUpgrade = true
+                return
+            }
+        }
+        if let video = request.isVideoMode {
+            isVideoMode = video
+        }
+        if request.forceFlashOn, camera.cameraPosition == .back {
+            camera.flashMode = .on
+        }
     }
 
     var body: some View {
@@ -265,11 +328,29 @@ struct CameraScreen: View {
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
             pairedCapture.onRemoteShutter = { beginPairedCapture() }
-            if !hasSeenCaptureGuide {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(650))
-                    withAnimation(.snappy) { showCaptureGuide = true }
-                }
+            scheduleCaptureGuideIfReady()
+            handleShortcutLaunchIfNeeded()
+            syncIdleTimer()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        .onChange(of: shouldKeepScreenAwake) { _, _ in
+            syncIdleTimer()
+        }
+        .onChange(of: scenePhase) { _, _ in
+            syncIdleTimer()
+        }
+        .onChange(of: camera.isRecordingVideo) { _, _ in
+            syncIdleTimer()
+        }
+        .onChange(of: shortcutRouter.pendingRequest) { _, _ in
+            handleShortcutLaunchIfNeeded()
+        }
+        .onChange(of: camera.isConfigured) { _, configured in
+            if configured {
+                scheduleCaptureGuideIfReady()
+                syncIdleTimer()
             }
         }
         .onChange(of: gestureShutterEnabled) { _, _ in updateGestureDetection() }
@@ -338,8 +419,20 @@ struct CameraScreen: View {
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
             if !unlocked && !selectedLook.isFree { selectedLook = .amber }
         }
-        .onChange(of: selectedLook) { _, look in
+        .onChange(of: selectedLook) { previous, look in
             ShootingIdentity.remember(look: look)
+            if look == .seagull {
+                if aspectRatio != .square {
+                    aspectRatioBeforeSeagullRaw = aspectRatio.rawValue
+                    aspectRatio = .square
+                }
+            } else if previous == .seagull {
+                if aspectRatio == .square {
+                    let restored = CaptureAspectRatio(rawValue: aspectRatioBeforeSeagullRaw) ?? .fourThree
+                    aspectRatio = restored == .square ? .fourThree : restored
+                }
+                aspectRatioBeforeSeagullRaw = ""
+            }
         }
         .onChange(of: camera.flashMode) { _, mode in
             ShootingIdentity.remember(flash: mode)
@@ -983,7 +1076,7 @@ struct CameraScreen: View {
                 : []
             guard let base = look.render(
                 source,
-                dateStamp: dateStamp,
+                dateStamp: false,
                 aspectRatio: aspectRatio,
                 sensor: sensor,
                 colorAnchor: colorAnchor,
@@ -994,13 +1087,16 @@ struct CameraScreen: View {
                 dateStampFormat: stampFormat,
                 conditions: conditions.withFaceRects(faces)
             ) else { return nil }
-            return RecipeFXPipeline.apply(
+            let graded = RecipeFXPipeline.apply(
                 to: base,
                 recipe: recipe,
                 lightLeakOverride: leakOn,
                 starburstOverride: starOn,
                 context: CCDLook.sharedRenderContext
             )
+            return dateStamp
+                ? DateStampRenderer.addStamp(to: graded, camera: look, date: stampDate, stampFormat: stampFormat)
+                : graded
         }
         return await FrameRenderQueue.shared.render(grade)
     }

@@ -1,11 +1,13 @@
 {
  "approved": true,
- "locale": "en",
+ "locale": "en,zh-Hans",
  "app": {
   "name": "Pocket CCD",
   "icon": "../Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
  },
  "brand": {
+  "slogan_en": "Real camera color, in your pocket.",
+  "slogan_zh": "装进口袋的真相机色准。",
   "bg_top": "#E9E3D5",
   "bg_bottom": "#D8D0C0",
   "ink": "#181916",
@@ -14,17 +16,17 @@
  },
  "creative": {
   "header": {
-   "headline": "18 Pocket Cameras.",
-   "subtitle": "CCD · Film · Cinema · Instant",
-   "pill": "ON-DEVICE",
+   "headline": "18 Calibrated Pocket Cameras.",
+   "subtitle": "Real CCD & Film Color · Straight Out of Shutter",
+   "pill": "COLORCHECKER",
    "left": "captures/iphone/01-camera-live.png",
    "right": "captures/iphone/03-look-selector.png",
    "visual": "Live camera viewfinder on the left and the full-screen 3-column 18-camera picker on the right; central logo and copy stay inside the 1646×661 safe area."
   },
   "search": {
    "title": "Pocket CCD",
-   "subtitle": "A new look for every roll.",
-   "pill": "18 BODIES",
+   "subtitle": "Real camera color, in your pocket.",
+   "pill": "18 CAMERAS",
    "shots": [
     "captures/iphone/01-camera-live.png",
     "captures/iphone/03-look-selector.png",
@@ -36,45 +38,57 @@
  "screens": {
   "iphone": [
    {
-    "slug": "01-flash-hero",
-    "title": "2000s Digicam Flash.",
-    "subtitle": "Bright faces, deep shadows, classic digicam grain.",
-    "visual": "Full-bleed night direct-flash portrait with IX8 Party Flash look and classic orange date stamp.",
-    "raw": "captures/iphone/02-result.png"
+    "slug": "01-brand-hero",
+    "title": "18 Calibrated Pocket Cameras.",
+    "subtitle": "Real CCD & film color, straight out of shutter.",
+    "title_zh": "18 台实测校准 口袋真相机",
+    "subtitle_zh": "CCD、胶片与中画幅，按下快门即成片",
+    "visual": "Full-bleed iconic candid shot with brand promise positioning Pocket CCD as a calibrated pocket camera system, not a filter pack.",
+    "raw": "samples-us/nyc-flash-hero.jpg"
    },
    {
-    "slug": "02-before-after",
-    "title": "See What Direct Flash Does.",
-    "subtitle": "Look closer at the highlights, color and grain.",
-    "visual": "Same photo and crop side-by-side split: Original on the left vs IX8 Party Flash on the right.",
-    "raw": "captures/iphone/01-camera-live.png"
-   },
-   {
-    "slug": "03-camera-ui",
-    "title": "18 Distinct Cameras.",
+    "slug": "02-camera-lineup",
+    "title": "18 Distinct Camera Bodies.",
     "subtitle": "CCD · Medium Format · Film · Cinema · Instant.",
-    "visual": "Full-screen 3-column grouped camera picker showcasing all 18 camera bodies.",
+    "title_zh": "18 台经典机身 全天候直出",
+    "subtitle_zh": "CCD · 中画幅 · 胶片 · 电影 · 拍立得，一机切换",
+    "visual": "Full-screen 3-column grouped camera picker showcasing all 18 calibrated camera bodies.",
     "raw": "captures/iphone/03-look-selector.png"
    },
    {
+    "slug": "03-direct-flash",
+    "title": "Direct Flash, Perfected.",
+    "subtitle": "Warm skin, soft bloom — Original vs. IX8 Party Flash.",
+    "title_zh": "告别发蜡直闪 还原 2003 质感",
+    "subtitle_zh": "iPhone 原图 vs IX8 派对直闪，取景器实时所见即所得",
+    "visual": "Same photo and crop side-by-side split: Original on the left vs IX8 Party Flash on the right.",
+    "raw": "samples-us/nyc-flash-hero.jpg"
+   },
+   {
     "slug": "04-develop-looks",
-    "title": "One Shot, Four Looks.",
-    "subtitle": "Keep the original and revisit it with any of the 18 cameras.",
+    "title": "One Shot, Four Classic Looks.",
+    "subtitle": "Daylight daily, party flash, classic neg & silver mono.",
+    "title_zh": "同一瞬间 四种经典色彩",
+    "subtitle_zh": "保留原图底片，随时用 18 台机身无损重洗",
     "visual": "2×2 grid of the same portrait developed across A70 Warm Daily, IX8 Party Flash, NC Classic Neg and BW Silver Mono.",
-    "raw": "captures/iphone/01-camera-live.png"
+    "raw": "samples-us/nyc-flash-hero.jpg"
    },
    {
     "slug": "05-pocket-roll",
     "title": "24-Shot Pocket Roll.",
-    "subtitle": "Select shots, add notes and export a 9:16 contact sheet.",
+    "subtitle": "Curate your roll, add notes and export a 9:16 sheet.",
+    "title_zh": "24 张口袋胶卷 找回拍照仪式感",
+    "subtitle_zh": "选片、写下日记，一键导出 9:16 接触印相单",
     "visual": "Pocket Roll 24-frame grid with real Pocket CCD photos, notes and 9:16 contact sheet export.",
     "raw": "captures/iphone/04-roll-real.png"
    },
    {
-    "slug": "06-no-subscription",
-    "title": "Private. No Account Needed.",
-    "subtitle": "Photos, Live Photos and video, processed on your device.",
-    "visual": "Brushed-metal lens icon with four privacy and unlock benefit cards; no prices.",
+    "slug": "06-private-lifetime",
+    "title": "100% On-Device. No Subscription Trap.",
+    "subtitle": "ColorChecker calibrated · Photos, Live Photos & video.",
+    "title_zh": "100% 本地离线 无订阅绑架",
+    "subtitle_zh": "24 色卡实测校准 · 支持照片、实况与视频",
+    "visual": "Fixed brushed-titanium camera App Icon with four brand trust cards: ColorChecker calibration, A70 free forever, Lifetime unlock, 100% on-device privacy.",
     "raw": "captures/iphone/06-privacy.png"
    }
   ]

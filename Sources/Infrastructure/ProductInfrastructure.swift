@@ -145,6 +145,7 @@ final class PurchaseStore {
     private(set) var yearlyFreeTrialDays: Int?
     private(set) var isFullUnlocked = false
     private(set) var isLoading = false
+    private var activeProductLoads = 0
     private(set) var isRestoring = false
     private(set) var isPurchasing = false
     private(set) var trialUsageVersion = 0
@@ -180,24 +181,24 @@ final class PurchaseStore {
 
     func loadProduct() async {
         guard yearlyProduct == nil || fullProduct == nil else { return }
+        activeProductLoads += 1
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            activeProductLoads -= 1
+            isLoading = activeProductLoads > 0
+        }
         do {
             let products = try await Product.products(for: PocketProduct.allIDs)
-            yearlyProduct = products.first(where: { $0.id == PocketProduct.yearlySubscription })
-            fullProduct = products.first(where: { $0.id == PocketProduct.fullUnlock })
+            if let yearly = products.first(where: { $0.id == PocketProduct.yearlySubscription }) {
+                yearlyProduct = yearly
+            }
+            if let full = products.first(where: { $0.id == PocketProduct.fullUnlock }) {
+                fullProduct = full
+            }
             storeReachable = true
             await refreshYearlyIntroOfferEligibility()
-            if yearlyProduct == nil && fullProduct == nil {
-                // Reachable but empty: products are not configured in App
-                // Store Connect yet. A different problem from being offline.
-                purchaseMessage = String(localized: "Pocket CCD Full isn't available in the store yet.")
-            }
         } catch {
             storeReachable = false
-            purchaseMessage = String(
-                localized: "The store is temporarily unavailable. Check your connection and try again."
-            )
         }
     }
 
@@ -290,11 +291,12 @@ final class PurchaseStore {
         guard let target = product(for: plan) else {
             outcome = "productUnavailable"
             if storeReachable != true {
-                // The failure came from an unreachable store, so the message is
-                // already set by loadProduct; don't claim the product is missing.
-                return
+                purchaseMessage = String(
+                    localized: "The store is temporarily unavailable. Check your connection and try again."
+                )
+            } else {
+                purchaseMessage = String(localized: "Pocket CCD Full isn't available in the store yet.")
             }
-            purchaseMessage = String(localized: "Pocket CCD Full isn't available in the store yet.")
             return
         }
         do {

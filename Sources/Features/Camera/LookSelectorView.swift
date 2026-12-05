@@ -14,10 +14,24 @@ enum VisibleCameraStore {
         defaults.set(Array(values).sorted(), forKey: key)
     }
 
+    static let flagshipOrder: [CCDLook] = [
+        // 8 Iconic Bodies first
+        .fujiNeg, .street, .kodakGold, .medium, .leica, .pocket4, .filmLook, .seagull,
+        // CCD classics (with free A70 & IX8 right up front)
+        .amber, .party, .chrome, .night, .compact, .glow,
+        // Film & B&W
+        .negative, .fujiReala, .nostalgic, .mono,
+        // Portrait & Studio
+        .portrait, .kodak645,
+        // Cinema & Instant
+        .cinema, .instant
+    ]
+
     static func visibleLooks(defaults: UserDefaults = .standard) -> [CCDLook] {
         let hidden = hiddenRawValues(defaults: defaults)
-        let filtered = CCDLook.allCases.filter { !hidden.contains($0.rawValue) }
-        return filtered.isEmpty ? CCDLook.allCases : filtered
+        let ordered = flagshipOrder
+        let filtered = ordered.filter { !hidden.contains($0.rawValue) }
+        return filtered.isEmpty ? ordered : filtered
     }
 }
 
@@ -40,9 +54,9 @@ struct LookSelector: View {
     }
 
     private var sections: [(category: CCDLook.Category, looks: [CCDLook])] {
-        let categories: [CCDLook.Category] = [.ccd, .studio, .film, .cinema, .instant]
+        let categories: [CCDLook.Category] = [.iconic, .ccd, .film, .studio, .cinema, .instant]
         return categories.compactMap { category in
-            let allInCategory = CCDLook.allCases.filter { $0.category == category }
+            let allInCategory = VisibleCameraStore.flagshipOrder.filter { $0.category == category }
             let looks = isManaging
                 ? allInCategory
                 : allInCategory.filter { !hiddenRawValues.contains($0.rawValue) || $0 == selection }
@@ -391,13 +405,22 @@ struct LookSelector: View {
                     .frame(height: compact ? 38 : 48)
                     .opacity(isManaging && !isVisible ? 0.35 : 1.0)
 
-                Text(look.personality)
-                    .pocketFont(compact ? 11 : 12.5, weight: .semibold)
-                    .foregroundStyle(
-                        isManaging
-                            ? (isVisible ? CameraTheme.ink : CameraTheme.muted)
-                            : (isSelected ? CameraTheme.accent : CameraTheme.ink)
-                    )
+                VStack(spacing: 2) {
+                    Text(look.personality)
+                        .pocketFont(compact ? 11 : 12.5, weight: .semibold)
+                        .foregroundStyle(
+                            isManaging
+                                ? (isVisible ? CameraTheme.ink : CameraTheme.muted)
+                                : (isSelected ? CameraTheme.accent : CameraTheme.ink)
+                        )
+                    if !compact {
+                        Text(look.sceneHint)
+                            .pocketFont(9.5, weight: .medium)
+                            .foregroundStyle(CameraTheme.muted.opacity(0.85))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                }
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
             }
@@ -815,6 +838,54 @@ private struct CompactCameraBodyGraphic: View {
                 glassTint: Color(red: 0.94, green: 0.58, blue: 0.26),
                 cornerRadius: 3.0, wideFlash: false, hasViewfinder: true,
                 hasGrip: true, hasSlideSeam: false, twoToneTop: true, lensCentered: true
+            )
+        case .leica:
+            BodyStyle(
+                bodyTop: Color(white: 0.14),
+                bodyMid: Color(white: 0.09),
+                bodyBottom: Color(white: 0.06),
+                rimColor: Color(red: 0.90, green: 0.18, blue: 0.18).opacity(0.75),
+                ringOuter: Color(white: 0.82),
+                ringInner: Color(white: 0.36),
+                glassTint: Color(red: 0.85, green: 0.22, blue: 0.22),
+                cornerRadius: 4.5, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: true, lensCentered: true
+            )
+        case .seagull:
+            BodyStyle(
+                bodyTop: Color(white: 0.22),
+                bodyMid: Color(white: 0.12),
+                bodyBottom: Color(white: 0.08),
+                rimColor: Color(red: 0.94, green: 0.78, blue: 0.44).opacity(0.55),
+                ringOuter: Color(white: 0.88),
+                ringInner: Color(white: 0.46),
+                glassTint: Color(red: 0.92, green: 0.76, blue: 0.42),
+                cornerRadius: 2.0, wideFlash: false, hasViewfinder: true,
+                hasGrip: false, hasSlideSeam: false, twoToneTop: true, lensCentered: true
+            )
+        case .pocket4:
+            BodyStyle(
+                bodyTop: Color(red: 0.16, green: 0.17, blue: 0.19),
+                bodyMid: Color(red: 0.11, green: 0.12, blue: 0.14),
+                bodyBottom: Color(red: 0.07, green: 0.08, blue: 0.10),
+                rimColor: Color(red: 0.38, green: 0.76, blue: 0.98).opacity(0.65),
+                ringOuter: Color(white: 0.74),
+                ringInner: Color(white: 0.34),
+                glassTint: Color(red: 0.34, green: 0.74, blue: 0.96),
+                cornerRadius: 6.0, wideFlash: false, hasViewfinder: false,
+                hasGrip: true, hasSlideSeam: false, twoToneTop: false, lensCentered: true
+            )
+        case .kodakGold:
+            BodyStyle(
+                bodyTop: Color(red: 0.92, green: 0.70, blue: 0.14),
+                bodyMid: Color(red: 0.16, green: 0.15, blue: 0.14),
+                bodyBottom: Color(red: 0.10, green: 0.09, blue: 0.09),
+                rimColor: Color(red: 0.98, green: 0.76, blue: 0.18).opacity(0.65),
+                ringOuter: Color(white: 0.84),
+                ringInner: Color(white: 0.40),
+                glassTint: Color(red: 0.98, green: 0.74, blue: 0.16),
+                cornerRadius: 4.5, wideFlash: true, hasViewfinder: true,
+                hasGrip: true, hasSlideSeam: false, twoToneTop: true, lensCentered: false
             )
         }
     }

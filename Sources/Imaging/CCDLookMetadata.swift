@@ -16,6 +16,10 @@ extension CCDLook {
         case .instant: "I1"
         case .kodak645: "K2"
         case .nostalgic: "F3"
+        case .leica: "L1"
+        case .seagull: "4A"
+        case .pocket4: "V4"
+        case .kodakGold: "K3"
         case .mono: "M1"
         }
     }
@@ -37,19 +41,23 @@ extension CCDLook {
         case .chrome: "W1"
         case .night: "F30"
         case .negative: "T3"
-        case .medium: "X2"
+        case .medium: "X2D"
         case .glow: "P3"
         case .compact: "G12"
         case .portrait: "5D"
         case .street: "GR3"
-        case .fujiNeg: "NC"
+        case .fujiNeg: "X100"
         case .fujiReala: "RA"
-        case .filmLook: "FL2"
-        case .cinema: "GR4"
+        case .filmLook: "S9"
+        case .cinema: "5219"
         case .instant: "600"
-        case .kodak645: "645"
-        case .nostalgic: "NN"
-        case .mono: "BW"
+        case .kodak645: "645D"
+        case .nostalgic: "GFX"
+        case .leica: "M11"
+        case .seagull: "4A"
+        case .pocket4: "PK4"
+        case .kodakGold: "G200"
+        case .mono: "GRD"
         }
     }
 
@@ -59,32 +67,70 @@ extension CCDLook {
     /// inside one strip card at 6.8 pt.
     var personality: LocalizedStringResource {
         switch self {
-        case .amber: "Warm Daily"
-        case .party: "Party Flash"
-        case .chrome: "Crisp Cool"
-        case .night: "Night Green"
-        case .negative: "Color Film"
-        case .medium: "Medium Tone"
-        case .glow: "Soft Glow"
-        case .compact: "Classic G12"
-        case .portrait: "Rosy Port"
-        case .street: "Street Neg"
-        case .fujiNeg: "Classic Neg"
-        case .fujiReala: "Reala Film"
-        case .filmLook: "Film Teal"
-        case .cinema: "Cine Green"
-        case .instant: "Instant 600"
-        case .kodak645: "Studio 645"
-        case .nostalgic: "Nostalgic"
+        case .amber: "A70 Warm"
+        case .party: "IX8 Flash"
+        case .chrome: "W1 Cool"
+        case .night: "F30 Night"
+        case .negative: "T3 Color"
+        case .medium: "X2D Natural"
+        case .glow: "P3 Mist"
+        case .compact: "G12 Snap"
+        case .portrait: "5D Portrait"
+        case .street: "GR3 Street"
+        case .fujiNeg: "X100 Neg"
+        case .fujiReala: "RA True"
+        case .filmLook: "S9 Cine"
+        case .cinema: "5219 Cine"
+        case .instant: "600 Instant"
+        case .kodak645: "645D Studio"
+        case .nostalgic: "GFX Amber"
+        case .leica: "M11 Classic"
+        case .seagull: "4A Twin"
+        case .pocket4: "Pocket 4"
+        case .kodakGold: "Gold 200"
 
-        case .mono: "Silver B&W"
+        case .mono: "GRD Mono"
         }
     }
 
-    /// A7 and A8 are the two free cameras: one warm, one harsh flash. The paid
-    /// tier sells the two recipes that need more compromise (soft day, sodium
-    /// night), so the free tier still covers the two screenshots people share.
-    var isFree: Bool { self == .amber }
+    /// Short scenario hint shown beneath each camera body in `LookSelector` so
+    /// users immediately know which calibrated body fits daylight, street,
+    /// portrait, or night-flash scenes.
+    var sceneHint: LocalizedStringResource {
+        switch self {
+        case .amber: "Daylight · Everyday"
+        case .party: "Night · Direct Flash"
+        case .chrome: "Daylight · Crisp Sky"
+        case .night: "Low Light · Neon"
+        case .negative: "Daylight · Classic Film"
+        case .medium: "Portrait · Soft Tone"
+        case .glow: "Backlight · Dreamy"
+        case .compact: "Everyday · Snapshot"
+        case .portrait: "Portrait · Warm Skin"
+        case .street: "Street · Urban"
+        case .fujiNeg: "Travel · Retro Color"
+        case .fujiReala: "Daylight · True Color"
+        case .filmLook: "Moody · Cool Film"
+        case .cinema: "Night · Cinema Green"
+        case .instant: "Casual · Instant Print"
+        case .kodak645: "Portrait · Medium Format"
+        case .nostalgic: "Golden Hour · Amber"
+        case .leica: "Street · Deep Rich"
+        case .seagull: "6×6 · Vintage Soft"
+        case .pocket4: "Vlog · Clean Skin"
+        case .kodakGold: "Sunny · Warm Film"
+        case .mono: "Street · High Contrast"
+        }
+    }
+
+    /// Five free starter cameras covering daily CCD, direct night flash, classic negative,
+    /// urban street negative, and sunny gold film so users can feel real camera fidelity before unlocking all 22 bodies.
+    var isFree: Bool {
+        switch self {
+        case .amber, .party, .fujiNeg, .street, .kodakGold: true
+        default: false
+        }
+    }
 
     /// SF Symbol used by the in-app camera guide. Kept next to the body list so a
     /// new camera automatically gets a row without editing the guide view.
@@ -107,6 +153,10 @@ extension CCDLook {
         case .instant: "photo.artframe"
         case .kodak645: "camera.metering.center.weighted"
         case .nostalgic: "sun.horizon.fill"
+        case .leica: "camera.aperture"
+        case .seagull: "square.grid.2x2"
+        case .pocket4: "video.badge.waveform"
+        case .kodakGold: "sun.and.horizon.fill"
         case .mono: "circle.lefthalf.filled"
         }
     }
@@ -126,6 +176,10 @@ extension CCDLook {
         case .instant: "INST"
         case .kodak645: "K645"
         case .nostalgic: "NNEG"
+        case .leica: "M11"
+        case .seagull: "TLR"
+        case .pocket4: "PK4"
+        case .kodakGold: "G200"
         case .mono: "MONO"
         }
     }
@@ -154,6 +208,10 @@ extension CCDLook {
         case .instant: "Vintage · Instant"
         case .kodak645: "Portrait · Medium"
         case .nostalgic: "Amber · Story"
+        case .leica: "Street · Classic"
+        case .seagull: "Vintage · 6×6"
+        case .pocket4: "Vlog · Portrait"
+        case .kodakGold: "Sunny · Travel"
 
         case .mono: "Street · Portrait"
         }
@@ -178,6 +236,10 @@ extension CCDLook {
         case .instant: String(localized: "INSTANT FILM")
         case .kodak645: String(localized: "MEDIUM CCD")
         case .nostalgic: String(localized: "NOSTALGIC NEG")
+        case .leica: String(localized: "CLASSIC M")
+        case .seagull: String(localized: "TWIN LENS 4A")
+        case .pocket4: String(localized: "POCKET 4 VLOG")
+        case .kodakGold: String(localized: "GOLD 200 FILM")
 
         case .mono: String(localized: "MONOCHROME")
         }
@@ -202,6 +264,10 @@ extension CCDLook {
         case .instant: "I1 INSTANT PROOF"
         case .kodak645: "K2 645 PROOF"
         case .nostalgic: "F3 NOSTALGIC PROOF"
+        case .leica: "L1 CLASSIC M PROOF"
+        case .seagull: "4A TWIN LENS PROOF"
+        case .pocket4: "PK4 POCKET PROOF"
+        case .kodakGold: "G200 GOLD PROOF"
 
         case .mono: "M1 SILVER PROOF"
         }
@@ -226,6 +292,10 @@ extension CCDLook {
         case .instant: .pink
         case .kodak645: .amber
         case .nostalgic: .copper
+        case .leica: .red
+        case .seagull: .amber
+        case .pocket4: .blue
+        case .kodakGold: .amber
 
         case .mono: .silver
         }
@@ -250,6 +320,10 @@ extension CCDLook {
         case .instant: "Lifted violet-blue blacks and creamy vintage instant-film fade"
         case .kodak645: "Medium-format CCD portrait back with creamy skin, deep blues and silky highlights"
         case .nostalgic: "Amber-lit medium-format negative with rich warmth and poetic shadow depth"
+        case .leica: "Deep obsidian blacks, oil-rich reds and blues, strong optical micro-contrast"
+        case .seagull: "Classic 6×6 twin-lens warmth with lifted matte shadows and vintage corner glow"
+        case .pocket4: "Luminous clean skin, crisp azure skies and smooth 1-inch gimbal cinema color"
+        case .kodakGold: "Golden-hour 200-speed color negative with sunny amber warmth and nostalgic film grain"
 
         case .mono: "Neutral black and white, gentle highlights, detailed shadows"
         }

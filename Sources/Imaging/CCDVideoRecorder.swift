@@ -8,7 +8,10 @@ import UIKit
 final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let writeQueue = DispatchQueue(label: "work.doublenine.pocketccd.video-writer", qos: .userInitiated)
-    private let ciContext = CCDLook.sharedRenderContext
+    private let audioQueue = DispatchQueue(label: "work.doublenine.pocketccd.audio-writer", qos: .userInitiated)
+    /// Dedicated CIContext so 1080P GPU rendering never contends with the live viewfinder context.
+    private let ciContext = ImagingColorPipeline.makeContext()
+    private static let rec709ColorSpace = CGColorSpace(name: CGColorSpace.itur_709) ?? ImagingColorPipeline.output
 
     private var writer: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
@@ -36,20 +39,20 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     ) throws -> URL {
         let width: Int
         let height: Int
-        let baseH = quality.targetHeight
+        let shortEdge = quality.targetHeight
         switch aspectRatio {
         case .square:
-            width = Self.even(baseH)
-            height = Self.even(baseH)
+            width = Self.even(shortEdge)
+            height = Self.even(shortEdge)
         case .fourFive:
-            width = Self.even(Int(round(Double(baseH) * 4.0 / 5.0)))
-            height = Self.even(baseH)
+            width = Self.even(shortEdge)
+            height = Self.even(Int(round(Double(shortEdge) * 5.0 / 4.0)))
         case .sixteenNine:
-            width = Self.even(Int(round(Double(baseH) * 9.0 / 16.0)))
-            height = Self.even(baseH)
+            width = Self.even(shortEdge)
+            height = Self.even(Int(round(Double(shortEdge) * 16.0 / 9.0)))
         case .fourThree:
-            width = Self.even(Int(round(Double(baseH) * 3.0 / 4.0)))
-            height = Self.even(baseH)
+            width = Self.even(shortEdge)
+            height = Self.even(Int(round(Double(shortEdge) * 4.0 / 3.0)))
         }
 
         let url = FileManager.default.temporaryDirectory
@@ -61,9 +64,17 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: quality.averageBitRate,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoExpectedSourceFrameRateKey: 30,
+                AVVideoMaxKeyFrameIntervalKey: 30,
+                AVVideoAllowFrameReorderingKey: false,
             ],
         ]
         let vInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
@@ -172,11 +183,15 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 frame = stamp.composited(over: frame)
             }
 
+            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+
             self.ciContext.render(
                 frame,
                 to: buffer,
                 bounds: CGRect(origin: .zero, size: target),
-                colorSpace: ImagingColorPipeline.output
+                colorSpace: Self.rec709ColorSpace
             )
             adaptor.append(buffer, withPresentationTime: timestamp)
         }
@@ -192,7 +207,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         let shouldWrite = lock.withLock { isRecordingFlag && sessionStarted }
         guard shouldWrite else { return }
         let boxed = UncheckedBox(value: sampleBuffer)
-        writeQueue.async { [weak self] in
+        audioQueue.async { [weak self] in
             guard let self else { return }
             let state = self.lock.withLock { (self.isRecordingFlag, self.sessionStarted, self.startTime, self.writer, self.audioInput) }
             guard state.0, state.1, let writer = state.3, let aInput = state.4,
@@ -226,15 +241,17 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         let boxedVideo = UncheckedBox(value: snapshot.1)
         let boxedAudio = UncheckedBox(value: snapshot.2)
         return await withCheckedContinuation { continuation in
-            writeQueue.async {
-                boxedVideo.value?.markAsFinished()
+            audioQueue.async {
                 boxedAudio.value?.markAsFinished()
-                boxedWriter.value.finishWriting {
-                    if boxedWriter.value.status == .completed {
-                        continuation.resume(returning: url)
-                    } else {
-                        try? FileManager.default.removeItem(at: url)
-                        continuation.resume(returning: nil)
+                self.writeQueue.async {
+                    boxedVideo.value?.markAsFinished()
+                    boxedWriter.value.finishWriting {
+                        if boxedWriter.value.status == .completed {
+                            continuation.resume(returning: url)
+                        } else {
+                            try? FileManager.default.removeItem(at: url)
+                            continuation.resume(returning: nil)
+                        }
                     }
                 }
             }

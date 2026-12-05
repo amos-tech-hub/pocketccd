@@ -5,16 +5,16 @@
    "width": 3840,
    "height": 1646,
    "mode": "RGB",
-   "sha256": "f72b2e66b8ebd37f14997f3abe624173a351bd94f637aee629b8f225ed552ca4",
-   "bytes": 4810298
+   "sha256": "5b1a25e33b5685ac8c4643d5c92e419e7c18b9259f8b1ed8a701a7f8ff5b0812",
+   "bytes": 5131934
   },
   {
    "path": "search-1920x1280.png",
    "width": 1920,
    "height": 1280,
    "mode": "RGB",
-   "sha256": "2d5334fdad72f62dd24018c39bff37dac47c00f438a85285917a33c29ad8b2eb",
-   "bytes": 2205131
+   "sha256": "44a3112e032b4a25488006d8c0a139295d0a4d569baa65662c7d1b74140d95eb",
+   "bytes": 2209881
   }
  ]
 }

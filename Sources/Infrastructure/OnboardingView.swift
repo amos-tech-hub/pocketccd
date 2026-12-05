@@ -226,7 +226,7 @@ struct PocketOnboardingView: View {
     private var cameraStyleStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(CCDLook.allCases) { look in
+                ForEach(VisibleCameraStore.flagshipOrder) { look in
                     HStack(spacing: 5) {
                         Circle()
                             .fill(CameraTheme.color(for: look.accent))
@@ -251,13 +251,13 @@ struct PocketOnboardingView: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("One photo,")
+            Text("Leave your camera,")
                 .pocketFont(32, weight: .bold)
                 .foregroundStyle(CameraTheme.ink)
-            Text("\(CCDLook.allCases.count) camera styles.")
+            Text("find your body.")
                 .pocketFont(32, weight: .bold)
                 .foregroundStyle(CameraTheme.accent)
-            Text("Not a filter. Pick from CCDs, medium format, film stocks, cinema moods and instant film — viewfinder, shutter and photo share one color.")
+            Text("\(CCDLook.allCases.count) classic camera bodies — one always fits your eye. Fast even on older iPhones, straight out of shutter.")
                 .pocketFont(13)
                 .foregroundStyle(CameraTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -267,12 +267,12 @@ struct PocketOnboardingView: View {
 
     private var factRow: some View {
         HStack(alignment: .top, spacing: 0) {
-            fact("\(CCDLook.allCases.count) bodies", detail: "CCD, film, cinema & instant")
+            fact("\(CCDLook.allCases.count) calibrated", detail: "24-patch ColorChecker")
             factDivider
             if PurchaseStore.shared.isFullUnlocked {
                 fact("Full unlocked", detail: "all pro bodies ready")
             } else if PurchaseStore.shared.hasCheckedEntitlements {
-                fact("\(FreeTrialAllowance.totalFreeShots) free shots", detail: "across all pro bodies")
+                fact("5 free bodies", detail: "unlimited JPEG")
             } else {
                 ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("Checking purchases"))
             }

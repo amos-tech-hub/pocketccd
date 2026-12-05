@@ -90,10 +90,13 @@ struct PocketRollView: View {
 
     private var isArchive: Bool { archive != nil }
     private var entries: [RollEntry] {
+        let raw: [RollEntry]
         if let archive {
-            return store.archives.first(where: { $0.id == archive.id })?.entries ?? []
+            raw = store.archives.first(where: { $0.id == archive.id })?.entries ?? []
+        } else {
+            raw = store.entries
         }
-        return store.entries
+        return raw.sorted { $0.createdAt > $1.createdAt }
     }
     private var displayTitle: String {
         if let title = archive?.title, !title.isEmpty { return title }

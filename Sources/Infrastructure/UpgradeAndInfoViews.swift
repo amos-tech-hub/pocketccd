@@ -11,7 +11,7 @@ struct UpgradeView: View {
     var initialLook: CCDLook? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var selectedLook: CCDLook
-    @State private var selectedPlan: PocketPlan = .yearly
+    @State private var selectedPlan: PocketPlan = .lifetime
     @State private var renderedSamples: [CCDLook: UIImage] = [:]
 
     private static let privacyURL = URL(string: "https://pocketccd.doublenine.work/privacy.html")!
@@ -21,8 +21,8 @@ struct UpgradeView: View {
         self.store = store
         self.source = source
         self.initialLook = initialLook
-        let defaultLook = initialLook ?? .party
-        _selectedLook = State(initialValue: defaultLook.isFree ? .party : defaultLook)
+        let defaultLook = initialLook ?? .leica
+        _selectedLook = State(initialValue: defaultLook.isFree ? .leica : defaultLook)
     }
 
     var body: some View {
@@ -86,7 +86,7 @@ struct UpgradeView: View {
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 0.75)
                             PocketLabeledRow(
                                 title: "Vintage Share Frames & Family Sharing",
-                                detail: "Polaroid, 35mm film strip & Digicam borders, full-res export, and Apple Family Sharing.",
+                                detail: "Instant, 35mm film strip & Digicam borders, full-res export, and Apple Family Sharing.",
                                 symbol: "photo.artframe",
                                 showsChevron: false
                             )
@@ -153,20 +153,20 @@ struct UpgradeView: View {
         let trialDays = store.isEligibleForYearlyFreeTrial ? store.yearlyFreeTrialDays : nil
         return HStack(spacing: 10) {
             planCard(
-                plan: .yearly,
-                badge: trialDays.map { "\($0)-DAY FREE TRIAL" } ?? "YEARLY PASS",
-                title: "YEARLY",
-                price: yearlyPriceLabel,
-                cadence: "/ year",
-                detail: trialDays.map { "\($0) days free, cancel anytime" } ?? "Cancel anytime in Apple Account"
-            )
-            planCard(
                 plan: .lifetime,
                 badge: "PAY ONCE",
                 title: "LIFETIME",
                 price: lifetimePriceLabel,
                 cadence: "one-time",
                 detail: "No subscription, forever"
+            )
+            planCard(
+                plan: .yearly,
+                badge: trialDays.map { "\($0)-DAY FREE TRIAL" } ?? "YEARLY PASS",
+                title: "YEARLY",
+                price: yearlyPriceLabel,
+                cadence: "/ year",
+                detail: trialDays.map { "\($0) days free, cancel anytime" } ?? "Cancel anytime in Apple Account"
             )
         }
     }
@@ -262,7 +262,9 @@ struct UpgradeView: View {
 
                 HStack(spacing: 12) {
                     Text(selectedPlan == .yearly
-                         ? String(localized: "3 DAYS FREE · THEN \(yearlyPriceLabel)/YR")
+                         ? (store.isEligibleForYearlyFreeTrial && store.yearlyFreeTrialDays != nil
+                            ? String(localized: "3 DAYS FREE · THEN \(yearlyPriceLabel)/YR")
+                            : String(localized: "Cancel anytime in Apple Account"))
                          : String(localized: "ONE-TIME · NO SUBSCRIPTION"))
                         .pocketFont(8, weight: .bold, design: .monospaced)
                         .tracking(0.9)
@@ -301,14 +303,15 @@ struct UpgradeView: View {
         .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
     }
 
-    private static let featuredPaywallLooks: [CCDLook] = [.amber, .compact, .medium, .street, .fujiNeg, .cinema, .instant, .mono]
+    private static let featuredPaywallLooks: [CCDLook] = [.leica, .medium, .pocket4, .filmLook, .seagull, .portrait, .instant, .mono]
 
     private func renderPaywallSamples() async {
         guard renderedSamples.isEmpty else { return }
         let base = UIImage(named: "PaywallSample") ?? UIImage(named: "OnboardingProof")
         guard let source = base else { return }
-        // Pre-render the active look plus 6 representative bodies first so the
-        // paywall opens smoothly without blocking on all 16 bodies at once.
+        let isConstrained = DeviceMemoryTier.isConstrainedMemory
+        // Pre-render the active look plus flagship locked bodies first so the
+        // paywall opens smoothly without blocking or spiking RAM on older iPhones.
         var initialLooks: [CCDLook] = [selectedLook]
         for look in Self.featuredPaywallLooks where !initialLooks.contains(look) {
             initialLooks.append(look)
@@ -317,7 +320,7 @@ struct UpgradeView: View {
 
         guard !Task.isCancelled else { return }
         let resizeTask = Task.detached(priority: .userInitiated) { () -> UIImage in
-            let maxSide: CGFloat = 540
+            let maxSide: CGFloat = isConstrained ? 400 : 540
             let scale = min(1, maxSide / max(source.size.width, source.size.height))
             let targetSize = CGSize(width: max(1, source.size.width * scale), height: max(1, source.size.height * scale))
             let format = UIGraphicsImageRendererFormat()
@@ -353,6 +356,10 @@ struct UpgradeView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             renderedSamples = firstBatch
         }
+
+        // On 3–4GB older iPhones, skip eager background rendering of all 14
+        // remaining bodies to keep memory headroom safe.
+        guard !isConstrained else { return }
 
         // Fill in the remaining previews gently at low priority so every card
         // stays interactive without delaying initial presentation.
@@ -633,6 +640,26 @@ private struct LookPreviewCard: View {
         case .nostalgic:
             LinearGradient(
                 colors: [Color(red: 0.96, green: 0.66, blue: 0.34), Color(red: 0.20, green: 0.14, blue: 0.12)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .leica:
+            LinearGradient(
+                colors: [Color(red: 0.86, green: 0.22, blue: 0.20), Color(red: 0.08, green: 0.08, blue: 0.10)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .seagull:
+            LinearGradient(
+                colors: [Color(red: 0.94, green: 0.80, blue: 0.50), Color(red: 0.22, green: 0.18, blue: 0.14)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .pocket4:
+            LinearGradient(
+                colors: [Color(red: 0.42, green: 0.78, blue: 0.98), Color(red: 0.12, green: 0.18, blue: 0.26)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        case .kodakGold:
+            LinearGradient(
+                colors: [Color(red: 0.98, green: 0.76, blue: 0.18), Color(red: 0.28, green: 0.16, blue: 0.06)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         case .mono:

@@ -2,6 +2,13 @@ import CoreImage
 import Metal
 import UIKit
 
+/// Hardware memory tier for older iOS 17+ iPhones (XR / XS / 11 / 12 with 3–4 GB RAM).
+/// Keeps preview resolution and 3D LUT cache bounded so switching across 21 bodies
+/// stays fluid without triggering jetsam/OOM crashes.
+enum DeviceMemoryTier {
+    static let isConstrainedMemory: Bool = ProcessInfo.processInfo.physicalMemory <= 4_500_000_000
+}
+
 /// One colour contract for preview, processing and exported stills. Keep
 /// intermediate calculations in linear half-float; quantize only for display.
 enum ImagingColorPipeline {
@@ -117,14 +124,18 @@ struct CaptureImagingConditions: Sendable {
     /// (bottom-left origin). Empty skips the spatial face mask completely so
     /// non-portrait frames and colour-card gates add zero filter nodes.
     let faceRects: [CGRect]
+    /// True when the source frame was decoded directly from Apple ProRAW DNG
+    /// (bypassing Apple's over-sharpening JPEG/HEIF ISP).
+    let isProRAW: Bool
 
     init(iso: Double? = nil, ev100: Double? = nil, allowsSceneWhiteBalance: Bool = true,
-         toneAnchor: SceneToneAnchor? = nil, faceRects: [CGRect] = []) {
+         toneAnchor: SceneToneAnchor? = nil, faceRects: [CGRect] = [], isProRAW: Bool = false) {
         self.iso = iso.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.ev100 = ev100.flatMap { $0.isFinite && $0 > -10 && $0 < 20 ? $0 : nil }
         self.allowsSceneWhiteBalance = allowsSceneWhiteBalance
         self.toneAnchor = toneAnchor
         self.faceRects = faceRects
+        self.isProRAW = isProRAW
     }
 
     /// Keeps a caller-supplied anchor (tests and the preview pipeline) and only
@@ -133,14 +144,16 @@ struct CaptureImagingConditions: Sendable {
         guard toneAnchor == nil, let anchor else { return self }
         return CaptureImagingConditions(iso: iso, ev100: ev100,
                                         allowsSceneWhiteBalance: allowsSceneWhiteBalance,
-                                        toneAnchor: anchor, faceRects: faceRects)
+                                        toneAnchor: anchor, faceRects: faceRects,
+                                        isProRAW: isProRAW)
     }
 
     func withFaceRects(_ rects: [CGRect]) -> CaptureImagingConditions {
         guard faceRects.isEmpty, !rects.isEmpty else { return self }
         return CaptureImagingConditions(iso: iso, ev100: ev100,
                                         allowsSceneWhiteBalance: allowsSceneWhiteBalance,
-                                        toneAnchor: toneAnchor, faceRects: rects)
+                                        toneAnchor: toneAnchor, faceRects: rects,
+                                        isProRAW: isProRAW)
     }
 
     private var noiseLevel: Double? {
@@ -528,6 +541,10 @@ enum DateStampRenderer {
         case .instant: UIColor(red: 0.94, green: 0.82, blue: 0.98, alpha: 0.94)
         case .kodak645: UIColor(red: 1.0, green: 0.78, blue: 0.34, alpha: 0.94)
         case .nostalgic: UIColor(red: 0.98, green: 0.64, blue: 0.32, alpha: 0.94)
+        case .leica: UIColor(red: 0.92, green: 0.24, blue: 0.22, alpha: 0.94)
+        case .seagull: UIColor(red: 0.96, green: 0.78, blue: 0.44, alpha: 0.94)
+        case .pocket4: UIColor(red: 0.95, green: 0.96, blue: 0.98, alpha: 0.94)
+        case .kodakGold: UIColor(red: 1.0, green: 0.78, blue: 0.22, alpha: 0.94)
         case .mono: UIColor(white: 0.94, alpha: 0.94)
         }
     }

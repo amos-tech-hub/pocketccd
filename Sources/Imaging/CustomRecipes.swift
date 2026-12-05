@@ -74,8 +74,8 @@ enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
 
     var averageBitRate: Int {
         switch self {
-        case .hd1080: 10_000_000
-        case .lofi480: 2_800_000
+        case .hd1080: 14_000_000
+        case .lofi480: 3_200_000
         }
     }
 }

@@ -1,167 +1,377 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "CFBundleDisplayName" : {
-      "comment" : "Bundle display name",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "comment": "Bundle display name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         }
       }
     },
-    "CFBundleName" : {
-      "comment" : "Bundle name",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+    "CFBundleName": {
+      "comment": "Bundle name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD"
           }
         }
       }
     },
-    "NSCameraUsageDescription" : {
-      "comment" : "Privacy - Camera Usage Description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD uses the camera to create nostalgic digital-camera photos."
+    "NSCameraUsageDescription": {
+      "comment": "Privacy - Camera Usage Description",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD uses the camera to create nostalgic digital-camera photos."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD 使用相机创作怀旧数码相机风格照片。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "PocketCCD 使用相机创作怀旧数码相机风格照片。"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD 使用相機創作懷舊數位相機風格照片。"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "PocketCCD 使用相機創作懷舊數位相機風格照片。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD nutzt die Kamera, um Fotos im Stil klassischer Kameras aufzunehmen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD utilise l’appareil photo pour créer des photos au rendu d’appareils classiques."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCDはクラシックカメラ風の写真を撮影するためにカメラを使用します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Pocket CCD usa a câmera para criar fotos com visual de câmeras clássicas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD usa la cámara para crear fotos con estética de cámaras clásicas."
           }
         }
       }
     },
-    "NSLocalNetworkUsageDescription" : {
-      "comment" : "Privacy - Local Network Usage Description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD uses the local network only when you choose paired capture with a nearby device."
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Privacy - Local Network Usage Description",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD uses the local network only when you choose paired capture with a nearby device."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "仅当你选择与附近设备配对拍摄时，PocketCCD 才会使用本地网络。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仅当你选择与附近设备配对拍摄时，PocketCCD 才会使用本地网络。"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "僅當你選擇與附近裝置配對拍攝時，PocketCCD 才會使用區域網路。"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "僅當你選擇與附近裝置配對拍攝時，PocketCCD 才會使用區域網路。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD nutzt das lokale Netzwerk nur, wenn du die gekoppelte Aufnahme mit einem Gerät in der Nähe wählst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD utilise le réseau local uniquement lorsque vous choisissez la capture jumelée avec un appareil à proximité."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCDは、近くのデバイスとのペア撮影を選択した場合のみローカルネットワークを使用します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Pocket CCD usa a rede local apenas quando você escolhe a captura pareada com um dispositivo próximo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD usa la red local solo cuando eliges la captura emparejada con un dispositivo cercano."
           }
         }
       }
     },
-    "NSLocationWhenInUseUsageDescription" : {
-      "comment" : "Privacy - Location When In Use Usage Description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD adds your location to new photos only when you turn on Location tag."
+    "NSLocationWhenInUseUsageDescription": {
+      "comment": "Privacy - Location When In Use Usage Description",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD adds your location to new photos only when you turn on Location tag."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "只有在打开「位置标记」时，PocketCCD 才会将位置写入新照片。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "只有在打开「位置标记」时，PocketCCD 才会将位置写入新照片。"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "只有在開啟「位置標記」時，PocketCCD 才會將位置寫入新照片。"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "只有在開啟「位置標記」時，PocketCCD 才會將位置寫入新照片。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD fügt neuen Fotos deinen Standort nur hinzu, wenn du das Standort-Tag aktivierst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD ajoute votre position aux nouvelles photos uniquement lorsque la balise de lieu est activée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCDは、位置情報タグをオンにした場合のみ新しい写真に位置情報を追加します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Pocket CCD adiciona sua localização às novas fotos apenas quando você ativa a tag de localização."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD añade tu ubicación a las fotos nuevas solo cuando activas la etiqueta de ubicación."
           }
         }
       }
     },
-    "NSMicrophoneUsageDescription" : {
-      "comment" : "Privacy - Microphone Usage Description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment."
+    "NSMicrophoneUsageDescription": {
+      "comment": "Privacy - Microphone Usage Description",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当你拍摄 CCD 视频或两秒 Pocket 瞬间时，Pocket CCD 会录制声音。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当你拍摄 CCD 视频或两秒 Pocket 瞬间时，Pocket CCD 会录制声音。"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "當你拍攝 CCD 影片或兩秒 Pocket 瞬間時，Pocket CCD 會錄製聲音。"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當你拍攝 CCD 影片或兩秒 Pocket 瞬間時，Pocket CCD 會錄製聲音。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD nimmt Ton auf, wenn du CCD-Videos oder einen 2-Sekunden-Pocket-Moment aufnimmst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD enregistre le son lorsque vous filmez une vidéo CCD ou un Pocket Moment de deux secondes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCDは、CCD動画または2秒間のPocketモーメントを撮影するときに音声を録音します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Pocket CCD grava áudio quando você grava vídeos CCD ou um Pocket Moment de dois segundos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD graba audio cuando grabas video CCD o un Pocket Moment de dos segundos."
           }
         }
       }
     },
-    "NSPhotoLibraryAddUsageDescription" : {
-      "comment" : "Privacy - Photo Library Additions Usage Description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD saves finished photos, rolls, and contact sheets to your library."
+    "NSPhotoLibraryAddUsageDescription": {
+      "comment": "Privacy - Photo Library Additions Usage Description",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD saves finished photos, rolls, and contact sheets to your library."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD 会将完成的照片、胶卷和缩略样张保存到你的照片库。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "PocketCCD 会将完成的照片、胶卷和缩略样张保存到你的照片库。"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PocketCCD 會將完成的照片、相簿與接觸印樣儲存到你的照片圖庫。"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "PocketCCD 會將完成的照片、相簿與接觸印樣儲存到你的照片圖庫。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD speichert fertige Fotos, Filmrollen und Kontaktbögen in deiner Mediathek."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD enregistre vos photos, pellicules et planches-contacts dans votre photothèque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCDは、撮影した写真、フィルムロール、コンタクトシートを写真ライブラリに保存します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Pocket CCD salva fotos finalizadas, rolos e folhas de contato na sua biblioteca."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket CCD guarda las fotos terminadas, carretes y hojas de contacto en tu fototeca."
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

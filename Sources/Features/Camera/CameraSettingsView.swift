@@ -277,6 +277,36 @@ struct CameraSettingsView: View {
                     }
                     PocketFootnote("Like a negative, every shot keeps the camera’s untouched file. Re-develop it with another camera later, or re-run a new tuning on old photos. Files stay on this iPhone.")
                     SettingsGroup("SHOOTING", symbol: "camera.fill") {
+                        Button {
+                            if let url = URL(string: "shortcuts://") {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "bolt.circle")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(CameraTheme.accent)
+                                    .frame(width: 24)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Action Button & Lock Screen")
+                                        .pocketFont(14.5, weight: .medium)
+                                        .foregroundStyle(CameraTheme.ink)
+                                    Text("Bind Pocket CCD to Action Button, Control Center, or Siri via Shortcuts.")
+                                        .pocketFont(11.5)
+                                        .foregroundStyle(CameraTheme.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(CameraTheme.muted)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        SettingsDivider()
                         NavigationLink {
                             CreativeCaptureSettingsView(
                                 gestureShutterEnabled: $gestureShutterEnabled,

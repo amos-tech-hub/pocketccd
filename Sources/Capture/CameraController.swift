@@ -78,17 +78,19 @@ struct PhotoFrameMetadata: Sendable, Codable, Equatable {
     let exif: Data?
     let tiff: Data?
     let gps: Data?
+    let isProRAW: Bool?
 
     var imagingConditions: CaptureImagingConditions {
         guard let exif,
               let values = (try? PropertyListSerialization.propertyList(from: exif, format: nil)) as? [String: Any]
-        else { return .init() }
+        else { return .init(isProRAW: isProRAW == true) }
         let iso = (values[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         let manualWhiteBalance = (values[kCGImagePropertyExifWhiteBalance as String] as? NSNumber)?.intValue == 1
         let brightness = (values[kCGImagePropertyExifBrightnessValue as String] as? NSNumber)?.doubleValue
         return CaptureImagingConditions(iso: iso,
                                         ev100: brightness ?? Self.exposureEV100(values),
-                                        allowsSceneWhiteBalance: !manualWhiteBalance)
+                                        allowsSceneWhiteBalance: !manualWhiteBalance,
+                                        isProRAW: isProRAW == true)
     }
 
     /// EV at ISO 100 from the exposure triangle, for frames whose EXIF has no
@@ -103,7 +105,7 @@ struct PhotoFrameMetadata: Sendable, Codable, Equatable {
     }
 
 
-    init(_ properties: [String: Any]) {
+    init(_ properties: [String: Any], isProRAW: Bool = false) {
         func encode(_ key: CFString) -> Data? {
             guard let dictionary = properties[key as String] as? [String: Any] else { return nil }
             return try? PropertyListSerialization.data(fromPropertyList: dictionary, format: .binary, options: 0)
@@ -111,6 +113,7 @@ struct PhotoFrameMetadata: Sendable, Codable, Equatable {
         exif = encode(kCGImagePropertyExifDictionary)
         tiff = encode(kCGImagePropertyTIFFDictionary)
         gps = encode(kCGImagePropertyGPSDictionary)
+        self.isProRAW = isProRAW ? true : nil
     }
 }
 
@@ -315,9 +318,7 @@ final class CameraController: NSObject {
                 // to happen at capture time or highlights are unrecoverable.
                 photoOutput.maxPhotoQualityPrioritization = .quality
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
-                if supportsProRAW {
-                    photoOutput.isAppleProRAWEnabled = true
-                }
+                photoOutput.isAppleProRAWEnabled = supportsProRAW
                 Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 if photoOutput.isResponsiveCaptureSupported {
                     photoOutput.isResponsiveCaptureEnabled = true
@@ -438,21 +439,31 @@ final class CameraController: NSObject {
         // callback; fail fast instead of locking the shutter forever.
         guard await isSessionRunning() else { throw CameraIssue.captureFailed }
 
+        let resolvedFlashMode: AVCaptureDevice.FlashMode = (cameraPosition == .back && activeInput?.device.hasFlash == true)
+            ? (overrideFlashMode ?? flashMode)
+            : .off
+        let expectsFlash = resolvedFlashMode == .on
+            || (resolvedFlashMode == .auto && photoOutput.isFlashScene)
+        // Apple ProRAW is incompatible with `.speed` prioritization (used to
+        // preserve manual ISO/shutter and crisp hardware flash sync); fall back
+        // to processed capture in those modes instead of failing or hanging.
+        let useProRAW = isProRAWActive
+            && !proModeEnabled
+            && !expectsFlash
+            && photoOutput.isAppleProRAWEnabled
         let settings: AVCapturePhotoSettings
-        if isProRAWActive, photoOutput.isAppleProRAWEnabled,
+        if useProRAW,
            let rawFormat = photoOutput.availableRawPhotoPixelFormatTypes.first(where: { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
             settings = AVCapturePhotoSettings(rawPixelFormatType: rawFormat)
         } else {
             settings = AVCapturePhotoSettings()
         }
         if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
-            settings.flashMode = overrideFlashMode ?? flashMode
+            settings.flashMode = resolvedFlashMode
         }
-        let expectsFlash = settings.flashMode == .on
-            || (settings.flashMode == .auto && photoOutput.isFlashScene)
         settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
                                                                          hardwareFlash: expectsFlash,
-                                                                         fastCapture: true)
+                                                                         fastCapture: !useProRAW)
 
         var flashLimitApplied = false
         var requestedMaxSeconds: Double? = nil
@@ -717,7 +728,7 @@ final class CameraController: NSObject {
     func switchCamera() async {
         let newPosition: AVCaptureDevice.Position = cameraPosition == .back ? .front : .back
         let result: AVCaptureDeviceInput? = await withCheckedContinuation { continuation in
-            sessionQueue.async { [session] in
+            sessionQueue.async { [weak self, session, photoOutput] in
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera,
                                                             for: .video,
                                                             position: newPosition),
@@ -742,6 +753,9 @@ final class CameraController: NSObject {
                     return
                 }
                 session.addInput(newInput)
+                let supportsProRAW = photoOutput.isAppleProRAWSupported
+                photoOutput.isAppleProRAWEnabled = supportsProRAW
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1067,7 +1081,7 @@ final class CameraController: NSObject {
             location: location, exifData: exifData, tiffData: tiffData,
             sourceGpsData: sourceGpsData
         )
-        for (type, quality) in [(UTType.heic, 0.92), (UTType.jpeg, 0.95)] {
+        for (type, quality) in [(UTType.jpeg, 0.95), (UTType.heic, 0.92)] {
             let buffer = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(
                 buffer, type.identifier as CFString, 1, nil
@@ -1465,7 +1479,7 @@ final class CameraController: NSObject {
         position: AVCaptureDevice.Position
     ) async -> AVCaptureDeviceInput? {
         await withCheckedContinuation { continuation in
-            sessionQueue.async { [session] in
+            sessionQueue.async { [weak self, session, photoOutput] in
                 guard let device,
                       let newInput = try? AVCaptureDeviceInput(device: device) else {
                     continuation.resume(returning: nil)
@@ -1484,6 +1498,9 @@ final class CameraController: NSObject {
                     return
                 }
                 session.addInput(newInput)
+                let supportsProRAW = photoOutput.isAppleProRAWSupported
+                photoOutput.isAppleProRAWEnabled = supportsProRAW
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1519,15 +1536,21 @@ final class CameraController: NSObject {
         formatMax >= target ? target : nil
     }
 
-    /// Decodes Apple ProRAW DNG without Apple's heavy local tone mapping and
-    /// over-sharpening so the CCD look starts from a clean, natural sensor frame.
+    /// Decodes Apple ProRAW DNG while retaining Apple's local tone map and full
+    /// 16-bit extended-linear dynamic range so highlight headroom (>1.0) and
+    /// smooth shadow gradations flow losslessly into `CCDLook.render()`.
     nonisolated private static func decodedProRAW(from data: Data) -> UIImage? {
         guard let rawFilter = CIRAWFilter(imageData: data, identifierHint: nil) else { return nil }
-        rawFilter.sharpnessAmount = 0
-        rawFilter.luminanceNoiseReductionAmount = 0.12
-        rawFilter.localToneMapAmount = 0
+        rawFilter.sharpnessAmount = 0.35
+        rawFilter.luminanceNoiseReductionAmount = 0.06
+        rawFilter.localToneMapAmount = 0.85
         guard let output = rawFilter.outputImage,
-              let cg = ImagingColorPipeline.displayImage(output, using: captureContext) else {
+              let cg = captureContext.createCGImage(
+                  output,
+                  from: output.extent,
+                  format: .RGBAh,
+                  colorSpace: ImagingColorPipeline.working
+              ) else {
             return nil
         }
         return UIImage(cgImage: cg, scale: 1, orientation: .up)
@@ -1848,7 +1871,7 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
         let captured = (decoded ?? encoded.flatMap { UIImage(data: $0)?.withOrientationBakedIn() }).map {
-            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
+            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: rawDecoded != nil))
         }
         #if DEBUG
         // The look gates on scene EV; printing it here is the cheapest way to
@@ -2021,6 +2044,10 @@ final class ShutterSoundPlayer {
         case .instant: (frequency, duration, decay) = (142, 0.145, 24)
         case .kodak645: (frequency, duration, decay) = (168, 0.096, 40)
         case .nostalgic: (frequency, duration, decay) = (212, 0.094, 38)
+        case .leica: (frequency, duration, decay) = (152, 0.068, 52)
+        case .seagull: (frequency, duration, decay) = (184, 0.112, 34)
+        case .pocket4: (frequency, duration, decay) = (320, 0.052, 62)
+        case .kodakGold: (frequency, duration, decay) = (224, 0.092, 38)
         case .mono: (frequency, duration, decay) = (246, 0.085, 42)
         }
         let sampleRate = format.sampleRate
@@ -2066,7 +2093,7 @@ extension CameraController {
             UIColor.white.withAlphaComponent(0.82).setFill()
             context.fill(CGRect(x: 90, y: 90, width: 260, height: 260))
         }
-        let data = image.jpegData(compressionQuality: 0.9) ?? Data()
+        let data = image.jpegData(compressionQuality: 0.95) ?? Data()
         return CapturedPhoto(image: image, originalData: data, metadata: PhotoFrameMetadata([:]))
     }
 }

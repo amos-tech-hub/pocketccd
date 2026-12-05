@@ -35,6 +35,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     case kodak645 = "POCKET K2"
     /// Medium-format nostalgic negative: warm amber highlights with restrained tonal depth.
     case nostalgic = "POCKET F3"
+    /// Iconic German rangefinder look: deep obsidian blacks, velvety reds & blues, strong optical micro-contrast.
+    case leica = "POCKET L1"
+    /// Classic 6×6 twin-lens reflex look: lifted warm matte shadows, creamy vintage highlights, soft corner falloff.
+    case seagull = "POCKET 4A"
+    /// 1-inch pocket gimbal cinema look: luminous clean skin, crisp azure skies, smooth dynamic range & near-zero grain.
+    case pocket4 = "POCKET V4"
+    /// Classic consumer 200-speed color negative: golden-amber sunlight, warm nostalgic skin, organic film grain.
+    case kodakGold = "POCKET K3"
 
     static var sharedRenderContext: CIContext { ImagingColorPipeline.sharedContext }
     static var renderContext: CIContext { ImagingColorPipeline.sharedContext }
@@ -125,7 +133,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         colorAnchor: CaptureColorAnchor? = nil,
         consistencyStrength: CGFloat = 0,
         balanceGain: Double? = nil,
-        conditions: CaptureImagingConditions = .init()
+        conditions: CaptureImagingConditions = .init(),
+        effects: RenderEffects = .all
     ) -> CIImage {
         // Both capture-only inputs are passed in: the flash falloff and the
         // roll colour anchor. Leaving them out made a night-flash frame look
@@ -145,6 +154,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 sensorSeed: sensor.seed,
                 flashed: flashStrength > 0.5,
                 balanceGain: balanceGain,
+                effects: effects,
                 conditions: previewConditions
             ),
             flashed: flashStrength > 0.5,
@@ -185,6 +195,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         static let grain = Self(rawValue: 1 << 12)
         static let all: Self = [.redGuard, .bloom, .halation, .diffusion, .shoulder, .temperature,
                                 .saturation, .brightness, .lumaContrast, .toneCurve, .flashFalloff, .denoise, .grain]
+        /// Real-time 1080P 30fps video path: keeps 100% of the calibrated 3D LUT,
+        /// white balance, tone curve, highlight shoulder, and organic grain while
+        /// skipping heavy still-only multi-pass convolutions (bilateral denoise,
+        /// halation, diffusion) that stall 30fps GPU frame budgets.
+        static let videoFast: Self = [.redGuard, .bloom, .shoulder, .temperature,
+                                      .saturation, .brightness, .lumaContrast, .toneCurve, .grain]
     }
 
     #if DEBUG
@@ -473,14 +489,24 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // and then added conspicuous edge sharpening. Keeping both stages is
         // more convincing than placing film grain over a modern clean image.
         let diffused = effects.contains(.diffusion) ? diffusionGlow(glow, pitch: pitch, scale: glowScale) : glow
-        let denoised = effects.contains(.denoise) ? diffused
+        // ProRAW frames bypass Apple's over-sharpening JPEG/HEIF ISP and already
+        // undergo gentle RAW demosaic denoising, so skip the extra bilateral blur
+        // pass that exists solely to melt away ISP digital oversharpening.
+        let denoised = (effects.contains(.denoise) && !conditions.isProRAW) ? diffused
             .applyingFilter("CINoiseReduction", parameters: [
                 "inputNoiseLevel": (self == .night ? Self.nightNoiseReduction(iso: conditions.iso) : noiseReduction) * conditions.denoiseScale,
                 "inputSharpness": noiseReductionSharpness * conditions.sharpeningScale
             ]) : diffused
-        let sharpened = denoised.applyingFilter("CISharpenLuminance", parameters: [
-            kCIInputSharpnessKey: sharpening * conditions.sharpeningScale
-        ])
+        let effectiveSharpening = conditions.isProRAW ? max(sharpening, 0.14) : sharpening
+        // Optical micro-contrast via gentle medium-radius unsharp mask gives 3D
+        // lens bite without the harsh 1-px white halos of digital sharpeners.
+        let microContrastIntensity = conditions.isProRAW ? 0.22 : (0.10 + effectiveSharpening * 0.8)
+        let sharpened = microContrastIntensity > 0.01
+            ? denoised.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: max(1.0, 2.2 * pitch),
+                kCIInputIntensityKey: microContrastIntensity * conditions.sharpeningScale
+            ]).cropped(to: extent)
+            : denoised
 
         // Organic silver-halide film grain blended symmetrically in perceptual sRGB
         // via SoftLight (0.5 = identity). Unlike additive linear noise, SoftLight
@@ -680,6 +706,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         switch self { case .amber: 0.28; case .party: 0.36; case .chrome: 0.28; case .night: 0.30
         case .negative: 0.28
         case .medium: 0.22
+        case .leica: 0.34
+        case .seagull: 0.38
+        case .pocket4: 0.14
+        case .kodakGold: 0.26
         case .glow: 0.16
         case .compact, .portrait, .fujiReala, .kodak645: 0.22
         case .street, .fujiNeg, .filmLook, .cinema, .nostalgic: 0.28
@@ -697,28 +727,36 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// Zero artificial post-ISP sharpening on film/portrait bodies to eliminate
     /// harsh Apple Deep Fusion skin-pore crispness; retain subtle bite on C1 and M1.
     private var sharpening: Double {
-        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.10; case .night: 0.0
-        case .negative: 0.0
-        case .medium: 0.04
+        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.14; case .night: 0.0
+        case .negative: 0.02
+        case .medium: 0.14
         case .glow: 0.0
-        case .compact: 0.05
-        case .street, .fujiReala, .kodak645: 0.04
-        case .portrait, .fujiNeg, .filmLook, .cinema, .instant, .nostalgic: 0.0
-        case .mono: 0.08
+        case .compact: 0.08
+        case .street: 0.16
+        case .fujiReala: 0.08
+        case .kodak645: 0.12
+        case .portrait, .fujiNeg, .filmLook, .cinema, .instant, .nostalgic, .kodakGold: 0.03
+        case .leica: 0.18
+        case .seagull: 0.0
+        case .pocket4: 0.04
+        case .mono: 0.16
         }
     }
 
-    /// Edge-preserving bilateral softening melts away Apple ISP digital pore
-    /// sharpening while keeping eyes, hair, and structural edges crisp.
+    /// Light edge-preserving bilateral softening tames Apple ISP digital
+    /// oversharpening without smearing natural skin pores, hair, or foliage.
     private var noiseReduction: Double {
-        switch self { case .amber: 0.032; case .party: 0.024; case .chrome: 0.014; case .night: 0.038
-        case .negative: 0.024
-        case .medium: 0.018
-        case .glow: 0.022
-        case .compact, .street, .fujiReala, .filmLook, .kodak645: 0.018
-        case .portrait, .fujiNeg, .cinema, .nostalgic: 0.022
-        case .instant: 0.028
-        case .mono: 0.018
+        switch self { case .amber: 0.018; case .party: 0.014; case .chrome: 0.010; case .night: 0.022
+        case .negative: 0.014
+        case .medium: 0.012
+        case .glow: 0.014
+        case .compact, .street, .fujiReala, .filmLook, .kodak645: 0.012
+        case .portrait, .fujiNeg, .cinema, .nostalgic, .kodakGold: 0.014
+        case .instant: 0.018
+        case .leica: 0.010
+        case .seagull: 0.018
+        case .pocket4: 0.016
+        case .mono: 0.012
         }
     }
 
@@ -757,13 +795,16 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     private var noiseReductionSharpness: Double {
-        switch self { case .amber: 0.0; case .party: 0.0; case .chrome: 0.04; case .night: 0.0
-        case .negative: 0.0
-        case .medium: 0.03
-        case .glow: 0.0
-        case .compact, .street, .fujiReala, .kodak645: 0.03
-        case .portrait, .fujiNeg, .filmLook, .cinema, .instant, .nostalgic: 0.0
-        case .mono: 0.04
+        switch self { case .amber: 0.28; case .party: 0.28; case .chrome: 0.34; case .night: 0.24
+        case .negative: 0.30
+        case .medium: 0.34
+        case .glow: 0.26
+        case .compact, .street, .fujiReala, .kodak645: 0.34
+        case .portrait, .fujiNeg, .filmLook, .cinema, .instant, .nostalgic, .kodakGold: 0.28
+        case .leica: 0.38
+        case .seagull: 0.22
+        case .pocket4: 0.26
+        case .mono: 0.36
         }
     }
 
@@ -772,7 +813,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .negative: 0.88
         case .medium: 0.92
         case .glow: 0.85
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0.90
+        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0.90
         case .mono: 1
         }
     }
@@ -782,7 +823,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .negative: 0.94
         case .medium: 0.88
         case .glow: 0.85
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0.88
+        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0.88
         case .mono: 1
         }
     }
@@ -792,7 +833,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .negative: 1.15
         case .medium: 0.96
         case .glow: 0.90
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0.96
+        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0.96
         case .mono: 1
         }
     }
@@ -800,7 +841,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var banding: CGFloat {
         switch self { case .amber: 0.012; case .party: 0.014; case .chrome: 0.008; case .night: 0.026
         case .negative: 0.005
-        case .medium, .glow, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0
+        case .medium, .glow, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0
         }
     }
 
@@ -811,16 +852,28 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .chrome: (0.2, 0.55, 0.9)
         case .night: (0.15, 0.78, 0.42)
         case .negative: (0.18, 0.72, 0.65)
-        case .medium, .glow, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: (0, 0, 0)
+        case .medium, .glow, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: (0, 0, 0)
         }
     }
 
     var saturation: Double {
         switch self { case .amber: 1.28; case .party: 1.36; case .chrome: 1.18; case .night: 1.18
-        case .negative: 1.24
-        case .medium: 1.0
+        case .negative: 1.32
+        case .medium: 1.16
         case .glow: 1.14
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 1.0
+        case .compact, .portrait: 1.12
+        case .cinema: 1.10
+        case .instant: 1.04
+        case .kodak645: 1.18
+        case .street: 1.18
+        case .fujiNeg: 1.24
+        case .fujiReala: 1.22
+        case .filmLook: 1.16
+        case .nostalgic: 1.26
+        case .leica: 1.24
+        case .seagull: 0.88
+        case .pocket4: 1.18
+        case .kodakGold: 1.26
         case .mono: 0
         }
     }
@@ -836,10 +889,22 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var lumaContrast: Double? {
         switch self {
         case .night: 1.04
-        case .negative: 1.03
+        case .negative: 1.12
+        case .medium: 1.12
         case .glow: 1.03
-        case .compact: 1.04
-        case .amber, .party, .chrome, .mono, .medium, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: nil
+        case .compact: 1.08
+        case .kodak645: 1.12
+        case .street: 1.20
+        case .fujiNeg: 1.14
+        case .fujiReala: 1.12
+        case .filmLook: 1.14
+        case .nostalgic: 1.12
+        case .leica: 1.15
+        case .seagull: 0.94
+        case .pocket4: 1.06
+        case .kodakGold: 1.12
+        case .mono: 1.26
+        case .amber, .party, .chrome, .portrait, .cinema, .instant: nil
         }
     }
 
@@ -851,22 +916,47 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// chroma-gated 3D cubes supply rich film skin & color character.
     private func temperature(flashed: Bool) -> CGFloat {
         switch self {
-        case .amber: flashed ? 6250 : 6150
+        case .amber: flashed ? 6150 : 5000
         case .party: flashed ? 6400 : 6250
-        case .chrome: 6500
+        case .chrome: 6850
         case .night: 6750
-        case .negative: 6550
+        case .negative: 6220
+        case .medium: 6620
         case .glow: 6650
-        case .medium, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 6500
+        case .compact: 6420
+        case .portrait: 6320
+        case .cinema: 6900
+        case .street: 6880
+        case .fujiNeg: 6250
+        case .fujiReala: 6680
+        case .filmLook: 7150
+        case .nostalgic: 5850
+        case .leica: 6350
+        case .seagull: 5780
+        case .pocket4: 6780
+        case .kodakGold: 5750
+        case .mono, .instant, .kodak645: 6500
         }
     }
 
     private var tint: CGFloat {
         // In Core Image CITemperatureAndTint: positive = green, negative = magenta.
         switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 3
-        case .negative: 1
+        case .negative: 2
+        case .medium: -2
         case .glow: -2
-        case .medium, .mono, .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0
+        case .street: 2
+        case .fujiNeg: 4
+        case .fujiReala: 2
+        case .filmLook: 4
+        case .nostalgic: -3
+        case .leica: -2
+        case .seagull: 4
+        case .pocket4: -5
+        case .kodakGold: 2
+        case .portrait: -3
+        case .cinema: 3
+        case .mono, .compact, .instant, .kodak645: 0
         }
     }
 
@@ -874,27 +964,43 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// ratio without blacking out night skies).
     private var vignette: Double {
         switch self { case .amber: 0.26; case .party: 0.36; case .chrome: 0.24; case .night: 0.28
-        case .negative: 0.30
-        case .medium: 0.22
+        case .negative: 0.36
+        case .medium: 0.17
         case .glow: 0.16
-        case .compact, .portrait, .fujiReala, .kodak645: 0.20
-        case .street, .fujiNeg, .filmLook, .cinema, .nostalgic: 0.26
-        case .instant: 0.32
-        case .mono: 0.34
+        case .compact, .portrait, .kodak645: 0.20
+        case .fujiReala: 0.26
+        case .street: 0.50
+        case .fujiNeg: 0.40
+        case .nostalgic: 0.38
+        case .filmLook: 0.38
+        case .cinema: 0.32
+        case .instant: 0.34
+        case .leica: 0.52
+        case .seagull: 0.56
+        case .pocket4: 0.04
+        case .kodakGold: 0.36
+        case .mono: 0.50
         }
     }
 
     private var bloomIntensity: Double {
         switch self { case .amber: 0.13; case .party: 0.18; case .chrome: 0.09; case .night: 0.16
-        case .negative: 0.14
-        case .medium: 0.08
+        case .negative: 0.16
+        case .medium: 0.09
         case .glow: 0.18
         case .compact: 0.10
-        case .portrait: 0.12
-        case .street, .fujiReala, .kodak645: 0.08
-        case .fujiNeg, .filmLook, .cinema, .nostalgic: 0.11
-        case .instant: 0.14
-        case .mono: 0.05
+        case .portrait: 0.16
+        case .street: 0.10
+        case .fujiReala, .kodak645: 0.10
+        case .fujiNeg: 0.14
+        case .nostalgic: 0.22
+        case .filmLook, .cinema: 0.14
+        case .instant: 0.16
+        case .leica: 0.06
+        case .seagull: 0.24
+        case .pocket4: 0.16
+        case .kodakGold: 0.18
+        case .mono: 0.06
         }
     }
 
@@ -903,9 +1009,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .negative: 6
         case .medium: 4
         case .glow: 7
-        case .compact, .street, .fujiReala, .kodak645: 4
-        case .portrait, .fujiNeg, .filmLook, .cinema, .nostalgic: 5
-        case .instant: 6
+        case .compact, .street, .fujiReala, .kodak645, .leica: 4
+        case .portrait, .fujiNeg, .filmLook, .cinema, .nostalgic, .pocket4, .kodakGold: 5
+        case .instant, .seagull: 6
         case .mono: 3
         }
     }
@@ -922,12 +1028,21 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// spatial effect, so it stays out of the tone LUT.
     private var halationIntensity: Double {
         switch self { case .amber: 0.14; case .party: 0.32; case .chrome: 0.08; case .night: 0.30
-        case .negative: 0.20
+        case .negative: 0.30
         case .medium: 0.06
         case .glow: 0.05
-        case .compact, .portrait, .fujiReala, .kodak645: 0.06
-        case .street, .filmLook: 0.08
-        case .fujiNeg, .cinema, .instant, .nostalgic: 0.12
+        case .compact, .portrait, .kodak645: 0.06
+        case .fujiReala: 0.14
+        case .street: 0.16
+        case .filmLook: 0.18
+        case .fujiNeg: 0.24
+        case .cinema: 0.32
+        case .instant: 0.16
+        case .nostalgic: 0.34
+        case .leica: 0.05
+        case .seagull: 0.24
+        case .pocket4: 0.04
+        case .kodakGold: 0.30
         case .mono: 0
         }
     }
@@ -938,12 +1053,16 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var diffusionStrength: Double {
         // C1 is the cold sharp body; a mist filter contradicts it. It gets none.
         switch self { case .amber: 0.14; case .party: 0.14; case .chrome: 0; case .night: 0.10
-        case .negative: 0.17
+        case .negative: 0.18
         case .medium: 0.06
         case .glow: 0.22
         case .compact, .street, .fujiReala, .kodak645: 0.06
-        case .portrait, .instant: 0.14
-        case .fujiNeg, .filmLook, .cinema, .nostalgic: 0.10
+        case .portrait: 0.16
+        case .instant: 0.14
+        case .fujiNeg, .filmLook, .cinema, .nostalgic, .kodakGold: 0.12
+        case .leica: 0.04
+        case .seagull: 0.28
+        case .pocket4: 0.18
         case .mono: 0
         }
     }
@@ -973,20 +1092,24 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// sRGB SoftLight so dark clothes and bright skies stay clean).
     private var grain: CGFloat {
         switch self { case .amber: 0.032; case .party: 0.042; case .chrome: 0.028; case .night: 0.062
-        case .negative: 0.036
-        case .medium: 0.018
+        case .negative: 0.046
+        case .medium: 0.014
         case .glow: 0.012
         case .compact: 0.024
         case .portrait: 0.018
-        case .street: 0.032
-        case .fujiNeg: 0.034
-        case .fujiReala: 0.022
-        case .filmLook: 0.026
-        case .cinema: 0.030
-        case .instant: 0.038
+        case .street: 0.046
+        case .fujiNeg: 0.048
+        case .fujiReala: 0.030
+        case .filmLook: 0.032
+        case .cinema: 0.034
+        case .instant: 0.042
         case .kodak645: 0.018
-        case .nostalgic: 0.028
-        case .mono: 0.060
+        case .nostalgic: 0.044
+        case .leica: 0.014
+        case .seagull: 0.055
+        case .pocket4: 0.0
+        case .kodakGold: 0.048
+        case .mono: 0.072
         }
     }
 
@@ -995,18 +1118,23 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     }
 
     var whiteClamp: CGFloat {
-        switch self { case .chrome: 0.94; default: 0.968 }
+        switch self { case .chrome: 0.94; case .fujiNeg: 0.955; default: 0.968 }
     }
 
     /// Film density exposure offsets: gentle sculptural density that preserves
     /// night-sky detail and specular sparkle (no 1.5-stop dark crush).
     var exposureEV: Double {
-        switch self { case .amber: 0.0; case .party: -0.06; case .chrome: -0.04; case .night: -0.04
+        switch self { case .amber: -0.18; case .party: -0.06; case .chrome: -0.04; case .night: -0.04
         case .negative: -0.04
         case .medium: 0.0
         case .glow: 0.05
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic: 0.0
-        case .mono: -0.08
+        case .compact, .portrait, .fujiNeg, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .kodakGold: 0.0
+        case .fujiReala: 0.06
+        case .street: -0.08
+        case .leica: -0.08
+        case .seagull: 0.04
+        case .pocket4: 0.10
+        case .mono: -0.10
         }
     }
 

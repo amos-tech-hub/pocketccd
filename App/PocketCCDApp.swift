@@ -125,14 +125,12 @@ struct PocketCCDApp: App {
     }
 
     private func showOnboardingOfferIfNeeded() {
-        guard didFinishOnboardingThisLaunch, !showsOnboarding, !resolvedOnboardingOffer,
-              !didSeeOnboardingPaywall, !isUITestRun, scenePhase == .active,
-              purchaseStore.hasCheckedEntitlements else { return }
+        // Brand-first onboarding: never interrupt a new user with a full-screen
+        // paywall before they have taken their first photo. Upgrades surface
+        // naturally when tapping locked Pro bodies or exhausting free trial saves.
+        guard didFinishOnboardingThisLaunch, !showsOnboarding, !resolvedOnboardingOffer else { return }
         resolvedOnboardingOffer = true
-        guard !purchaseStore.isFullUnlocked else { return }
         didSeeOnboardingPaywall = true
-        if !showUpgradePaywall { paywallSource = .onboarding }
-        showUpgradePaywall = true
     }
 
     private func processPendingRecipe() {

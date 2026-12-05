@@ -248,22 +248,39 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         let orientation: CGImagePropertyOrientation = state.isFrontCamera ? .leftMirrored : .right
         let orientedSource = CIImage(cvPixelBuffer: buffer).oriented(orientation)
+        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder) }
+        let isRecordingVideo = fxState.3?.isRecording == true
         // Match the saved photo's centered crop before applying the look.
         let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent, focalCrop: state.focalCrop))
         let longestSide = max(source.extent.width, source.extent.height)
         // A gesture is a transient state: 900 px keeps the drag responsive,
-        // then the preview returns to 1280 px once it settles.
-        let longEdge: CGFloat = state.interacting ? 900 : 1280
+        // then the preview returns to 1280 px once it settles. During 1080P
+        // video recording, preserve full recording resolution so we never
+        // downscale to 1280 and upscale back to 1920.
+        let longEdge: CGFloat
+        if isRecordingVideo {
+            if DeviceMemoryTier.isConstrainedMemory {
+                longEdge = 1280
+            } else {
+                longEdge = state.aspectRatio == .sixteenNine ? 1920 : 1440
+            }
+        } else if DeviceMemoryTier.isConstrainedMemory {
+            longEdge = state.interacting ? 720 : 960
+        } else {
+            longEdge = state.interacting ? 900 : 1280
+        }
         let previewScale = min(1, longEdge / max(longestSide, 1))
         let previewSource = previewScale < 1
             ? source.transformed(by: CGAffineTransform(scaleX: previewScale, y: previewScale))
             : source
-        detectOpenHand(in: previewSource, now: now)
+        if !isRecordingVideo {
+            detectOpenHand(in: previewSource, now: now)
+        }
         let t0 = CACurrentMediaTime()
-        let flash = flashStrength(for: previewSource, now: now, mode: state.flashMode)
-        // The anchor rides the existing 0.5 s metering readback: same proxy,
-        // same cadence, no extra GPU sync per callback.
-        if now - lastMeteringTime >= 0.5 {
+        let flash = isRecordingVideo ? 0 : flashStrength(for: previewSource, now: now, mode: state.flashMode)
+        // Lock toneAnchor and white balance gain while recording video so clip
+        // color never breathes or shifts mid-take.
+        if !isRecordingVideo, now - lastMeteringTime >= 0.5 {
             lastMeteringTime = now
             let metering = measureScene(previewSource, flashExpected: flash > 0.5)
             if let measured = metering?.toneAnchor, let previous = toneAnchor {
@@ -277,7 +294,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             }
             refreshDetectedFaces(in: previewSource, look: state.look, revision: state.revision)
         }
-        let faceRects = lock.withLock { detectedFaceRects }
+        let faceRects = isRecordingVideo ? [] : lock.withLock { detectedFaceRects }
         let conditions = CaptureImagingConditions(
             iso: state.device.map { Double($0.iso) },
             allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked,
@@ -286,18 +303,18 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
-        if now - lastBalanceSampleTime >= 0.25 || balanceState.value == nil {
+        if (!isRecordingVideo && now - lastBalanceSampleTime >= 0.25) || balanceState.value == nil {
             lastBalanceSampleTime = now
             _ = balanceState.update(target: conditions.allowsSceneWhiteBalance
                 ? CCDLook.sceneBlueGain(stabilizedSource) : 1, at: now)
         }
-        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder) }
         let baseFiltered = state.look.livePreview(
             stabilizedSource,
             sensor: state.sensor,
             flashStrength: flash,
             balanceGain: balanceState.value,
-            conditions: conditions
+            conditions: conditions,
+            effects: isRecordingVideo ? .videoFast : .all
         )
         let filtered = RecipeFXPipeline.apply(
             baseFiltered,

@@ -105,6 +105,10 @@ extension CCDLook {
         case .compact, .portrait, .fujiReala, .kodak645: 0.20
         case .street, .fujiNeg, .filmLook, .cinema, .nostalgic: 0.25
         case .instant: 0.15
+        case .leica: 0.10
+        case .seagull: 0.20
+        case .pocket4: 0.25
+        case .kodakGold: 0.22
 
         case .mono: 0
         }
@@ -323,8 +327,11 @@ extension CCDLook {
         case .chrome: 0.55
         case .negative: 0.50
         case .amber, .party, .medium, .glow: 0.45
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .kodak645, .nostalgic: 0.40
-        case .instant: 0.25
+        case .compact, .portrait, .kodak645: 0.35
+        case .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .nostalgic, .kodakGold: 0.20
+        case .instant: 0.20
+        case .leica, .seagull: 0.15
+        case .pocket4: 0.30
         case .mono: 0.0
         }
     }
@@ -767,7 +774,16 @@ extension CCDLook {
                 // Modern translucent portrait compact: airy lifted shadows, luminous skin midtones, creamy highlights.
                 knots = [(0.0, 0.044), (0.28, 0.262), (0.54, 0.61), (0.80, 0.895), (1.0, 0.994)]
             }
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic:
+        case .leica:
+            // German rangefinder: deep authoritative blacks, sculpted luminous midtones, crisp highlight roll-off.
+            knots = [(0.0, 0.008), (0.28, 0.165), (0.54, 0.555), (0.80, 0.875), (1.0, 0.992)]
+        case .seagull:
+            // Classic 6x6 twin-lens reflex: vintage matte shadows without lifting pure night skies into purple-gray haze.
+            knots = [(0.0, 0.042), (0.28, 0.248), (0.54, 0.578), (0.80, 0.845), (1.0, 0.948)]
+        case .pocket4:
+            // 1-inch pocket gimbal cinema: bright open shadows, glowing porcelain-clean midtones, controlled HDR highlights.
+            knots = [(0.0, 0.024), (0.28, 0.282), (0.54, 0.602), (0.80, 0.885), (1.0, 0.988)]
+        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .kodakGold:
             // Bundled 3D LUT bodies handle their tone curve inside `bundledLUTCube(for:)`.
             knots = [(0.0, 0.0), (0.28, 0.28), (0.54, 0.54), (0.80, 0.80), (1.0, 1.0)]
         }
@@ -953,7 +969,42 @@ extension CCDLook {
                         sr = monoY
                         sg = monoY
                         sb = monoY
-                    case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic:
+                    case .leica:
+                        // German rangefinder signature: velvety deep reds & cobalt blues, restrained olive greens, crisp cool shadows.
+                        let redGate = smoothstep(0.05, 0.20, sr - max(sg, sb))
+                        sr += redGate * 0.042 + highW * 0.006 - shadowW * 0.010
+                        sg -= redGate * 0.012 + foliageGate * 0.024
+                        sb += skyGate * 0.036 + shadowW * 0.012 - warmGate * 0.014
+                        let shadowCalm = shadowW * 0.14
+                        sr = sr + (y1 - sr) * shadowCalm
+                        sg = sg + (y1 - sg) * shadowCalm
+                        sb = sb + (y1 - sb) * shadowCalm
+
+                    case .seagull:
+                        // Classic 6x6 twin-lens vintage color: calm ALL deep shadows (including y0 < 0.08)
+                        // so high-ISO night skies and dark fabrics never explode into purple-blue blotches.
+                        let deepCalm = (1.0 - smoothstep(0.05, 0.35, y1)) * 0.80
+                        sr = sr + (y1 - sr) * deepCalm
+                        sg = sg + (y1 - sg) * deepCalm
+                        sb = sb + (y1 - sb) * deepCalm
+                        sr += highW * 0.066 + midW * colorGate * 0.032 + shadowW * 0.004
+                        sg += highW * 0.042 + midW * colorGate * 0.018 + shadowW * 0.005
+                        sb -= highW * 0.086 + midW * colorGate * 0.040 + shadowW * 0.008
+                        sg += skyGate * 0.044
+                        sb -= skyGate * 0.036
+
+                    case .pocket4:
+                        // 1-inch pocket gimbal cinema: luminous porcelain-peach skin, crisp cyan-azure sky, clean fresh foliage.
+                        let cleanSkin = (midW + highW * 0.70) * warmGate
+                        sr += cleanSkin * 0.048 + highW * 0.014
+                        sg += cleanSkin * 0.032 + skyGate * 0.038 + foliageGate * 0.034
+                        sb += cleanSkin * 0.022 + skyGate * 0.065 - foliageGate * 0.014
+                        let cleanShadow = shadowW * 0.16
+                        sr = sr + (y1 - sr) * cleanShadow
+                        sg = sg + (y1 - sg) * cleanShadow
+                        sb = sb + (y1 - sb) * cleanShadow
+
+                    case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .kodakGold:
                         break
                     }
 
@@ -988,7 +1039,7 @@ extension CCDLook {
         switch self {
         case .chrome, .party: 0.28
         case .amber, .negative, .medium, .glow: 0.18
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .kodak645, .nostalgic: 0.16
+        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0.16
         case .instant: 0.12
         case .night: 0.08
         case .mono: 0.0
