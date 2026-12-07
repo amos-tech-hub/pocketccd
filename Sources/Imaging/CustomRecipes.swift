@@ -36,6 +36,7 @@ enum SelfieFillColor: String, CaseIterable, Identifiable, Sendable {
 enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
     case gallery
     case galleryDark
+    case recipeCard
     case polaroid
     case filmStrip
     case digicam
@@ -47,6 +48,7 @@ enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .gallery: "Gallery White"
         case .galleryDark: "Gallery Dark"
+        case .recipeCard: "Recipe Card"
         case .polaroid: "Instant"
         case .filmStrip: "35mm Film"
         case .digicam: "Digicam"
@@ -55,9 +57,10 @@ enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Video quality presets for the real-time CCD REC mode.
+/// Video quality presets for the real-time CCD & 35mm Cinema REC mode.
 enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
     case hd1080
+    case cinema24
     case lofi480
 
     var id: String { rawValue }
@@ -65,13 +68,14 @@ enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
     var label: String {
         switch self {
         case .hd1080: "1080P"
+        case .cinema24: "24P CINE"
         case .lofi480: "480P DV"
         }
     }
 
     var targetHeight: Int {
         switch self {
-        case .hd1080: 1080
+        case .hd1080, .cinema24: 1080
         case .lofi480: 480
         }
     }
@@ -79,7 +83,28 @@ enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
     var averageBitRate: Int {
         switch self {
         case .hd1080: 14_000_000
+        case .cinema24: 18_000_000
         case .lofi480: 3_200_000
+        }
+    }
+
+    var targetFrameRate: Int {
+        switch self {
+        case .cinema24: 24
+        case .hd1080, .lofi480: 30
+        }
+    }
+
+    /// Enables real-time 35mm physical halation, subtle silver grain, and 2.39:1 cinema matte.
+    var appliesCinema35mm: Bool {
+        self == .cinema24
+    }
+
+    var next: CCDVideoQuality {
+        switch self {
+        case .hd1080: .cinema24
+        case .cinema24: .lofi480
+        case .lofi480: .hd1080
         }
     }
 }
@@ -457,14 +482,15 @@ final class CustomRecipeStore {
             .replacingOccurrences(of: "=", with: "")
         guard b64.count <= maxRecipePayloadLength else { return nil }
         var components = URLComponents()
-        components.scheme = "pocketccd"
+        components.scheme = "aurel"
         components.host = "recipe"
         components.queryItems = [URLQueryItem(name: "d", value: b64)]
         return components.url
     }
 
     nonisolated static func decodeRecipeURL(_ url: URL) -> CustomRecipe? {
-        guard url.scheme?.lowercased() == "pocketccd",
+        let scheme = url.scheme?.lowercased()
+        guard (scheme == "aurel" || scheme == "pocketccd"),
               url.host?.lowercased() == "recipe",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
@@ -496,33 +522,56 @@ final class CustomRecipeStore {
     }
 }
 
-/// Renders a shareable editorial Recipe Card with graded sample, parameters, and QR code.
+/// Renders a shareable museum-grade editorial Recipe Card with graded sample,
+/// real optical EXIF telemetry, recipe parameters, and 1-tap `aurel://` QR code.
 enum RecipeCardRenderer {
-    static func render(recipe: CustomRecipe, sample: UIImage?) -> UIImage {
-        let size = CGSize(width: 1080, height: 1350)
+    static func render(
+        recipe: CustomRecipe,
+        sample: UIImage?,
+        opticalReadout: String? = nil,
+        date: Date = .now
+    ) -> UIImage {
+        let size = CGSize(width: 1080, height: 1440)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
+        format.preferredRange = .automatic
         return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             let cg = ctx.cgContext
-            UIColor(red: 0.043, green: 0.047, blue: 0.039, alpha: 1).setFill()
+            // Editorial Warm Gallery Ivory paper (#F6F2EA)
+            UIColor(red: 0.965, green: 0.949, blue: 0.918, alpha: 1).setFill()
             cg.fill(CGRect(origin: .zero, size: size))
+
+            let primaryInk = UIColor(red: 0.086, green: 0.086, blue: 0.078, alpha: 1)
+            let mutedInk = UIColor(red: 0.43, green: 0.43, blue: 0.40, alpha: 1)
+            let emberInk = UIColor(red: 0.85, green: 0.34, blue: 0.16, alpha: 1)
 
             // Top brand bar
             let headerAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .bold),
-                .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 1),
-                .kern: 2.0,
+                .font: UIFont.monospacedSystemFont(ofSize: 21, weight: .bold),
+                .foregroundColor: mutedInk,
+                .kern: 2.2,
             ]
-            NSString(string: "AUREL · CUSTOM RECIPE").draw(at: CGPoint(x: 56, y: 48), withAttributes: headerAttrs)
+            NSString(string: "AUREL · FILM RECIPE CARD").draw(at: CGPoint(x: 56, y: 44), withAttributes: headerAttrs)
+
+            let dateBadge = date.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits))
+            let rightTopAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 20, weight: .semibold),
+                .foregroundColor: emberInk,
+                .kern: 1.4,
+            ]
+            let rightNS = NSString(string: opticalReadout ?? "\(dateBadge) · DISPLAY P3")
+            let rightSz = rightNS.size(withAttributes: rightTopAttrs)
+            rightNS.draw(at: CGPoint(x: size.width - 56 - rightSz.width, y: 44), withAttributes: rightTopAttrs)
 
             // Sample photo frame
-            let photoRect = CGRect(x: 56, y: 104, width: 968, height: 760)
-            UIColor(red: 0.08, green: 0.09, blue: 0.08, alpha: 1).setFill()
+            let photoRect = CGRect(x: 56, y: 96, width: 968, height: 840)
+            UIColor(red: 0.92, green: 0.90, blue: 0.86, alpha: 1).setFill()
             cg.fill(photoRect)
             if let sample {
-                let scale = max(photoRect.width / sample.size.width, photoRect.height / sample.size.height)
-                let drawSize = CGSize(width: sample.size.width * scale, height: sample.size.height * scale)
+                let upright = sample.withOrientationBakedIn()
+                let scale = max(photoRect.width / upright.size.width, photoRect.height / upright.size.height)
+                let drawSize = CGSize(width: upright.size.width * scale, height: upright.size.height * scale)
                 let drawRect = CGRect(
                     x: photoRect.midX - drawSize.width / 2,
                     y: photoRect.midY - drawSize.height / 2,
@@ -531,64 +580,76 @@ enum RecipeCardRenderer {
                 )
                 cg.saveGState()
                 cg.clip(to: photoRect)
-                sample.draw(in: drawRect)
+                upright.draw(in: drawRect)
                 cg.restoreGState()
             }
-            UIColor(white: 1, alpha: 0.14).setStroke()
+            UIColor(white: 0, alpha: 0.08).setStroke()
             cg.setLineWidth(2)
             cg.stroke(photoRect)
 
-            // Recipe title & base camera
+            // Signature ember dot + Recipe title
+            emberInk.setFill()
+            cg.fillEllipse(in: CGRect(x: 56, y: 988, width: 18, height: 18))
+
             let titleAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 54, weight: .bold),
-                .foregroundColor: UIColor(red: 0.95, green: 0.95, blue: 0.92, alpha: 1),
+                .font: UIFont.systemFont(ofSize: 48, weight: .bold),
+                .foregroundColor: primaryInk,
             ]
-            NSString(string: recipe.name).draw(at: CGPoint(x: 56, y: 900), withAttributes: titleAttrs)
+            NSString(string: recipe.name).draw(at: CGPoint(x: 86, y: 966), withAttributes: titleAttrs)
 
             let subAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .semibold),
-                .foregroundColor: UIColor(red: 0.60, green: 0.62, blue: 0.58, alpha: 1),
+                .font: UIFont.monospacedSystemFont(ofSize: 21, weight: .semibold),
+                .foregroundColor: mutedInk,
                 .kern: 1.4,
             ]
             let fxTags = [
                 recipe.lightLeak ? "LIGHT LEAK" : nil,
                 recipe.starburst ? "STARBURST" : nil,
             ].compactMap { $0 }.joined(separator: " · ")
+            let baseName = "\(recipe.baseLook.badgeCode) · \(String(localized: recipe.baseLook.personality))"
             let subtitle = fxTags.isEmpty
-                ? "BASE: \(recipe.baseLook.badgeCode)"
-                : "BASE: \(recipe.baseLook.badgeCode) · \(fxTags)"
-            NSString(string: subtitle).draw(at: CGPoint(x: 56, y: 974), withAttributes: subAttrs)
+                ? "BODY: \(baseName.uppercased())"
+                : "BODY: \(baseName.uppercased()) · \(fxTags)"
+            NSString(string: subtitle).draw(at: CGPoint(x: 56, y: 1034), withAttributes: subAttrs)
 
             // Parameter readout
             let params = String(
-                format: "WARM %+.0f%%   CON %+.0f%%   SAT %+.0f%%\nGLOW %.0f%%   GRAIN %.0f%%   VIG %.0f%%",
+                format: "WARM %+.0f%%   CON %+.0f%%   SAT %+.0f%%\nHALATION %.0f%%   GRAIN %.0f%%   VIG %.0f%%",
                 recipe.warmth * 100, recipe.contrast * 100, recipe.saturation * 100,
                 recipe.halation * 100, recipe.grain * 100, recipe.vignette * 100
             )
             let paramStyle = NSMutableParagraphStyle()
-            paramStyle.lineSpacing = 12
+            paramStyle.lineSpacing = 14
             let paramAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedSystemFont(ofSize: 22, weight: .medium),
-                .foregroundColor: UIColor(red: 0.88, green: 0.88, blue: 0.84, alpha: 1),
+                .font: UIFont.monospacedSystemFont(ofSize: 21, weight: .medium),
+                .foregroundColor: primaryInk.withAlphaComponent(0.86),
                 .paragraphStyle: paramStyle,
             ]
-            NSString(string: params).draw(in: CGRect(x: 56, y: 1038, width: 680, height: 140), withAttributes: paramAttrs)
+            NSString(string: params).draw(in: CGRect(x: 56, y: 1094, width: 700, height: 140), withAttributes: paramAttrs)
 
-            // QR code for 1-tap import
+            // Crisp scannable QR code card for 1-tap recipe import
             if let url = CustomRecipeStore.shareURL(for: recipe),
                let qr = makeQRCode(url.absoluteString) {
-                let qrRect = CGRect(x: 824, y: 1018, width: 200, height: 200)
+                let cardRect = CGRect(x: 794, y: 1018, width: 230, height: 230)
+                let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 20)
                 UIColor.white.setFill()
-                cg.fill(qrRect.insetBy(dx: -10, dy: -10))
-                qr.draw(in: qrRect)
+                cardPath.fill()
+                UIColor(white: 0, alpha: 0.08).setStroke()
+                cardPath.lineWidth = 2
+                cardPath.stroke()
+                qr.draw(in: cardRect.insetBy(dx: 16, dy: 16))
             }
 
+            // Hairline divider + viral scan CTA
+            UIColor(white: 0, alpha: 0.09).setFill()
+            cg.fill(CGRect(x: 56, y: 1326, width: size.width - 112, height: 1.5))
+
             let footerAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedSystemFont(ofSize: 18, weight: .bold),
-                .foregroundColor: UIColor(red: 0.54, green: 0.56, blue: 0.52, alpha: 1),
-                .kern: 1.2,
+                .font: UIFont.monospacedSystemFont(ofSize: 19, weight: .bold),
+                .foregroundColor: emberInk,
+                .kern: 1.4,
             ]
-            NSString(string: "SCAN IN AUREL TO IMPORT THIS RECIPE").draw(at: CGPoint(x: 56, y: 1266), withAttributes: footerAttrs)
+            NSString(string: "SCAN QR IN AUREL TO SHOOT THIS EXACT LOOK").draw(at: CGPoint(x: 56, y: 1354), withAttributes: footerAttrs)
         }
     }
 
@@ -614,6 +675,20 @@ enum StylizedFrameRenderer {
             return renderGallery(image, camera: camera, date: date, recipeName: recipeName, opticalReadout: opticalReadout, isDark: false)
         case .galleryDark:
             return renderGallery(image, camera: camera, date: date, recipeName: recipeName, opticalReadout: opticalReadout, isDark: true)
+        case .recipeCard:
+            let cardRecipe = CustomRecipe(
+                name: recipeName ?? "\(camera.badgeCode) · \(String(localized: camera.personality))",
+                baseLook: camera,
+                halation: 0.25,
+                grain: 0.18,
+                vignette: 0.12
+            )
+            return RecipeCardRenderer.render(
+                recipe: cardRecipe,
+                sample: image,
+                opticalReadout: opticalReadout,
+                date: date
+            )
         case .digicam:
             return ShareBorderRenderer.render(image, camera: camera, date: date)
         case .polaroid:

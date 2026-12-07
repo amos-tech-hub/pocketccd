@@ -93,32 +93,30 @@ struct PhotoResultView: View {
                 }
             VStack(spacing: 0) {
                 resultHeader
-                ZStack(alignment: .bottomLeading) {
+                ZStack {
                     ZStack {
-                        CameraTheme.cameraWell
                         if isTrial {
                             // A trial result is shown inside a secure host: the
                             // system screenshot of this area comes out black.
                             SecurePreview {
                                 Image(uiImage: previewImage)
                                     .resizable()
-                                    .scaledToFit()
+                                    .scaledToFill()
                             }
-                            .padding(6)
                         } else {
                             ZoomableImage(image: previewImage, onSwipeDownDismiss: { dismiss() })
-                                .padding(6)
                         }
                     }
-                    .background(CameraTheme.cameraWell, in: RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous))
+                    .aspectRatio(previewAspect, contentMode: .fit)
+                    .background(CameraTheme.cameraWell)
                     .clipShape(RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous)
-                            .stroke(Color.white.opacity(0.09), lineWidth: 0.75)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
                     }
-                    .aspectRatio(previewAspect, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
 
@@ -282,6 +280,11 @@ struct PhotoResultView: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(height: 48)
+                PocketSheetDivider()
+                PocketActionRow(title: "Share recipe card (QR)", symbol: "qrcode.viewfinder") {
+                    showShareActions = false
+                    presentRecipeCardShare()
+                }
                 PocketSheetDivider()
                 PocketActionRow(title: "Share 4:5 crop", symbol: "rectangle.portrait") {
                     showShareActions = false
@@ -589,6 +592,31 @@ struct PhotoResultView: View {
             : savedFrameIDs.contains(selectedFrame.id)
     }
 
+    private func presentRecipeCardShare() {
+        guard !isTrial else { return }
+        let recipe = CustomRecipe(
+            name: result.recipeName ?? "\(result.camera.badgeCode) · \(String(localized: result.camera.personality))",
+            baseLook: result.camera,
+            halation: 0.25,
+            grain: 0.18,
+            vignette: 0.12
+        )
+        let card = RecipeCardRenderer.render(
+            recipe: recipe,
+            sample: previewImage,
+            opticalReadout: selectedFrame.metadata?.opticalReadout,
+            date: result.createdAt
+        )
+        let exported = ImagingColorPipeline.exportImage(card) ?? card
+        if let url = CustomRecipeStore.shareURL(for: recipe) {
+            shareItems = [exported, url]
+        } else {
+            shareItems = [exported]
+        }
+        TelemetryService.send("recipeCardSharedFromResult", parameters: ["camera": result.camera.shortName])
+        showShareSheet = true
+    }
+
     private func presentShare(_ item: Any) {
         // A trial frame has no shareable copy: sharing would hand over exactly
         // what the trial is not meant to give.
@@ -598,7 +626,7 @@ struct PhotoResultView: View {
             if shareDateStamp {
                 image = stampedForSharing(image, camera: result.camera, date: result.createdAt)
             }
-            if shareBorderEnabled {
+            if shareBorderEnabled && !result.hasBakedFrame {
                 let rawStyle = UserDefaults.standard.string(forKey: "shareFrameStyle") ?? ShareFrameStyle.gallery.rawValue
                 let preferred = ShareFrameStyle(rawValue: rawStyle) ?? .gallery
                 let style: ShareFrameStyle = result.camera == .instant ? .polaroid : preferred

@@ -27,6 +27,7 @@
 			<string>work.doublenine.pocketccd.recipe</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>aurel</string>
 				<string>pocketccd</string>
 			</array>
 		</dict>

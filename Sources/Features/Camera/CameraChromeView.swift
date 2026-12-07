@@ -166,11 +166,16 @@ struct CameraChrome: View {
                     Text(videoQuality.label)
                         .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
                         .tracking(0.6)
-                        .foregroundStyle(CameraTheme.accent)
+                        .foregroundStyle(videoQuality == .cinema24 ? Color.white : CameraTheme.accent)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
-                        .background(Color.black.opacity(0.48), in: Capsule())
-                        .overlay { Capsule().stroke(Color.white.opacity(0.15), lineWidth: 0.75) }
+                        .background(
+                            videoQuality == .cinema24
+                                ? AnyShapeStyle(CameraTheme.emberGradient)
+                                : AnyShapeStyle(Color.black.opacity(0.48)),
+                            in: Capsule()
+                        )
+                        .overlay { Capsule().stroke(Color.white.opacity(videoQuality == .cinema24 ? 0.28 : 0.15), lineWidth: 0.75) }
                 }
                 .buttonStyle(.plain)
             } else {

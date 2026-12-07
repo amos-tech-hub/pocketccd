@@ -296,7 +296,7 @@ private struct CalibrationProgressSection: View {
                     }
                 }
                 .frame(height: 2)
-                PocketFootnote("Three Pocket CCD repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here.")
+                PocketFootnote("Three Aurel repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here.")
             }
             .padding(12)
         }
@@ -378,7 +378,7 @@ private struct CalibrationExportSection: View {
 
     var body: some View {
         PocketGroup("REPORT") {
-            ShareLink(item: store.report, preview: SharePreview("Pocket CCD benchmark.csv")) {
+            ShareLink(item: store.report, preview: SharePreview("Aurel benchmark.csv")) {
                 HStack(spacing: 8) {
                     Text("EXPORT CSV REPORT")
                         .pocketFont(9, weight: .bold, design: .monospaced)

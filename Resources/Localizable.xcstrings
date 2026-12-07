@@ -3249,55 +3249,55 @@
         }
       }
     },
-    "About Pocket CCD" : {
+    "About Aurel" : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über Pocket CCD"
+            "value" : "Über Aurel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "About Pocket CCD"
+            "value" : "About Aurel"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acerca de Pocket CCD"
+            "value" : "Acerca de Aurel"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À propos de Pocket CCD"
+            "value" : "À propos de Aurel"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD について"
+            "value" : "Aurel について"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobre o Pocket CCD"
+            "value" : "Sobre o Aurel"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关于 Pocket CCD"
+            "value" : "关于 Aurel"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "關於 Pocket CCD"
+            "value" : "關於 Aurel"
           }
         }
       }
@@ -4856,16 +4856,327 @@
       }
     },
     "Aurel" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel"
+          }
+        }
+      }
     },
     "AUREL" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL"
+          }
+        }
+      }
+    },
+    "AUREL 35MM · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "AUREL 35MM · %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Aurel Backup" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel-Backup"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Backup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de Aurel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde Aurel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel バックアップ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Aurel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 備份"
+          }
+        }
+      }
+    },
+    "Aurel benchmark.csv" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benchmark.csv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benchmark.csv"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel prueba.csv"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benchmark.csv"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benchmark.csv"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benchmark.csv"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 基准测试.csv"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 基準測試.csv"
+          }
+        }
+      }
     },
     "Aurel couldn’t start the camera. Close other camera apps and try again." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel konnte die Kamera nicht starten. Schließe andere Kamera-Apps und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel couldn’t start the camera. Close other camera apps and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel no pudo iniciar la cámara. Cierra otras apps de cámara e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel n’a pas pu démarrer l’appareil photo. Fermez les autres apps photo et réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel でカメラを起動できませんでした。他のカメラアプリを閉じて再試行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel não conseguiu iniciar a câmera. Feche outros apps de câmera e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 无法启动相机。请关闭其他相机 App 后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 無法啓動相機。請關閉其他相機 App 後再試一次。"
+          }
+        }
+      }
     },
     "Aurel does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel legt kein Konto an, nutzt keine Werbe-SDKs und sendet keine Nutzungsanalysen an Server. Zähler bleiben lokal auf diesem Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel no crea cuentas, no usa SDKs de publicidad ni envía analíticas. Los datos de inicio, captura, uso y compras se guardan solo en este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel ne crée aucun compte, n’intègre aucun SDK publicitaire et n’envoie aucune télémétrie. Les compteurs de prise, partage et achat restent sur cet appareil."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel はアカウントを作成せず、広告 SDK や外部への行動分析送信も行いません。設定や撮影・購入記録はこの端末内にのみ保存されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel não cria conta, não usa SDKs de anúncios nem envia métricas para servidores. Contadores de uso, captura e compras ficam apenas neste aparelho."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 不创建账号、不接入广告 SDK，也不向服务器发送产品分析数据。引导、拍摄、分享与购买计数只保存在本机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 不創建帳號、不接入廣告 SDK，也不向伺服器發送產品分析資料。引導、拍攝、分享與購買計數只儲存在本機。"
+          }
+        }
+      }
     },
     "Aurel Full" : {
 
@@ -4874,10 +5185,318 @@
 
     },
     "Aurel needs the camera" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel benötigt die Kamera"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel needs the camera"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel necesita la cámara"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel a besoin de l’appareil photo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel にはカメラが必要です"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel precisa da câmera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 需要相机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 需要相機"
+          }
+        }
+      }
+    },
+    "Aurel Pro" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Proo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro"
+          }
+        }
+      }
+    },
+    "Aurel Pro is unlocked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro ist freigeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro is unlocked."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro está desbloqueado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro est débloqué."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Proが解放されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel Proo está desbloqueado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解锁 Aurel Pro。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解鎖 Aurel Pro。"
+          }
+        }
+      }
+    },
+    "Aurel Pro isn't available in the store yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro ist im Store noch nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro isn't available in the store yet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro aún no está disponible en la tienda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro n’est pas encore disponible sur le Store."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Proはまだストアで利用できません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel Proo ainda não está disponível na loja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro暂未在商店上架。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro暫未在商店上架。"
+          }
+        }
+      }
+    },
+    "Aurel Pro unlocked" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro freigeschaltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro unlocked"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro desbloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro débloqué"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro解放済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Proo desbloqueado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro已解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Pro已解鎖"
+          }
+        }
+      }
     },
     "Aurel uses add-only access when saving to Photos" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel nutzt beim Sichern nur „Fotos hinzufügen“-Zugriff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel uses add-only access when saving to Photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel usa acceso solo para añadir al guardar en Fotos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel utilise uniquement l’accès en ajout pour enregistrer dans Photos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel は「写真」への保存時に追加のみのアクセス権限を使用します"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Aurel usa acesso somente para adicionar ao salvar no Fotos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 保存到照片时仅使用「添加」权限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 儲存到照片時僅使用「添加」權限"
+          }
+        }
+      }
     },
     "AUTO" : {
       "localizations" : {
@@ -5513,51 +6132,47 @@
       }
     },
     "Bind Aurel to Action Button, Control Center, or Siri via Shortcuts." : {
-
-    },
-    "Bind Pocket CCD to Action Button, Control Center, or Siri via Shortcuts." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verknüpfe Pocket CCD über Kurzbefehle mit Aktionstaste, Kontrollzentrum oder Siri."
+            "value" : "Verknüpfe Aurel über Kurzbefehle mit Aktionstaste, Kontrollzentrum oder Siri."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asigna Pocket CCD al Botón de Acción, Centro de Control o Siri mediante Atajos."
+            "value" : "Asigna Aurel al Botón de Acción, Centro de Control o Siri mediante Atajos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Associez Pocket CCD au bouton Action, au Centre de contrôle ou à Siri via Raccourcis."
+            "value" : "Associez Aurel au bouton Action, au Centre de contrôle ou à Siri via Raccourcis."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ショートカットで Pocket CCD をアクションボタンやコントロールセンター、ロック画面に割り当てて即起動。"
+            "value" : "ショートカットで Aurel をアクションボタンやコントロールセンター、ロック画面に割り当てて即起動。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vincule o Pocket CCD ao Botão de Ação, Central de Controle ou Siri pelos Atalhos."
+            "value" : "Vincule o Aurel ao Botão de Ação, Central de Controle ou Siri pelos Atalhos."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过“快捷指令”将 Pocket CCD 绑定到操作按钮、控制中心或锁屏，一键秒开快门。"
+            "value" : "通过“快捷指令”将 Aurel 绑定到操作按钮、控制中心或锁屏，一键秒开快门。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過「捷徑」將 Pocket CCD 綁定至動作按鈕、控制中心或鎖定畫面，一鍵秒開快門。"
+            "value" : "透過「捷徑」將 Aurel 綁定至動作按鈕、控制中心或鎖定畫面，一鍵秒開快門。"
           }
         }
       }
@@ -15540,55 +16155,55 @@
         }
       }
     },
-    "Exports without the POCKET CCD mark" : {
+    "Exports without the AUREL mark" : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporte ohne POCKET CCD-Wasserzeichen"
+            "value" : "Exporte ohne AUREL-Wasserzeichen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports without the POCKET CCD mark"
+            "value" : "Exports without the AUREL mark"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporta sin la marca POCKET CCD"
+            "value" : "Exporta sin la marca AUREL"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports sans la marque POCKET CCD"
+            "value" : "Exports sans la marque AUREL"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "POCKET CCD マークなしで書き出し"
+            "value" : "AUREL マークなしで書き出し"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporta sem a marca POCKET CCD"
+            "value" : "Exporta sem a marca AUREL"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导出不带 POCKET CCD 标记"
+            "value" : "导出不带 AUREL 标记"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匯出不含 POCKET CCD 標記"
+            "value" : "匯出不含 AUREL 標記"
           }
         }
       }
@@ -17703,55 +18318,55 @@
         }
       }
     },
-    "Free saves carry a small POCKET CCD mark. Unlock to remove it." : {
+    "Free saves carry a small AUREL mark. Unlock to remove it." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratis-Exporte tragen ein kleines POCKET CCD-Zeichen. Zum Entfernen freischalten."
+            "value" : "Gratis-Exporte tragen ein kleines AUREL-Zeichen. Zum Entfernen freischalten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free saves carry a small POCKET CCD mark. Unlock to remove it."
+            "value" : "Free saves carry a small AUREL mark. Unlock to remove it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los guardados gratis llevan una pequeña marca POCKET CCD. Desbloquea para quitarla."
+            "value" : "Los guardados gratis llevan una pequeña marca AUREL. Desbloquea para quitarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sauvegardes gratuites portent une petite marque POCKET CCD. Débloquez pour la retirer."
+            "value" : "Les sauvegardes gratuites portent une petite marque AUREL. Débloquez pour la retirer."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無料保存には小さな POCKET CCD マークが入ります。アンロックすると外せます。"
+            "value" : "無料保存には小さな AUREL マークが入ります。アンロックすると外せます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvamentos grátis levam uma pequena marca POCKET CCD. Desbloqueie para remover."
+            "value" : "Salvamentos grátis levam uma pequena marca AUREL. Desbloqueie para remover."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免费版保存会带一个很小的 POCKET CCD 标记，解锁后去掉。"
+            "value" : "免费版保存会带一个很小的 AUREL 标记，解锁后去掉。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免費版儲存會帶一個很小的 POCKET CCD 標記，解鎖後移除。"
+            "value" : "免費版儲存會帶一個很小的 AUREL 標記，解鎖後移除。"
           }
         }
       }
@@ -20673,37 +21288,37 @@
     "INCLUDED IN AUREL FULL" : {
 
     },
-    "INCLUDED IN POCKET CCD FULL" : {
+    "INCLUDED IN AUREL PRO" : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IN POCKET CCD FULL ENTHALTEN"
+            "value" : "IN AUREL PRO ENTHALTEN"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INCLUIDO EN POCKET CCD FULL"
+            "value" : "INCLUIDO EN AUREL PRO"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INCLUS DANS POCKET CCD COMPLET"
+            "value" : "INCLUS DANS AUREL PRO"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD フル版の内容"
+            "value" : "Aurel Proの内容"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INCLUSO NO POCKET CCD COMPLETO"
+            "value" : "INCLUSO NO AUREL PROO"
           }
         },
         "zh-Hans" : {
@@ -21911,51 +22526,47 @@
       }
     },
     "Launch Aurel straight into the live viewfinder. Assign to the Action Button or Lock Screen." : {
-
-    },
-    "Launch Pocket CCD straight into the live viewfinder. Assign to the Action Button or Lock Screen." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet Pocket CCD direkt im Live-Sucher. Kann der Aktionstaste oder dem Sperrbildschirm zugewiesen werden."
+            "value" : "Öffnet Aurel direkt im Live-Sucher. Kann der Aktionstaste oder dem Sperrbildschirm zugewiesen werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Pocket CCD directamente en el visor en vivo. Se puede asignar al Botón de acción o a la pantalla bloqueada."
+            "value" : "Abre Aurel directamente en el visor en vivo. Se puede asignar al Botón de acción o a la pantalla bloqueada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Pocket CCD directement sur le viseur en direct. Assignable au bouton Action ou à l’écran verrouillé."
+            "value" : "Ouvre Aurel directement sur le viseur en direct. Assignable au bouton Action ou à l’écran verrouillé."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCDをライブファインダーで直接起動します。アクションボタンやロック画面に割り当て可能です。"
+            "value" : "Aurelをライブファインダーで直接起動します。アクションボタンやロック画面に割り当て可能です。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre o Pocket CCD direto no visor ao vivo. Pode ser atribuído ao Botão de Ação ou à Tela Bloqueada."
+            "value" : "Abre o Aurel direto no visor ao vivo. Pode ser atribuído ao Botão de Ação ou à Tela Bloqueada."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一键打开 Pocket CCD 实时取景器，可绑定到操作按钮或锁屏快捷入口。"
+            "value" : "一键打开 Aurel 实时取景器，可绑定到操作按钮或锁屏快捷入口。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一鍵開啟 Pocket CCD 即時取景器，可綁定至動作按鈕或鎖定畫面捷徑。"
+            "value" : "一鍵開啟 Aurel 即時取景器，可綁定至動作按鈕或鎖定畫面捷徑。"
           }
         }
       }
@@ -26338,54 +26949,54 @@
         }
       }
     },
-    "No previous Pocket CCD Full purchase was found." : {
+    "No previous Aurel Pro purchase was found." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein früherer Kauf von Pocket CCD Full gefunden."
+            "value" : "Kein früherer Kauf von Aurel Pro gefunden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No previous Pocket CCD Full purchase was found."
+            "value" : "No previous Aurel Pro purchase was found."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se encontró ninguna compra previa de Pocket CCD Full."
+            "value" : "No se encontró ninguna compra previa de Aurel Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun achat précédent de Pocket CCD Complet trouvé."
+            "value" : "Aucun achat précédent de Aurel Pro trouvé."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以前の Pocket CCD フル版の購入履歴が見つかりませんでした。"
+            "value" : "以前の Aurel Proの購入履歴が見つかりませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma compra anterior do Pocket CCD Completo foi encontrada."
+            "value" : "Nenhuma compra anterior do Aurel Proo foi encontrada."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未找到之前的 Pocket CCD 完整版购买记录。"
+            "value" : "未找到之前的 Aurel Pro购买记录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未找到之前的 Pocket CCD 完整版購買記錄。"
+            "value" : "未找到之前的 Aurel Pro購買記錄。"
           }
         }
       }
@@ -27930,13 +28541,142 @@
       }
     },
     "Open Aurel" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Aurel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Aurel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel を開く"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Aurel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Aurel"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Aurel"
+          }
+        }
+      }
     },
     "Open Aurel directly in IX8 Party Flash mode with direct flash ready." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Aurel direkt im IX8-Partyblitz-Modus mit bereitem Direktblitz."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Aurel directo en modo IX8 Flash de Fiesta con flash listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Aurel directement sur IX8 Flash Soirée avec le flash direct prêt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel を IX8 直フラッシュモードで直接起動し、すぐに撮影できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o Aurel direto no modo IX8 Flash Festa com flash direto pronto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键打开 Aurel 并切至 IX8 派对直闪模式，闪光灯就绪。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一鍵開啟 Aurel 並切換至 IX8 派對直閃模式，閃光燈就緒。"
+          }
+        }
+      }
     },
     "Open Aurel straight into live 1080P / 480P retro video mode." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Aurel direkt im Live-Retro-Videomodus (1080P / 480P)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Aurel directo en modo vídeo retro en vivo 1080P / 480P."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Aurel directement en mode vidéo rétro 1080P / 480P."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel の 1080P / 480P レトロビデオモードを直接起動します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o Aurel direto no modo de vídeo retrô 1080P / 480P ao vivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键直达 Aurel 实时 1080P / 480P 复古视频模式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一鍵直達 Aurel 即時 1080P / 480P 復古影片模式。"
+          }
+        }
+      }
     },
     "Open Camera" : {
       "localizations" : {
@@ -28137,147 +28877,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "張開手掌"
-          }
-        }
-      }
-    },
-    "Open Pocket CCD" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Pocket CCD"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Pocket CCD"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD を開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Pocket CCD"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开 Pocket CCD"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Pocket CCD"
-          }
-        }
-      }
-    },
-    "Open Pocket CCD directly in IX8 Party Flash mode with direct flash ready." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet Pocket CCD direkt im IX8-Partyblitz-Modus mit bereitem Direktblitz."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Pocket CCD directo en modo IX8 Flash de Fiesta con flash listo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Pocket CCD directement sur IX8 Flash Soirée avec le flash direct prêt."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD を IX8 直フラッシュモードで直接起動し、すぐに撮影できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre o Pocket CCD direto no modo IX8 Flash Festa com flash direto pronto."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一键打开 Pocket CCD 并切至 IX8 派对直闪模式，闪光灯就绪。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一鍵開啟 Pocket CCD 並切換至 IX8 派對直閃模式，閃光燈就緒。"
-          }
-        }
-      }
-    },
-    "Open Pocket CCD straight into live 1080P / 480P retro video mode." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet Pocket CCD direkt im Live-Retro-Videomodus (1080P / 480P)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Pocket CCD directo en modo vídeo retro en vivo 1080P / 480P."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Pocket CCD directement en mode vidéo rétro 1080P / 480P."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD の 1080P / 480P レトロビデオモードを直接起動します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre o Pocket CCD direto no modo de vídeo retrô 1080P / 480P ao vivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一键直达 Pocket CCD 实时 1080P / 480P 复古视频模式。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一鍵直達 Pocket CCD 即時 1080P / 480P 復古影片模式。"
           }
         }
       }
@@ -28788,55 +29387,55 @@
         }
       }
     },
-    "Original frames are the camera files before Pocket CCD renders them. They stay on this iPhone and are used to re-run the camera recipe and check that new tuning still matches real photos." : {
+    "Original frames are the camera files before Aurel renders them. They stay on this iPhone and are used to re-run the camera recipe and check that new tuning still matches real photos." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Originalbilder sind die rohen Kameradateien, bevor Pocket CCD sie rendert. Sie bleiben auf diesem iPhone, um Rezepte neu anzuwenden und Abstimmungen an echten Fotos zu prüfen."
+            "value" : "Originalbilder sind die rohen Kameradateien, bevor Aurel sie rendert. Sie bleiben auf diesem iPhone, um Rezepte neu anzuwenden und Abstimmungen an echten Fotos zu prüfen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Original frames are the camera files before Pocket CCD renders them. They stay on this iPhone and are used to re-run the camera recipe and check that new tuning still matches real photos."
+            "value" : "Original frames are the camera files before Aurel renders them. They stay on this iPhone and are used to re-run the camera recipe and check that new tuning still matches real photos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los archivos originales son las capturas previas al procesado de Pocket CCD. Se quedan en este iPhone para re-aplicar recetas y verificar ajustes en fotos reales."
+            "value" : "Los archivos originales son las capturas previas al procesado de Aurel. Se quedan en este iPhone para re-aplicar recetas y verificar ajustes en fotos reales."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les fichiers originaux sont les captures brutes avant le rendu Pocket CCD. Ils restent sur cet iPhone pour réappliquer les recettes et vérifier la fidélité des nouveaux réglages."
+            "value" : "Les fichiers originaux sont les captures brutes avant le rendu Aurel. Ils restent sur cet iPhone pour réappliquer les recettes et vérifier la fidélité des nouveaux réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "元フレームは Pocket CCD の現像前データです。この iPhone 内に留まり、カメラレシピの再適用や新チューニングの検証に使われます。"
+            "value" : "元フレームは Aurel の現像前データです。この iPhone 内に留まり、カメラレシピの再適用や新チューニングの検証に使われます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os arquivos originais vêm direto da câmera antes da revelação do Pocket CCD. Ficam neste iPhone para reprocessar receitas e validar novos ajustes em fotos reais."
+            "value" : "Os arquivos originais vêm direto da câmera antes da revelação do Aurel. Ficam neste iPhone para reprocessar receitas e validar novos ajustes em fotos reais."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原片是 Pocket CCD 渲染之前的相机文件，只留在这台 iPhone 上，用来重跑相机配方、核对新调参在真实照片上是否依然成立。"
+            "value" : "原片是 Aurel 渲染之前的相机文件，只留在这台 iPhone 上，用来重跑相机配方、核对新调参在真实照片上是否依然成立。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原片是 Pocket CCD 渲染之前的相機檔案，只留在這台 iPhone 上，用來重跑相機配方、核對新調參在真實照片上是否依然成立。"
+            "value" : "原片是 Aurel 渲染之前的相機檔案，只留在這台 iPhone 上，用來重跑相機配方、核對新調參在真實照片上是否依然成立。"
           }
         }
       }
@@ -30861,639 +31460,6 @@
         }
       }
     },
-    "Pocket CCD" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD"
-          }
-        }
-      }
-    },
-    "POCKET CCD" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "POCKET CCD"
-          }
-        }
-      }
-    },
-    "Pocket CCD Backup" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD-Backup"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Backup"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de Pocket CCD"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarde Pocket CCD"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD バックアップ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup Pocket CCD"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 备份"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 備份"
-          }
-        }
-      }
-    },
-    "Pocket CCD benchmark.csv" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benchmark.csv"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benchmark.csv"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD prueba.csv"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benchmark.csv"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benchmark.csv"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benchmark.csv"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 基准测试.csv"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 基準測試.csv"
-          }
-        }
-      }
-    },
-    "Pocket CCD couldn’t start the camera. Close other camera apps and try again." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD konnte die Kamera nicht starten. Schließe andere Kamera-Apps und versuche es erneut."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD couldn’t start the camera. Close other camera apps and try again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD no pudo iniciar la cámara. Cierra otras apps de cámara e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD n’a pas pu démarrer l’appareil photo. Fermez les autres apps photo et réessayez."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD でカメラを起動できませんでした。他のカメラアプリを閉じて再試行してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD não conseguiu iniciar a câmera. Feche outros apps de câmera e tente novamente."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 无法启动相机。请关闭其他相机 App 后重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 無法啓動相機。請關閉其他相機 App 後再試一次。"
-          }
-        }
-      }
-    },
-    "Pocket CCD does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD legt kein Konto an, nutzt keine Werbe-SDKs und sendet keine Nutzungsanalysen an Server. Zähler bleiben lokal auf diesem Gerät."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD no crea cuentas, no usa SDKs de publicidad ni envía analíticas. Los datos de inicio, captura, uso y compras se guardan solo en este dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD ne crée aucun compte, n’intègre aucun SDK publicitaire et n’envoie aucune télémétrie. Les compteurs de prise, partage et achat restent sur cet appareil."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD はアカウントを作成せず、広告 SDK や外部への行動分析送信も行いません。設定や撮影・購入記録はこの端末内にのみ保存されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD não cria conta, não usa SDKs de anúncios nem envia métricas para servidores. Contadores de uso, captura e compras ficam apenas neste aparelho."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 不创建账号、不接入广告 SDK，也不向服务器发送产品分析数据。引导、拍摄、分享与购买计数只保存在本机。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 不創建帳號、不接入廣告 SDK，也不向伺服器發送產品分析資料。引導、拍攝、分享與購買計數只儲存在本機。"
-          }
-        }
-      }
-    },
-    "Pocket CCD Full" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Complet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD フル版"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Completo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版"
-          }
-        }
-      }
-    },
-    "Pocket CCD Full is unlocked." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full ist freigeschaltet."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full is unlocked."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full está desbloqueado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Complet est débloqué."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD フル版が解放されました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD Completo está desbloqueado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已解锁 Pocket CCD 完整版。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已解鎖 Pocket CCD 完整版。"
-          }
-        }
-      }
-    },
-    "Pocket CCD Full isn't available in the store yet." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full ist im Store noch nicht verfügbar."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full isn't available in the store yet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full aún no está disponible en la tienda."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Complet n’est pas encore disponible sur le Store."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD フル版はまだストアで利用できません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD Completo ainda não está disponível na loja."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版暂未在商店上架。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版暫未在商店上架。"
-          }
-        }
-      }
-    },
-    "Pocket CCD Full unlocked" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full freigeschaltet"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full unlocked"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Full desbloqueado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Complet débloqué"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD フル版解放済み"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD Completo desbloqueado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版已解锁"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 完整版已解鎖"
-          }
-        }
-      }
-    },
-    "Pocket CCD needs the camera" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD benötigt die Kamera"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD needs the camera"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD necesita la cámara"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD a besoin de l’appareil photo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD にはカメラが必要です"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD precisa da câmera"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 需要相机"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 需要相機"
-          }
-        }
-      }
-    },
-    "Pocket CCD uses add-only access when saving to Photos" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD nutzt beim Sichern nur „Fotos hinzufügen“-Zugriff"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD uses add-only access when saving to Photos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD usa acceso solo para añadir al guardar en Fotos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD utilise uniquement l’accès en ajout pour enregistrer dans Photos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD は「写真」への保存時に追加のみのアクセス権限を使用します"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Pocket CCD usa acesso somente para adicionar ao salvar no Fotos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 保存到照片时仅使用「添加」权限"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pocket CCD 儲存到照片時僅使用「添加」權限"
-          }
-        }
-      }
-    },
     "Pocket Day" : {
       "localizations" : {
         "de" : {
@@ -32386,53 +32352,6 @@
     },
     "POCKETCCD" : {
       "shouldTranslate" : false
-    },
-    "Polaroid" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sofortbild"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantánea"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantané"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インスタント"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantânea"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍立得"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍立得"
-          }
-        }
-      }
     },
     "Portrait · Indoor" : {
       "localizations" : {
@@ -33402,55 +33321,55 @@
     "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Full." : {
 
     },
-    "Purchases are processed by Apple. Pocket CCD reads the current entitlement only to unlock Pocket CCD Full." : {
+    "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Pro." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Käufe werden über Apple abgewickelt. Pocket CCD prüft den Status nur zur Freischaltung von Pocket CCD Full."
+            "value" : "Käufe werden über Apple abgewickelt. Aurel prüft den Status nur zur Freischaltung von Aurel Pro."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purchases are processed by Apple. Pocket CCD reads the current entitlement only to unlock Pocket CCD Full."
+            "value" : "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Pro."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple procesa las compras. Pocket CCD solo consulta tu licencia actual para desbloquear Pocket CCD Full."
+            "value" : "Apple procesa las compras. Aurel solo consulta tu licencia actual para desbloquear Aurel Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les achats sont gérés par Apple. Pocket CCD vérifie uniquement le droit d’accès pour débloquer la version complète."
+            "value" : "Les achats sont gérés par Apple. Aurel vérifie uniquement le droit d’accès pour débloquer la version complète."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "決済は Apple が処理します。Pocket CCD はフル版の解放確認のみを行います。"
+            "value" : "決済は Apple が処理します。Aurel はフル版の解放確認のみを行います。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As compras são processadas pela Apple. O Pocket CCD lê a licença apenas para liberar o Pocket CCD Completo."
+            "value" : "As compras são processadas pela Apple. O Aurel lê a licença apenas para liberar o Aurel Proo."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "购买由 Apple 处理。Pocket CCD 仅读取当前权益以解锁 Pocket CCD 完整版。"
+            "value" : "购买由 Apple 处理。Aurel 仅读取当前权益以解锁 Aurel Pro。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購買由 Apple 處理。Pocket CCD 僅讀取當前權益以解鎖 Pocket CCD 完整版。"
+            "value" : "購買由 Apple 處理。Aurel 僅讀取當前權益以解鎖 Aurel Pro。"
           }
         }
       }
@@ -33600,57 +33519,53 @@
       }
     },
     "Rate Aurel" : {
-
-    },
-    "Rate Pocket CCD" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD bewerten"
+            "value" : "Aurel bewerten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rate Pocket CCD"
+            "value" : "Rate Aurel"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Valora Pocket CCD"
+            "value" : "Valora Aurel"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noter Pocket CCD"
+            "value" : "Noter Aurel"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD を評価"
+            "value" : "Aurel を評価"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avaliar o Pocket CCD"
+            "value" : "Avaliar o Aurel"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "给 Pocket CCD 评分"
+            "value" : "给 Aurel 评分"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "為 Pocket CCD 評分"
+            "value" : "為 Aurel 評分"
           }
         }
       }
@@ -34055,6 +33970,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寫實底片"
+          }
+        }
+      }
+    },
+    "Recipe Card" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezeptkarte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipe Card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjeta receta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte recette"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシピカード"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartão receita"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方卡"
           }
         }
       }
@@ -39011,6 +38978,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享照片"
+          }
+        }
+      }
+    },
+    "Share recipe card (QR)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezeptkarte teilen (QR)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share recipe card (QR)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir tarjeta de receta (QR)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager la carte recette (QR)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシピカードを共有（QR）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar cartão de receita (QR)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享配方卡（二维码）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享配方卡（QR 碼）"
           }
         }
       }
@@ -44870,7 +44889,102 @@
       }
     },
     "This Aurel backup could not be read." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Aurel-Backup konnte nicht gelesen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Aurel backup could not be read."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer esta copia de seguridad de Aurel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette sauvegarde Aurel."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Aurel バックアップを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler este backup do Aurel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取这个 Aurel 备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取這個 Aurel 備份。"
+          }
+        }
+      }
+    },
+    "This Aurel recipe link is invalid or incomplete." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aurel-Rezeptlink ist ungültig oder unvollständig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este enlace de receta de Aurel no es válido o está incompleto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien de recette Aurel est invalide ou incomplet."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Aurel レシピリンクは無効または不完全です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este link de receita do Aurel é inválido ou incompleto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该 Aurel 配方链接无效或不完整。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Aurel 配方連結無效或不完整。"
+          }
+        }
+      }
     },
     "This backup contains invalid or unsafe photo data." : {
       "localizations" : {
@@ -44925,57 +45039,53 @@
       }
     },
     "This backup was created by an unsupported Aurel version." : {
-
-    },
-    "This backup was created by an unsupported Pocket CCD version." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Backup stammt von einer nicht unterstützten Pocket CCD-Version."
+            "value" : "Dieses Backup stammt von einer nicht unterstützten Aurel-Version."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This backup was created by an unsupported Pocket CCD version."
+            "value" : "This backup was created by an unsupported Aurel version."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta copia se creó con una versión no compatible de Pocket CCD."
+            "value" : "Esta copia se creó con una versión no compatible de Aurel."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette sauvegarde provient d’une version non prise en charge de Pocket CCD."
+            "value" : "Cette sauvegarde provient d’une version non prise en charge de Aurel."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このバックアップは非対応の Pocket CCD バージョンで作成されています。"
+            "value" : "このバックアップは非対応の Aurel バージョンで作成されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este backup foi criado por uma versão incompatível do Pocket CCD."
+            "value" : "Este backup foi criado por uma versão incompatível do Aurel."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个备份来自不受支持的 Pocket CCD 版本。"
+            "value" : "这个备份来自不受支持的 Aurel 版本。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個備份來自不受支援的 Pocket CCD 版本。"
+            "value" : "這個備份來自不受支援的 Aurel 版本。"
           }
         }
       }
@@ -45243,54 +45353,54 @@
         }
       }
     },
-    "This permanently removes every photo in this archived roll from Pocket CCD." : {
+    "This permanently removes every photo in this archived roll from Aurel." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dadurch werden alle Fotos dieses archivierten Films dauerhaft aus Pocket CCD entfernt."
+            "value" : "Dadurch werden alle Fotos dieses archivierten Films dauerhaft aus Aurel entfernt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This permanently removes every photo in this archived roll from Pocket CCD."
+            "value" : "This permanently removes every photo in this archived roll from Aurel."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto elimina de forma permanente todas las fotos de este carrete archivado de Pocket CCD."
+            "value" : "Esto elimina de forma permanente todas las fotos de este carrete archivado de Aurel."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cela supprime définitivement toutes les photos de cette pellicule archivée de Pocket CCD."
+            "value" : "Cela supprime définitivement toutes les photos de cette pellicule archivée de Aurel."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアーカイブ済みロール内のすべての写真を Pocket CCD から完全に削除します。"
+            "value" : "このアーカイブ済みロール内のすべての写真を Aurel から完全に削除します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso remove permanentemente do Pocket CCD todas as fotos deste rolo arquivado."
+            "value" : "Isso remove permanentemente do Aurel todas as fotos deste rolo arquivado."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这会从 Pocket CCD 中永久删除此归档胶卷的所有照片。"
+            "value" : "这会从 Aurel 中永久删除此归档胶卷的所有照片。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這會從 Pocket CCD 中永久刪除此歸檔相簿的所有照片。"
+            "value" : "這會從 Aurel 中永久刪除此歸檔相簿的所有照片。"
           }
         }
       }
@@ -45343,105 +45453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這張照片無法準備好傳給 Instagram。請改用系統分享選單。"
-          }
-        }
-      }
-    },
-    "This Pocket CCD backup could not be read." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Pocket CCD-Backup konnte nicht gelesen werden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Pocket CCD backup could not be read."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer esta copia de seguridad de Pocket CCD."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire cette sauvegarde Pocket CCD."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Pocket CCD バックアップを読み込めませんでした。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler este backup do Pocket CCD."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取这个 Pocket CCD 备份。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取這個 Pocket CCD 備份。"
-          }
-        }
-      }
-    },
-    "This Pocket CCD recipe link is invalid or incomplete." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Pocket CCD-Rezeptlink ist ungültig oder unvollständig."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este enlace de receta de Pocket CCD no es válido o está incompleto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce lien de recette Pocket CCD est invalide ou incomplet."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Pocket CCD レシピリンクは無効または不完全です。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este link de receita do Pocket CCD é inválido ou incompleto."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该 Pocket CCD 配方链接无效或不完整。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Pocket CCD 配方連結無效或不完整。"
           }
         }
       }
@@ -45550,6 +45561,58 @@
         }
       }
     },
+    "Three Aurel repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Szene sind drei Aurel-Aufnahmen nötig. Vergleichsreferenzen werden separat bei der Entwicklung analysiert und nie hier importiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three Aurel repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requieren tres repeticiones de Aurel por escena. Las referencias de la competencia se analizan aparte en desarrollo y nunca se importan aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois prises Aurel sont requises par scène. Les références externes sont analysées séparément en développement et jamais importées ici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各シーンで Aurel による3回の撮影が必要です。他社機リファレンスは開発時に別途解析しており、アプリ内には取り込みません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "São necessárias três repetições do Aurel por cena. Referências externas são analisadas à parte no desenvolvimento e nunca são importadas aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个场景需要拍摄三张 Aurel 样片。竞品参考仅在开发阶段单独分析，绝不会导入这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個場景需要拍攝三張 Aurel 樣片。競品參考僅在開發階段單獨分析，絕不會匯入這裡。"
+          }
+        }
+      }
+    },
     "Three cameras, five shooting modes, one roll." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -45599,58 +45662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "三台相機、五種拍攝方式、一卷。"
-          }
-        }
-      }
-    },
-    "Three Pocket CCD repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro Szene sind drei Pocket CCD-Aufnahmen nötig. Vergleichsreferenzen werden separat bei der Entwicklung analysiert und nie hier importiert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three Pocket CCD repetitions are required for each scene. Competitor references are analyzed separately during development and are never imported here."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requieren tres repeticiones de Pocket CCD por escena. Las referencias de la competencia se analizan aparte en desarrollo y nunca se importan aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trois prises Pocket CCD sont requises par scène. Les références externes sont analysées séparément en développement et jamais importées ici."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各シーンで Pocket CCD による3回の撮影が必要です。他社機リファレンスは開発時に別途解析しており、アプリ内には取り込みません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "São necessárias três repetições do Pocket CCD por cena. Referências externas são analisadas à parte no desenvolvimento e nunca são importadas aqui."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个场景需要拍摄三张 Pocket CCD 样片。竞品参考仅在开发阶段单独分析，绝不会导入这里。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每個場景需要拍攝三張 Pocket CCD 樣片。競品參考僅在開發階段單獨分析，絕不會匯入這裡。"
           }
         }
       }
@@ -47372,7 +47383,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pocket CCD フル版を解放"
+            "value" : "Aurel Proを解放"
           }
         },
         "pt-BR" : {
@@ -47847,55 +47858,55 @@
         }
       }
     },
-    "Uses add-only Photos access. Pocket CCD still cannot browse your library." : {
+    "Uses add-only Photos access. Aurel still cannot browse your library." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nutzt reinen „Hinzufügen“-Zugriff. Pocket CCD kann deine Mediathek nicht durchsuchen."
+            "value" : "Nutzt reinen „Hinzufügen“-Zugriff. Aurel kann deine Mediathek nicht durchsuchen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uses add-only Photos access. Pocket CCD still cannot browse your library."
+            "value" : "Uses add-only Photos access. Aurel still cannot browse your library."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa acceso a Fotos solo para añadir. Pocket CCD sigue sin poder ver tu fototeca."
+            "value" : "Usa acceso a Fotos solo para añadir. Aurel sigue sin poder ver tu fototeca."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilise l’accès Photos en ajout seul. Pocket CCD ne peut pas parcourir votre photothèque."
+            "value" : "Utilise l’accès Photos en ajout seul. Aurel ne peut pas parcourir votre photothèque."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「写真」への追加のみ権限を使用するため、Pocket CCD がライブラリを閲覧することはありません。"
+            "value" : "「写真」への追加のみ権限を使用するため、Aurel がライブラリを閲覧することはありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa acesso somente para adicionar ao Fotos. O Pocket CCD não pode navegar pela sua fototeca."
+            "value" : "Usa acesso somente para adicionar ao Fotos. O Aurel não pode navegar pela sua fototeca."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅使用“添加照片”权限，Pocket CCD 仍无法浏览你的照片库。"
+            "value" : "仅使用“添加照片”权限，Aurel 仍无法浏览你的照片库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅使用“添加照片”權限，Pocket CCD 仍無法瀏覽你的照片圖庫。"
+            "value" : "僅使用“添加照片”權限，Aurel 仍無法瀏覽你的照片圖庫。"
           }
         }
       }

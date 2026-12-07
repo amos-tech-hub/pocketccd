@@ -22,9 +22,13 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private var isRecordingFlag = false
     private var isRenderingFrame = false
     private var startTime: CMTime = .invalid
+    private var lastAppendedTime: CMTime = .invalid
+    private var targetFrameRate: Int = 30
+    private var appliesCinema35mm = false
     private var targetSize: CGSize = CGSize(width: 1080, height: 1440)
     private var dateStampEnabled = true
     private var dateStampImage: CIImage?
+    private var cinemaMatteImage: CIImage?
     private var dateStampSize: CGSize = .zero
 
     var isRecording: Bool {
@@ -56,9 +60,10 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         }
 
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PocketCCD-REC-\(UUID().uuidString).mp4")
+            .appendingPathComponent("Aurel-REC-\(UUID().uuidString).mp4")
         try? FileManager.default.removeItem(at: url)
 
+        let fps = quality.targetFrameRate
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -72,8 +77,8 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: quality.averageBitRate,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                AVVideoExpectedSourceFrameRateKey: 30,
-                AVVideoMaxKeyFrameIntervalKey: 30,
+                AVVideoExpectedSourceFrameRateKey: fps,
+                AVVideoMaxKeyFrameIntervalKey: fps,
                 AVVideoAllowFrameReorderingKey: false,
             ],
         ]
@@ -114,6 +119,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
 
         let size = CGSize(width: width, height: height)
         let stamp = dateStamp ? Self.makeDateStampOverlay(canvasSize: size) : nil
+        let matte = quality.appliesCinema35mm ? Self.makeCinemaMatteOverlay(canvasSize: size) : nil
 
         lock.withLock {
             self.writer = writer
@@ -123,9 +129,13 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             self.outputURL = url
             self.sessionStarted = false
             self.startTime = .invalid
+            self.lastAppendedTime = .invalid
+            self.targetFrameRate = fps
+            self.appliesCinema35mm = quality.appliesCinema35mm
             self.targetSize = size
             self.dateStampEnabled = dateStamp
             self.dateStampImage = stamp
+            self.cinemaMatteImage = matte
             self.dateStampSize = size
             self.isRenderingFrame = false
             self.isRecordingFlag = true
@@ -134,10 +144,14 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     }
 
     func appendVideoFrame(_ image: CIImage, timestamp: CMTime) {
-        // Backpressure guard: drop incoming frames if the previous GPU render
-        // is still in flight so `writeQueue` never piles up camera pixel buffers.
+        // Backpressure + 24fps cinema cadence guard: drop incoming frames if GPU is busy
+        // or if the inter-frame delta is shorter than 24fps film cadence.
         let claimed = lock.withLock { () -> Bool in
             guard isRecordingFlag, !isRenderingFrame else { return false }
+            if targetFrameRate == 24, lastAppendedTime.isValid {
+                let delta = CMTimeGetSeconds(CMTimeSubtract(timestamp, lastAppendedTime))
+                if delta < (1.0 / 24.5) { return false }
+            }
             isRenderingFrame = true
             return true
         }
@@ -147,7 +161,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             guard let self else { return }
             defer { self.lock.withLock { self.isRenderingFrame = false } }
             let state = self.lock.withLock {
-                (self.isRecordingFlag, self.writer, self.videoInput, self.adaptor, self.targetSize, self.dateStampImage)
+                (self.isRecordingFlag, self.writer, self.videoInput, self.adaptor, self.targetSize, self.dateStampImage, self.appliesCinema35mm, self.cinemaMatteImage)
             }
             guard state.0, let writer = state.1, let vInput = state.2, let adaptor = state.3,
                   writer.status == .writing, vInput.isReadyForMoreMediaData else { return }
@@ -158,6 +172,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                     self.startTime = timestamp
                     writer.startSession(atSourceTime: timestamp)
                 }
+                self.lastAppendedTime = timestamp
                 return true
             }
             guard started, let pool = adaptor.pixelBufferPool else { return }
@@ -179,7 +194,13 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 .cropped(to: CGRect(x: cropX, y: cropY, width: target.width, height: target.height))
                 .transformed(by: CGAffineTransform(translationX: -cropX, y: -cropY))
 
-            if let stamp = state.5 {
+            if state.6 {
+                frame = Self.applyCinema35mmLook(frame, bounds: CGRect(origin: .zero, size: target))
+            }
+
+            if let matte = state.7 {
+                frame = matte.composited(over: frame)
+            } else if let stamp = state.5 {
                 frame = stamp.composited(over: frame)
             }
 
@@ -229,6 +250,8 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             outputURL = nil
             sessionStarted = false
             isRenderingFrame = false
+            lastAppendedTime = .invalid
+            cinemaMatteImage = nil
             return res
         }
         guard let writer = snapshot.0, let url = snapshot.3 else { return nil }
@@ -284,6 +307,99 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             let padY = canvasSize.height * 0.045
             ns.draw(
                 at: CGPoint(x: canvasSize.width - sz.width - padX, y: canvasSize.height - sz.height - padY),
+                withAttributes: attrs
+            )
+        }
+        guard let cg = img.cgImage else { return nil }
+        return CIImage(cgImage: cg)
+    }
+
+    /// Lightweight real-time 35mm physical halation (crimson-amber specular scatter) +
+    /// subtle silver-halide grain for 24P CINE video recording.
+    private static func applyCinema35mmLook(_ image: CIImage, bounds: CGRect) -> CIImage {
+        var out = image
+
+        // 1. Isolate bright specular highlights (> 0.78), CLAMP negative values to 0
+        //    so darks/midtones are 100% untouched, then blur for warm crimson-amber 35mm halation.
+        let threshold: CGFloat = 0.78
+        let invRange = 1.0 / (1.0 - threshold)
+        let highlightMask = out
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: invRange * 0.90, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: invRange * 0.36, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: invRange * 0.10, w: 0),
+                "inputBiasVector": CIVector(
+                    x: -threshold * invRange * 0.90,
+                    y: -threshold * invRange * 0.36,
+                    z: -threshold * invRange * 0.10,
+                    w: 0
+                ),
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
+            ])
+            .cropped(to: bounds)
+
+        let halationBlur = highlightMask
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 12.0])
+            .cropped(to: bounds)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.34, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 0.22, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0.10, w: 0),
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
+            ])
+
+        out = halationBlur.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: out,
+        ]).cropped(to: bounds)
+
+        // 2. Subtle organic 35mm silver grain
+        if let noise = CIFilter(name: "CIRandomGenerator")?.outputImage?.cropped(to: bounds) {
+            let mono = noise.applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 0.0,
+                kCIInputContrastKey: 1.25,
+            ])
+            let subtle = mono.applyingFilter("CIColorMatrix", parameters: [
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.042),
+            ])
+            out = subtle.applyingFilter("CISoftLightBlendMode", parameters: [
+                kCIInputBackgroundImageKey: out,
+            ]).cropped(to: bounds)
+        }
+        return out
+    }
+
+    /// Pre-rendered crisp cinema letterbox matte with subtle `AUREL · 35MM 24P` imprint.
+    private static func makeCinemaMatteOverlay(canvasSize: CGSize) -> CIImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let barHeight = round(canvasSize.height * 0.11)
+        let img = UIGraphicsImageRenderer(size: canvasSize, format: format).image { ctx in
+            let cg = ctx.cgContext
+            UIColor.black.setFill()
+            cg.fill(CGRect(x: 0, y: 0, width: canvasSize.width, height: barHeight))
+            cg.fill(CGRect(x: 0, y: canvasSize.height - barHeight, width: canvasSize.width, height: barHeight))
+
+            let fontSize = max(13, round(canvasSize.width * 0.017))
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.92, green: 0.64, blue: 0.38, alpha: 0.78),
+                .kern: 2.2,
+            ]
+            let label = NSString(string: "AUREL · 35MM 24P")
+            let sz = label.size(withAttributes: attrs)
+            label.draw(
+                at: CGPoint(
+                    x: (canvasSize.width - sz.width) * 0.5,
+                    y: canvasSize.height - barHeight + (barHeight - sz.height) * 0.5
+                ),
                 withAttributes: attrs
             )
         }

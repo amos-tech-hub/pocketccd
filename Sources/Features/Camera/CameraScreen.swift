@@ -39,6 +39,7 @@ struct CameraScreen: View {
     @AppStorage("lightLeakEnabled") private var lightLeakEnabled = false
     @AppStorage("starburstEnabled") private var starburstEnabled = false
     @AppStorage("shareFrameStyle") private var shareFrameStyleRaw = ShareFrameStyle.gallery.rawValue
+    @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @AppStorage("ccdVideoQuality") private var videoQualityRaw = CCDVideoQuality.hd1080.rawValue
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
     @State private var isVideoMode = false
@@ -218,7 +219,7 @@ struct CameraScreen: View {
                     lastThumbnail: lastCaptureThumbnail,
                     onLockedLook: { paywallSource = .camera; showUpgrade = true },
                     onToggleVideoQuality: {
-                        videoQualityRaw = (videoQuality == .hd1080 ? CCDVideoQuality.lofi480 : .hd1080).rawValue
+                        videoQualityRaw = videoQuality.next.rawValue
                     },
                     onSelectSelfieFill: { color in
                         selfieFillColorRaw = color.rawValue
@@ -1491,7 +1492,51 @@ struct CameraScreen: View {
         }
     }
 
-    private func presentResult(_ result: CaptureResult, wasTrial: Bool) async {
+    private func presentResult(_ rawResult: CaptureResult, wasTrial: Bool) async {
+        // Apply the user's selected frame style (Gallery White/Dark, Recipe Card, Instant,
+        // 35mm Film, Digicam) right at capture finish so preview, roll, and saved Photos all match.
+        let selectedStyle = ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .none
+        let effectiveStyle: ShareFrameStyle = rawResult.camera == .instant ? .polaroid : selectedStyle
+        let activeRecipe = recipeStore.activeRecipe
+        let result: CaptureResult
+        if shareBorderEnabled, effectiveStyle != .none, !rawResult.hasBakedFrame {
+            let framedFrames = await Task.detached(priority: .userInitiated) {
+                rawResult.frames.map { frame -> CapturedFrame in
+                    let framed: UIImage
+                    if effectiveStyle == .recipeCard, let activeRecipe {
+                        framed = RecipeCardRenderer.render(
+                            recipe: activeRecipe,
+                            sample: frame.image,
+                            opticalReadout: frame.metadata?.opticalReadout,
+                            date: rawResult.createdAt
+                        )
+                    } else {
+                        framed = StylizedFrameRenderer.render(
+                            frame.image,
+                            style: effectiveStyle,
+                            camera: rawResult.camera,
+                            date: rawResult.createdAt,
+                            recipeName: rawResult.recipeName,
+                            opticalReadout: frame.metadata?.opticalReadout
+                        )
+                    }
+                    return frame.withImage(framed)
+                }
+            }.value
+            result = CaptureResult(
+                mode: rawResult.mode,
+                camera: rawResult.camera,
+                createdAt: rawResult.createdAt,
+                frames: framedFrames,
+                suggestedIndex: rawResult.suggestedIndex,
+                momentVideoURL: rawResult.momentVideoURL,
+                recipeName: rawResult.recipeName,
+                hasBakedFrame: true
+            )
+        } else {
+            result = rawResult
+        }
+
         let needsAllowance = !purchaseStore.canUse(result.camera)
         let isTrial = needsAllowance && (wasTrial || purchaseStore.remainingFreeSaves(for: result.camera) <= pendingFreeSaveIDs.count)
         let reservesSave = needsAllowance && !isTrial

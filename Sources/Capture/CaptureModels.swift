@@ -103,6 +103,19 @@ struct CapturedFrame: Identifiable {
         )
     }
 
+    func withImage(_ newImage: UIImage) -> CapturedFrame {
+        CapturedFrame(
+            image: newImage,
+            role: role,
+            qualityScore: qualityScore,
+            eyeOpenness: eyeOpenness,
+            sharpness: sharpness,
+            hasFaces: hasFaces,
+            rescue: rescue,
+            metadata: metadata
+        )
+    }
+
     func ranksBefore(_ other: CapturedFrame) -> Bool {
         FrameAssessment(
             overall: qualityScore,
@@ -129,6 +142,7 @@ struct CaptureResult: Identifiable {
     let suggestedIndex: Int
     var momentVideoURL: URL? = nil
     let recipeName: String?
+    let hasBakedFrame: Bool
 
     init(
         mode: CaptureMode,
@@ -137,7 +151,8 @@ struct CaptureResult: Identifiable {
         frames: [CapturedFrame],
         suggestedIndex: Int,
         momentVideoURL: URL? = nil,
-        recipeName: String? = nil
+        recipeName: String? = nil,
+        hasBakedFrame: Bool = false
     ) {
         // A result without frames used to crash later on `suggestedFrame`;
         // fail at the construction site where the missing capture is obvious.
@@ -149,6 +164,7 @@ struct CaptureResult: Identifiable {
         self.suggestedIndex = suggestedIndex
         self.momentVideoURL = momentVideoURL
         self.recipeName = recipeName
+        self.hasBakedFrame = hasBakedFrame
     }
 
     var suggestedFrame: CapturedFrame {

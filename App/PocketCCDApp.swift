@@ -103,11 +103,12 @@ struct PocketCCDApp: App {
                 showOnboardingOfferIfNeeded()
             }
             .onOpenURL { url in
-                guard url.scheme?.lowercased() == "pocketccd" else { return }
+                let scheme = url.scheme?.lowercased()
+                guard scheme == "aurel" || scheme == "pocketccd" else { return }
                 guard let recipe = CustomRecipeStore.decodeRecipeURL(url) else {
                     recipeImportFeedback = RecipeImportFeedback(
                         title: String(localized: "Couldn’t import recipe"),
-                        message: String(localized: "This Pocket CCD recipe link is invalid or incomplete.")
+                        message: String(localized: "This Aurel recipe link is invalid or incomplete.")
                     )
                     return
                 }

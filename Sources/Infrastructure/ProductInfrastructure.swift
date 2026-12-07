@@ -295,7 +295,7 @@ final class PurchaseStore {
                     localized: "The store is temporarily unavailable. Check your connection and try again."
                 )
             } else {
-                purchaseMessage = String(localized: "Pocket CCD Full isn't available in the store yet.")
+                purchaseMessage = String(localized: "Aurel Pro isn't available in the store yet.")
             }
             return
         }
@@ -311,7 +311,7 @@ final class PurchaseStore {
                 ProductMetrics.record(.purchaseCompleted, parameters: context)
                 await transaction.finish()
                 await refreshEntitlements()
-                if isFullUnlocked { purchaseMessage = String(localized: "Pocket CCD Full is unlocked.") }
+                if isFullUnlocked { purchaseMessage = String(localized: "Aurel Pro is unlocked.") }
             case .success(.unverified):
                 outcome = "unverified"
                 purchaseMessage = String(localized: "The purchase couldn't be verified.")
@@ -347,7 +347,7 @@ final class PurchaseStore {
             outcome = isFullUnlocked ? "restored" : "noPurchaseFound"
             purchaseMessage = isFullUnlocked
                 ? String(localized: "Your purchase was restored.")
-                : String(localized: "No previous Pocket CCD Full purchase was found.")
+                : String(localized: "No previous Aurel Pro purchase was found.")
         } catch {
             purchaseMessage = String(localized: "Couldn't restore purchases. Check your connection and try again.")
         }

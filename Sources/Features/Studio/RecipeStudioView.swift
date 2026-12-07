@@ -688,6 +688,7 @@ struct RecipeStudioSheet: View {
         switch style {
         case .gallery: "rectangle.portrait.topthird.inset.filled"
         case .galleryDark: "rectangle.portrait.bottomthird.inset.filled"
+        case .recipeCard: "qrcode.viewfinder"
         case .polaroid: "photo.artframe"
         case .filmStrip: "film"
         case .digicam: "rectangle.inset.filled"
@@ -848,7 +849,9 @@ struct RecordedVideoReviewSheet: View {
 
                     VStack(spacing: 10) {
                         HStack {
-                            Text("CCD REC · \(look.badgeCode) · \(quality.label)")
+                            Text(quality == .cinema24
+                                 ? "AUREL 35MM · \(look.badgeCode) · \(quality.label)"
+                                 : "CCD REC · \(look.badgeCode) · \(quality.label)")
                                 .pocketFont(9, weight: .bold, design: .monospaced)
                                 .tracking(1.2)
                                 .foregroundStyle(CameraTheme.accent)

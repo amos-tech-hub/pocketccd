@@ -73,7 +73,7 @@ struct ArchivedRollsView: View {
                 get: { deleteArchive != nil },
                 set: { if !$0 { deleteArchive = nil } }
             )) {
-                Text("This permanently removes every photo in this archived roll from Pocket CCD.")
+                Text("This permanently removes every photo in this archived roll from Aurel.")
                     .pocketFont(11)
                     .foregroundStyle(CameraTheme.muted)
                     .padding(.horizontal, 16)
