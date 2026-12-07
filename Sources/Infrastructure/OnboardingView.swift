@@ -19,7 +19,7 @@ struct PocketOnboardingView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                CameraTheme.background.ignoresSafeArea()
+                AurelAmbientBackground(intensity: 1.25)
 
                 // Wide surfaces are the exception on an iPhone-only, portrait
                 // app: a foldable's inner display and anything that reports a
@@ -129,7 +129,7 @@ struct PocketOnboardingView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("POCKET CCD")
+            Text("AUREL")
                 .pocketFont(9, weight: .bold, design: .monospaced)
                 .tracking(2.4)
                 .foregroundStyle(CameraTheme.ink)

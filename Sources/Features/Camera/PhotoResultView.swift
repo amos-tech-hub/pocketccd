@@ -87,7 +87,7 @@ struct PhotoResultView: View {
 
     var body: some View {
         ZStack {
-            CameraTheme.background.ignoresSafeArea()
+            AurelAmbientBackground(intensity: 0.92)
                 .task {
                     canShareToStory = InstagramStoriesSharer.isAvailable
                 }
@@ -363,7 +363,11 @@ struct PhotoResultView: View {
             Text("PREVIEW · \(result.createdAt.formatted(.dateTime.hour().minute()))")
                 .pocketFont(8.5, weight: .bold, design: .monospaced)
                 .tracking(1.2)
-                .foregroundStyle(CameraTheme.muted)
+                .foregroundStyle(CameraTheme.ink.opacity(0.82))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay { Capsule().stroke(CameraTheme.glassBorder, lineWidth: 0.75) }
 
             Spacer(minLength: 0)
 
@@ -371,11 +375,11 @@ struct PhotoResultView: View {
                 attemptClose()
             } label: {
                 Image(systemName: "xmark")
-                    .pocketFont(16, weight: .semibold)
+                    .pocketFont(15, weight: .semibold)
                     .foregroundStyle(CameraTheme.ink)
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.10), in: Circle())
-                    .overlay { Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.5) }
+                    .frame(width: 38, height: 38)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay { Circle().stroke(CameraTheme.glassBorder, lineWidth: 0.8) }
                     .frame(width: CameraTheme.hit, height: CameraTheme.hit)
                     .contentShape(Circle())
             }
@@ -384,9 +388,7 @@ struct PhotoResultView: View {
         }
         .foregroundStyle(CameraTheme.ink)
         .padding(.horizontal, 14)
-        .frame(height: 56)
-        .background(CameraTheme.panel)
-        .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
+        .frame(height: 48)
     }
 
     private var resultDock: some View {
@@ -597,15 +599,16 @@ struct PhotoResultView: View {
                 image = stampedForSharing(image, camera: result.camera, date: result.createdAt)
             }
             if shareBorderEnabled {
-                let rawStyle = UserDefaults.standard.string(forKey: "shareFrameStyle") ?? ShareFrameStyle.polaroid.rawValue
-                let preferred = ShareFrameStyle(rawValue: rawStyle) ?? .polaroid
+                let rawStyle = UserDefaults.standard.string(forKey: "shareFrameStyle") ?? ShareFrameStyle.gallery.rawValue
+                let preferred = ShareFrameStyle(rawValue: rawStyle) ?? .gallery
                 let style: ShareFrameStyle = result.camera == .instant ? .polaroid : preferred
                 image = StylizedFrameRenderer.render(
                     image,
                     style: style,
                     camera: result.camera,
                     date: result.createdAt,
-                    recipeName: result.recipeName
+                    recipeName: result.recipeName,
+                    opticalReadout: selectedFrame.metadata?.opticalReadout
                 )
             }
             item = ImagingColorPipeline.exportImage(image) ?? image

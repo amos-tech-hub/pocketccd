@@ -291,7 +291,7 @@ struct CameraSettingsView: View {
                                     Text("Action Button & Lock Screen")
                                         .pocketFont(14.5, weight: .medium)
                                         .foregroundStyle(CameraTheme.ink)
-                                    Text("Bind Pocket CCD to Action Button, Control Center, or Siri via Shortcuts.")
+                                    Text("Bind Aurel to Action Button, Control Center, or Siri via Shortcuts.")
                                         .pocketFont(11.5)
                                         .foregroundStyle(CameraTheme.muted)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -332,7 +332,7 @@ struct CameraSettingsView: View {
                     SettingsGroup("POCKETCCD", symbol: "camera.aperture") {
                         if purchaseStore.isFullUnlocked {
                             PocketLabeledRow(
-                                title: "Pocket CCD Full",
+                                title: "Aurel Full",
                                 detail: "Every camera body is unlocked on this Apple Account.",
                                 value: String(localized: "Unlocked"),
                                 symbol: "checkmark.seal.fill"
@@ -341,7 +341,7 @@ struct CameraSettingsView: View {
                             NavigationLink {
                                 UpgradeView(store: purchaseStore, source: .settings)
                             } label: {
-                                SettingsLinkRow("Pocket CCD Full", symbol: "sparkles", value: String(localized: "One-time purchase"))
+                                SettingsLinkRow("Aurel Full", symbol: "sparkles", value: String(localized: "One-time purchase"))
                             }
                             SettingsDivider()
                             Button {
@@ -356,7 +356,7 @@ struct CameraSettingsView: View {
                         SettingsDivider()
                         NavigationLink { PocketPrivacyView() } label: { SettingsLinkRow("Privacy", symbol: "hand.raised") }
                         SettingsDivider()
-                        NavigationLink { PocketAboutView() } label: { SettingsLinkRow("About Pocket CCD", symbol: "info.circle") }
+                        NavigationLink { PocketAboutView() } label: { SettingsLinkRow("About Aurel", symbol: "info.circle") }
                     }
                     HStack(spacing: 18) {
                         Label("Tap to focus", systemImage: "viewfinder")

@@ -218,7 +218,7 @@ struct PocketRollView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: isBuildingDay)
-        .background(surface.ignoresSafeArea())
+        .background { AurelAmbientBackground(intensity: 0.95) }
         .foregroundStyle(CameraTheme.ink)
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
@@ -453,7 +453,7 @@ struct PocketRollView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .background(CameraTheme.background)
+        .background(.ultraThinMaterial)
         .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
     }
 
@@ -586,7 +586,7 @@ struct PocketRollView: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 10)
-        .background(surface)
+        .background(.ultraThinMaterial)
         .overlay(alignment: .top) {
             Rectangle().fill(CameraTheme.line).frame(height: 0.5)
         }

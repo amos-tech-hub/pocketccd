@@ -1037,11 +1037,13 @@ extension CCDLook {
     /// a creamy tint; N2 stays minimal so sodium streetlamps keep their amber core.
     var highlightChromaRolloff: Float {
         switch self {
+        case .medium: 0.34
+        case .kodakGold, .fujiNeg, .cinema, .filmLook, .nostalgic, .negative: 0.30
         case .chrome, .party: 0.28
-        case .amber, .negative, .medium, .glow: 0.18
-        case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .kodak645, .nostalgic, .leica, .seagull, .pocket4, .kodakGold: 0.16
-        case .instant: 0.12
-        case .night: 0.08
+        case .leica, .kodak645, .street, .portrait, .amber, .glow: 0.24
+        case .compact, .fujiReala, .seagull, .pocket4: 0.18
+        case .instant: 0.14
+        case .night: 0.10
         case .mono: 0.0
         }
     }

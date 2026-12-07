@@ -1,6 +1,9 @@
 import CoreImage
+import ImageIO
 import Metal
+import Observation
 import UIKit
+import UniformTypeIdentifiers
 
 /// Hardware memory tier for older iOS 17+ iPhones (XR / XS / 11 / 12 with 3–4 GB RAM).
 /// Keeps preview resolution and 3D LUT cache bounded so switching across 21 bodies
@@ -13,6 +16,7 @@ enum DeviceMemoryTier {
 /// intermediate calculations in linear half-float; quantize only for display.
 enum ImagingColorPipeline {
     static let output = CGColorSpace(name: CGColorSpace.sRGB)!
+    static let displayP3 = CGColorSpace(name: CGColorSpace.displayP3)!
     static let working = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
     static let sharedContext = makeContext()
     private static var exportContext: CIContext { sharedContext }
@@ -30,16 +34,37 @@ enum ImagingColorPipeline {
                             .cacheIntermediates: false])
     }
 
-    static func displayImage(_ image: CIImage, using context: CIContext) -> CGImage? {
-        context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: output)
+    static func displayImage(_ image: CIImage, using context: CIContext, wideGamut: Bool = false) -> CGImage? {
+        let colorSpace = wideGamut ? displayP3 : output
+        return context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace)
     }
 
     static func exportImage(_ image: UIImage) -> UIImage? {
         let upright = image.withOrientationBakedIn()
         guard let cg = upright.cgImage else { return nil }
-        if cg.colorSpace?.name == output.name, cg.bitsPerComponent == 8 { return upright }
+        if (cg.colorSpace?.name == output.name || cg.colorSpace?.name == displayP3.name),
+           cg.bitsPerComponent == 8 { return upright }
         guard let converted = displayImage(CIImage(cgImage: cg), using: exportContext) else { return nil }
         return UIImage(cgImage: converted, scale: upright.scale, orientation: .up)
+    }
+
+    /// Encodes a UIImage to JPEG while strictly preserving its CGImage ICC
+    /// profile (Display P3 or sRGB) via ImageIO instead of stripping wide gamut.
+    static func encodeJPEG(_ image: UIImage, quality: CGFloat = 0.94) -> Data? {
+        let upright = image.withOrientationBakedIn()
+        guard let cg = upright.cgImage else { return upright.jpegData(compressionQuality: quality) }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else {
+            return upright.jpegData(compressionQuality: quality)
+        }
+        let options: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: quality
+        ]
+        CGImageDestinationAddImage(dest, cg, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            return upright.jpegData(compressionQuality: quality)
+        }
+        return out as Data
     }
 }
 
@@ -188,6 +213,29 @@ struct SceneMetering: Sendable {
     let highlightFraction: Double
     let flashExpected: Bool
     var toneAnchor: SceneToneAnchor? = nil
+    /// 20-bin normalized luminance histogram (`0...1`) computed on the 32 px
+    /// metering proxy at 2 Hz — zero extra GPU cost.
+    var histogram: [Float] = []
+}
+
+/// Live viewfinder luminance histogram state shared with the compact HUD
+/// overlay so 2 Hz updates only redraw the tiny waveform pill, never the
+/// entire camera chrome.
+@MainActor
+@Observable
+final class LiveHistogramState {
+    static let shared = LiveHistogramState()
+
+    private(set) var bins: [Float] = []
+    private(set) var highlightClipped = false
+
+    private init() {}
+
+    func update(bins: [Float], highlightClipped: Bool) {
+        guard !bins.isEmpty else { return }
+        self.bins = bins
+        self.highlightClipped = highlightClipped
+    }
 }
 
 /// Conservative feedback: ignore small light sources, never brighten beyond
@@ -503,6 +551,7 @@ enum DateStampRenderer {
         let format = UIGraphicsImageRendererFormat()
         format.scale = max(image.scale, 1)
         format.opaque = false
+        format.preferredRange = .automatic
         let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
         return renderer.image { context in
             image.draw(in: CGRect(origin: .zero, size: image.size))

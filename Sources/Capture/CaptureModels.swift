@@ -263,11 +263,27 @@ final class DeviceTiltUI {
     /// Degrees to rotate portrait-locked UI elements so they stand upright.
     private(set) var rotationDegrees: Double = 0
 
+    /// Continuous roll deviation from the nearest 90° cardinal axis (-45°...+45°),
+    /// used to render the Leica/Halide-style viewfinder horizon level.
+    private(set) var horizonDeviation: Double = 0
+
+    /// True when the phone is held within ±1.2° of perfectly level.
+    var isLevel: Bool { abs(horizonDeviation) <= 1.2 }
+
     var isLandscape: Bool { abs(rotationDegrees) == 90 }
 
     private init() {}
 
     func update(x: Double, y: Double) {
+        // Compute continuous roll angle relative to upright/landscape axis.
+        let mag = hypot(x, y)
+        if mag > 0.35 {
+            let angleDeg = atan2(x, -y) * 180.0 / .pi // 0° upright portrait, ±90° landscape
+            let nearestCardinal = (angleDeg / 90.0).rounded() * 90.0
+            let dev = angleDeg - nearestCardinal
+            // Gentle exponential smoothing eliminates sensor micro-jitter.
+            horizonDeviation = horizonDeviation * 0.65 + dev * 0.35
+        }
         // Hysteresis prevents jitter near the 45° diagonal.
         let target: Double
         if abs(x) > abs(y) + 0.28 {

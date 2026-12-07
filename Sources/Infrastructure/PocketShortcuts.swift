@@ -113,9 +113,9 @@ enum PocketCameraShortcutOption: String, AppEnum {
 }
 
 struct OpenPocketCameraIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Pocket CCD"
+    static let title: LocalizedStringResource = "Open Aurel"
     static let description = IntentDescription(
-        "Launch Pocket CCD straight into the live viewfinder. Assign to the Action Button or Lock Screen."
+        "Launch Aurel straight into the live viewfinder. Assign to the Action Button or Lock Screen."
     )
     static let openAppWhenRun: Bool = true
 
@@ -132,7 +132,7 @@ struct OpenPocketCameraIntent: AppIntent {
 struct ShootDirectFlashIntent: AppIntent {
     static let title: LocalizedStringResource = "Shoot Direct Flash (IX8)"
     static let description = IntentDescription(
-        "Open Pocket CCD directly in IX8 Party Flash mode with direct flash ready."
+        "Open Aurel directly in IX8 Party Flash mode with direct flash ready."
     )
     static let openAppWhenRun: Bool = true
 
@@ -146,7 +146,7 @@ struct ShootDirectFlashIntent: AppIntent {
 struct RecordCCDVideoIntent: AppIntent {
     static let title: LocalizedStringResource = "Record CCD Video"
     static let description = IntentDescription(
-        "Open Pocket CCD straight into live 1080P / 480P retro video mode."
+        "Open Aurel straight into live 1080P / 480P retro video mode."
     )
     static let openAppWhenRun: Bool = true
 

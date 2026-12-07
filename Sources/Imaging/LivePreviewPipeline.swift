@@ -406,17 +406,25 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                        bounds: CGRect(x: 0, y: 0, width: width, height: height),
                        format: .RGBA8, colorSpace: ImagingColorPipeline.output)
         var luminance = 0.0, highlights = 0.0
+        let binCount = 20
+        var bins = [Int](repeating: 0, count: binCount)
         for i in stride(from: 0, to: pixels.count, by: 4) {
             let r = Double(pixels[i]) / 255, g = Double(pixels[i + 1]) / 255
             let b = Double(pixels[i + 2]) / 255
-            luminance += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            luminance += luma
+            let idx = min(binCount - 1, max(0, Int(luma * Double(binCount))))
+            bins[idx] += 1
             if min(r, g, b) > 0.985 { highlights += 1 }
         }
+        let peak = max(1, bins.max() ?? 1)
+        let normalizedBins = bins.map { Float($0) / Float(peak) }
         let count = Double(width * height)
         return SceneMetering(luminance: luminance / count,
                              highlightFraction: highlights / count,
                              flashExpected: flashExpected,
-                             toneAnchor: CCDLook.toneAnchor(fromRGBA8: pixels))
+                             toneAnchor: CCDLook.toneAnchor(fromRGBA8: pixels),
+                             histogram: normalizedBins)
     }
 
     private struct FrameConfiguration {

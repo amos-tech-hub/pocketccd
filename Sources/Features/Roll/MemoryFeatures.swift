@@ -126,8 +126,8 @@ enum PocketRollBackupError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: String(localized: "This Pocket CCD backup could not be read.")
-        case .unsupportedVersion: String(localized: "This backup was created by an unsupported Pocket CCD version.")
+        case .unreadable: String(localized: "This Aurel backup could not be read.")
+        case .unsupportedVersion: String(localized: "This backup was created by an unsupported Aurel version.")
         case .invalidContents: String(localized: "This backup contains invalid or unsafe photo data.")
         case .noUsablePhotos: String(localized: "The backup did not contain any new usable photos.")
         }
@@ -217,7 +217,7 @@ final class RollStore {
         let fileName = "\(id.uuidString).jpg"
         let destination = directory.appendingPathComponent(fileName)
         let written = await Task.detached(priority: .utility) { [image] in
-            guard let data = image.jpegData(compressionQuality: 0.94) else { return false }
+            guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94) else { return false }
             do {
                 try data.write(to: destination, options: .atomic)
                 return true
@@ -1170,7 +1170,7 @@ enum DaySummaryRenderer {
                 .font: UIFont.monospacedSystemFont(ofSize: kind == .intro ? 62 : 50, weight: .bold),
                 .foregroundColor: amber
             ]
-            let cardText = kind == .intro ? title.uppercased() : "POCKET CCD"
+            let cardText = kind == .intro ? title.uppercased() : "AUREL"
             let cardSize = cardText.size(withAttributes: titleAttributes)
             cardText.draw(at: CGPoint(x: (size.width - cardSize.width) / 2,
                                       y: size.height / 2 - cardSize.height / 2),
@@ -1561,7 +1561,7 @@ enum PairedMemoryRenderer {
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor(red: 0.055, green: 0.058, blue: 0.052, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            "POCKET CCD / TWO VIEWPOINTS".draw(
+            "AUREL / TWO VIEWPOINTS".draw(
                 at: CGPoint(x: margin, y: 54),
                 withAttributes: [
                     .font: UIFont.monospacedSystemFont(ofSize: 34, weight: .bold),

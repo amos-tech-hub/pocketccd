@@ -55,7 +55,7 @@ struct UpgradeView: View {
                             planPicker
                         }
 
-                        PocketGroup("INCLUDED IN POCKET CCD FULL") {
+                        PocketGroup("INCLUDED IN AUREL FULL") {
                             PocketLabeledRow(
                                 title: "All \(CCDLook.allCases.count) Iconic CCD & Film Bodies",
                                 detail: "Classic CCDs, medium-format colour, street negative, cinema moods & instant film — plus future bodies.",
@@ -238,7 +238,7 @@ struct UpgradeView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.seal.fill")
                         .foregroundStyle(CameraTheme.accent)
-                    Text("Pocket CCD Full unlocked")
+                    Text("Aurel Full unlocked")
                         .pocketFont(10, weight: .bold, design: .monospaced)
                         .tracking(1.2)
                         .foregroundStyle(CameraTheme.ink)
@@ -680,14 +680,14 @@ struct PocketPrivacyView: View {
                 PocketGroup("YOUR PHOTOS") {
                     PocketLabeledRow(title: "Camera processing happens on this device", symbol: "iphone", showsChevron: false)
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    PocketLabeledRow(title: "Pocket CCD uses add-only access when saving to Photos", symbol: "photo.badge.plus")
+                    PocketLabeledRow(title: "Aurel uses add-only access when saving to Photos", symbol: "photo.badge.plus")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     PocketLabeledRow(title: "Local backups stay in files you choose", symbol: "externaldrive")
                 }
                 PocketGroup("DATA") {
                     VStack(alignment: .leading, spacing: 10) {
-                        PocketFootnote("Pocket CCD does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device.")
-                        PocketFootnote("Purchases are processed by Apple. Pocket CCD reads the current entitlement only to unlock Pocket CCD Full.")
+                        PocketFootnote("Aurel does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device.")
+                        PocketFootnote("Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Full.")
                     }
                     .padding(12)
                 }
@@ -791,7 +791,7 @@ struct PocketAboutView: View {
                     Image(systemName: "camera.aperture")
                         .pocketFont(40, weight: .light)
                         .foregroundStyle(CameraTheme.accent)
-                    Text("Pocket CCD")
+                    Text("Aurel")
                         .pocketFont(26, weight: .bold)
                         .foregroundStyle(CameraTheme.ink)
                     Text("A small camera with a long memory.")
@@ -836,7 +836,7 @@ struct PocketAboutView: View {
                     Button {
                         requestReview()
                     } label: {
-                        PocketLabeledRow(title: "Rate Pocket CCD", symbol: "star")
+                        PocketLabeledRow(title: "Rate Aurel", symbol: "star")
                     }
                     .buttonStyle(.plain)
                 }

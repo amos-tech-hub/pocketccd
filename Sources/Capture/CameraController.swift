@@ -104,6 +104,33 @@ struct PhotoFrameMetadata: Sendable, Codable, Equatable {
         return log2(aperture * aperture / seconds) - log2(iso / 100)
     }
 
+    /// Clean optical telemetry line for Gallery Watermark frames, e.g.
+    /// `24mm  f/1.8  1/125s  ISO 64`. Returns `nil` when EXIF is absent.
+    var opticalReadout: String? {
+        guard let exif,
+              let values = (try? PropertyListSerialization.propertyList(from: exif, format: nil)) as? [String: Any]
+        else { return nil }
+        var parts: [String] = []
+        if let focal35 = (values[kCGImagePropertyExifFocalLenIn35mmFilm as String] as? NSNumber)?.intValue, focal35 > 0 {
+            parts.append("\(focal35)mm")
+        }
+        if let aperture = (values[kCGImagePropertyExifFNumber as String] as? NSNumber)?.doubleValue, aperture > 0 {
+            parts.append(String(format: "f/%.1f", aperture))
+        }
+        if let seconds = (values[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue, seconds > 0 {
+            if seconds < 0.5 {
+                let denom = max(1, Int(round(1.0 / seconds)))
+                parts.append("1/\(denom)s")
+            } else {
+                parts.append(String(format: "%.1fs", seconds))
+            }
+        }
+        if let iso = (values[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.intValue, iso > 0 {
+            parts.append("ISO \(iso)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "  ")
+    }
+
 
     init(_ properties: [String: Any], isProRAW: Bool = false) {
         func encode(_ key: CFString) -> Data? {
@@ -319,7 +346,10 @@ final class CameraController: NSObject {
                 photoOutput.maxPhotoQualityPrioritization = .quality
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
+                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
+                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+                }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
                 if photoOutput.isResponsiveCaptureSupported {
                     photoOutput.isResponsiveCaptureEnabled = true
                 }
@@ -444,26 +474,50 @@ final class CameraController: NSObject {
             : .off
         let expectsFlash = resolvedFlashMode == .on
             || (resolvedFlashMode == .auto && photoOutput.isFlashScene)
-        // Apple ProRAW is incompatible with `.speed` prioritization (used to
-        // preserve manual ISO/shutter and crisp hardware flash sync); fall back
-        // to processed capture in those modes instead of failing or hanging.
-        let useProRAW = isProRAWActive
+        // Two-tier Zero-ISP RAW capture:
+        // 1. Pro iPhones: Apple ProRAW (12-bit linear DNG with clean highlight headroom).
+        // 2. Standard & older iPhones with a physical wide sensor: Native 12-bit
+        //    Bayer RAW when flash is strictly `.off` and zoom is 1.0x.
+        //    AVFoundation REQUIRES `photoQualityPrioritization = .speed` and
+        //    `flashMode = .off` for non-ProRAW Bayer RAW — passing `.quality` or
+        //    `.auto` flash throws an NSInvalidArgumentException on `sessionQueue`
+        //    and stalls the capture continuation forever.
+        let useAppleProRAW = isProRAWActive
             && !proModeEnabled
             && !expectsFlash
             && photoOutput.isAppleProRAWEnabled
+        let isPhysicalBackWide = cameraPosition == .back
+            && activeInput?.device.isVirtualDevice == false
+        let canUseBayerRAW = isProRAWActive
+            && !useAppleProRAW
+            && !proModeEnabled
+            && resolvedFlashMode == .off
+            && isPhysicalBackWide
+            && zoomFactor <= 1.02
         let settings: AVCapturePhotoSettings
-        if useProRAW,
+        let useBayerRAW: Bool
+        if useAppleProRAW,
            let rawFormat = photoOutput.availableRawPhotoPixelFormatTypes.first(where: { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
             settings = AVCapturePhotoSettings(rawPixelFormatType: rawFormat)
+            useBayerRAW = false
+        } else if canUseBayerRAW,
+                  let bayerFormat = photoOutput.availableRawPhotoPixelFormatTypes.first(where: { !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
+            settings = AVCapturePhotoSettings(rawPixelFormatType: bayerFormat)
+            useBayerRAW = true
         } else {
             settings = AVCapturePhotoSettings()
+            useBayerRAW = false
         }
-        if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
+        if !useBayerRAW, cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
             settings.flashMode = resolvedFlashMode
         }
-        settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
-                                                                         hardwareFlash: expectsFlash,
-                                                                         fastCapture: !useProRAW)
+        if useBayerRAW {
+            settings.photoQualityPrioritization = .speed
+        } else {
+            settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
+                                                                             hardwareFlash: expectsFlash,
+                                                                             fastCapture: !useAppleProRAW)
+        }
 
         var flashLimitApplied = false
         var requestedMaxSeconds: Double? = nil
@@ -755,7 +809,10 @@ final class CameraController: NSObject {
                 session.addInput(newInput)
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
+                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
+                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+                }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1418,6 +1475,9 @@ final class CameraController: NSObject {
     }
 
     private func applySceneMetering(_ scene: SceneMetering, deviceID: String) {
+        if !scene.histogram.isEmpty {
+            LiveHistogramState.shared.update(bins: scene.histogram, highlightClipped: scene.highlightFraction > 0.035)
+        }
         guard let device = activeInput?.device, device.uniqueID == deviceID,
               !proModeEnabled, !isCapturing, !movieOutput.isRecording,
               abs(exposureBias) < 0.01 else { return }
@@ -1500,7 +1560,10 @@ final class CameraController: NSObject {
                 session.addInput(newInput)
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
+                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
+                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+                }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1536,14 +1599,24 @@ final class CameraController: NSObject {
         formatMax >= target ? target : nil
     }
 
-    /// Decodes Apple ProRAW DNG while retaining Apple's local tone map and full
-    /// 16-bit extended-linear dynamic range so highlight headroom (>1.0) and
-    /// smooth shadow gradations flow losslessly into `CCDLook.render()`.
-    nonisolated private static func decodedProRAW(from data: Data) -> UIImage? {
+    /// Decodes Apple ProRAW or Zero-ISP 12-bit Bayer RAW DNG directly into
+    /// 16-bit extended-linear RGBAh so highlight headroom (>1.0) and smooth
+    /// shadow gradations flow losslessly into `CCDLook.render()` without Apple
+    /// Deep Fusion oversharpening.
+    nonisolated private static func decodedProRAW(from data: Data, isBayerRAW: Bool = false) -> UIImage? {
         guard let rawFilter = CIRAWFilter(imageData: data, identifierHint: nil) else { return nil }
-        rawFilter.sharpnessAmount = 0.35
-        rawFilter.luminanceNoiseReductionAmount = 0.06
-        rawFilter.localToneMapAmount = 0.85
+        if isBayerRAW {
+            rawFilter.sharpnessAmount = 0.0
+            rawFilter.luminanceNoiseReductionAmount = 0.16
+            rawFilter.colorNoiseReductionAmount = 0.48
+            rawFilter.boostAmount = 0.25
+            rawFilter.boostShadowAmount = 0.12
+            rawFilter.localToneMapAmount = 0.0
+        } else {
+            rawFilter.sharpnessAmount = 0.18
+            rawFilter.luminanceNoiseReductionAmount = 0.06
+            rawFilter.localToneMapAmount = 0.75
+        }
         guard let output = rawFilter.outputImage,
               let cg = captureContext.createCGImage(
                   output,
@@ -1866,7 +1939,8 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         error: Error?
     ) {
         let encoded = photo.fileDataRepresentation()
-        let rawDecoded: UIImage? = (photo.isRawPhoto ? encoded.flatMap { Self.decodedProRAW(from: $0) } : nil)
+        let isBayerRAW = !output.isAppleProRAWEnabled
+        let rawDecoded: UIImage? = (photo.isRawPhoto ? encoded.flatMap { Self.decodedProRAW(from: $0, isBayerRAW: isBayerRAW) } : nil)
         let decoded = rawDecoded ?? photo.pixelBuffer.flatMap {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
@@ -1964,6 +2038,7 @@ final class ShutterSoundPlayer {
     private var prepared = false
 
     func play(for look: CCDLook, flashed: Bool = false) {
+        triggerMechanicalHaptic(for: look)
         let enabled = UserDefaults.standard.object(forKey: "shutterSoundEnabled") as? Bool ?? true
         guard enabled else { return }
         prepareIfNeeded()
@@ -1976,6 +2051,19 @@ final class ShutterSoundPlayer {
         }
         player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
         if !player.isPlaying { player.play() }
+    }
+
+    /// Two-stage physical mechanical shutter feel (first curtain crisp release +
+    /// damped second curtain close ~18ms later) using non-blocking UIKit haptics
+    /// so it never stalls the main thread or conflicts with AVAudioSession.
+    private func triggerMechanicalHaptic(for look: CCDLook) {
+        let isHeavyBody = look == .leica || look == .medium || look == .seagull || look == .kodak645
+        let first = UIImpactFeedbackGenerator(style: isHeavyBody ? .heavy : .rigid)
+        first.impactOccurred(intensity: isHeavyBody ? 0.85 : 0.72)
+        let delay: TimeInterval = isHeavyBody ? 0.022 : 0.015
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: isHeavyBody ? 0.48 : 0.36)
+        }
     }
 
     private func prepareIfNeeded() {

@@ -2,31 +2,55 @@ import SwiftUI
 import UIKit
 
 enum CameraTheme {
-    static let ink = Color(white: 0.94)
-    static let muted = Color(white: 0.58)
-    static let panel = Color(red: 0.075, green: 0.078, blue: 0.075)
-    static let background = Color(red: 0.035, green: 0.037, blue: 0.035)
-    static let cameraWell = Color(red: 0.13, green: 0.135, blue: 0.13)
-    static let line = Color.white.opacity(0.11)
-    static let accent = Color(red: 0.94, green: 0.68, blue: 0.24)
-    static let shutter = Color(red: 0.86, green: 0.86, blue: 0.82)
-    static let record = Color(red: 0.94, green: 0.25, blue: 0.20)
-    static let controlRadius: CGFloat = 12
-    static let cardRadius: CGFloat = 14
-    static let heroRadius: CGFloat = 16
+    // Aurel Flagship Identity — Warm Darkroom Velvet + 35mm Crimson-Amber Light Leak + Liquid Glass
+    static let ink = Color(red: 0.97, green: 0.955, blue: 0.94)
+    static let muted = Color(red: 0.68, green: 0.63, blue: 0.62)
+    static let panel = Color(red: 0.105, green: 0.082, blue: 0.088)
+    static let background = Color(red: 0.065, green: 0.050, blue: 0.056)
+    static let cameraWell = Color(red: 0.145, green: 0.118, blue: 0.125)
+    static let line = Color.white.opacity(0.13)
+    // Signature Aurel Ember (echoing the 35mm crimson-amber light leak App Icon)
+    static let accent = Color(red: 0.96, green: 0.46, blue: 0.28)
+    static let accentGold = Color(red: 0.98, green: 0.68, blue: 0.30)
+    static let shutter = Color(red: 0.96, green: 0.94, blue: 0.92)
+    static let record = Color(red: 0.96, green: 0.28, blue: 0.24)
+    static let controlRadius: CGFloat = 14
+    static let cardRadius: CGFloat = 18
+    static let heroRadius: CGFloat = 22
+
+    static let emberGradient = LinearGradient(
+        colors: [
+            Color(red: 0.98, green: 0.64, blue: 0.26),
+            Color(red: 0.93, green: 0.34, blue: 0.26),
+            Color(red: 0.74, green: 0.16, blue: 0.30),
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
+    static let glassBorder = LinearGradient(
+        colors: [
+            Color.white.opacity(0.28),
+            Color.white.opacity(0.08),
+            Color(red: 0.96, green: 0.46, blue: 0.28).opacity(0.14),
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
     static let metallicPanel = LinearGradient(
         colors: [
-            Color(red: 0.082, green: 0.085, blue: 0.082),
-            Color(red: 0.052, green: 0.054, blue: 0.052),
+            Color(red: 0.12, green: 0.088, blue: 0.096).opacity(0.86),
+            Color(red: 0.072, green: 0.054, blue: 0.060).opacity(0.94),
         ],
         startPoint: .top,
         endPoint: .bottom
     )
     static let shutterRingGradient = LinearGradient(
         colors: [
-            Color(white: 0.86),
-            Color(white: 0.48),
-            Color(white: 0.76),
+            Color(red: 0.99, green: 0.74, blue: 0.42),
+            Color(red: 0.94, green: 0.42, blue: 0.30),
+            Color(red: 0.84, green: 0.76, blue: 0.74),
         ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
@@ -133,12 +157,57 @@ struct PocketPanel<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(CameraTheme.cameraWell, in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
+            .background(CameraTheme.cameraWell.opacity(0.45), in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 0.8)
+                    .stroke(CameraTheme.glassBorder, lineWidth: 0.85)
             }
+    }
+}
+
+/// Atmospheric Aurel 35mm Light-Leak backdrop matching the app icon's signature
+/// crimson-burgundy → warm coral → golden-amber diagonal beam. Eliminates flat
+/// dead-black screens while keeping photography colors crisp and true.
+struct AurelAmbientBackground: View {
+    var intensity: Double = 1.0
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.115, green: 0.068, blue: 0.082),
+                    Color(red: 0.072, green: 0.052, blue: 0.060),
+                    Color(red: 0.055, green: 0.044, blue: 0.050),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            // Soft upper-left 35mm golden-coral light leak bloom
+            RadialGradient(
+                colors: [
+                    Color(red: 0.98, green: 0.56, blue: 0.24).opacity(0.24 * intensity),
+                    Color(red: 0.86, green: 0.24, blue: 0.26).opacity(0.16 * intensity),
+                    Color(red: 0.48, green: 0.08, blue: 0.22).opacity(0.08 * intensity),
+                    Color.clear,
+                ],
+                center: UnitPoint(x: 0.08, y: 0.04),
+                startRadius: 10,
+                endRadius: 420
+            )
+            // Subtle lower-right rose-crimson counterweight glow
+            RadialGradient(
+                colors: [
+                    Color(red: 0.72, green: 0.18, blue: 0.34).opacity(0.14 * intensity),
+                    Color.clear,
+                ],
+                center: UnitPoint(x: 0.92, y: 0.90),
+                startRadius: 20,
+                endRadius: 340
+            )
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -157,18 +226,22 @@ struct PocketButton: View {
                 Text(LocalizedStringKey(title))
                     .pocketFont(14, weight: .semibold)
             }
-            .foregroundStyle(filled ? Color.black : CameraTheme.ink)
+            .foregroundStyle(filled ? Color.white : CameraTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(
-                filled ? CameraTheme.accent : CameraTheme.cameraWell,
-                in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-            )
-            .overlay {
-                if !filled {
+            .background {
+                if filled {
                     RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                        .stroke(Color.white.opacity(0.09), lineWidth: 0.8)
+                        .fill(CameraTheme.emberGradient)
+                } else {
+                    RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                        .fill(.ultraThinMaterial)
                 }
             }
+            .overlay {
+                RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                    .stroke(filled ? AnyShapeStyle(Color.white.opacity(0.22)) : AnyShapeStyle(CameraTheme.glassBorder), lineWidth: 0.9)
+            }
+            .shadow(color: filled ? CameraTheme.accent.opacity(0.28) : .clear, radius: 12, y: 4)
             .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)

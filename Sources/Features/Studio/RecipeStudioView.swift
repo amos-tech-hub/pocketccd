@@ -686,6 +686,8 @@ struct RecipeStudioSheet: View {
 
     private func frameSymbol(for style: ShareFrameStyle) -> String {
         switch style {
+        case .gallery: "rectangle.portrait.topthird.inset.filled"
+        case .galleryDark: "rectangle.portrait.bottomthird.inset.filled"
         case .polaroid: "photo.artframe"
         case .filmStrip: "film"
         case .digicam: "rectangle.inset.filled"

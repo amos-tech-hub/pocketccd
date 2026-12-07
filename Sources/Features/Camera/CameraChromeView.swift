@@ -38,6 +38,7 @@ struct CameraChrome: View {
     let onShutter: () -> Void
     @State private var isCameraDrawerOpen = false
     @State private var showExposureSlider = false
+    @AppStorage("showLiveHistogram") private var showLiveHistogram = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,8 +71,11 @@ struct CameraChrome: View {
                 }
                 .overlay(alignment: .topLeading) {
                     viewfinderTopStatus
-                        .padding(.leading, 12)
-                        .padding(.top, 10)
+                        .padding(.leading, 14)
+                        .padding(.top, 22)
+                }
+                .overlay {
+                    HorizonLevelOverlay()
                 }
 
             VStack(spacing: 0) {
@@ -114,7 +118,20 @@ struct CameraChrome: View {
             .padding(.bottom, 10)
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial)
             .background(CameraTheme.metallicPanel)
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.20),
+                        CameraTheme.accent.opacity(0.18),
+                        Color.white.opacity(0.06),
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(height: 0.75)
+            }
         }
         .disabled(isCapturing)
         .fullScreenCover(isPresented: Binding(
@@ -156,15 +173,34 @@ struct CameraChrome: View {
                         .overlay { Capsule().stroke(Color.white.opacity(0.15), lineWidth: 0.75) }
                 }
                 .buttonStyle(.plain)
-            } else if isProRAWActive {
-                Text("RAW")
-                    .pocketHUDFont(8, weight: .bold, design: .monospaced)
-                    .tracking(0.8)
-                    .foregroundStyle(CameraTheme.accent)
-                    .padding(.horizontal, 9)
-                    .frame(height: 22)
-                    .background(Color.black.opacity(0.48), in: Capsule())
-                    .overlay { Capsule().stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.75) }
+            } else {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        showLiveHistogram.toggle()
+                    }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(isProRAWActive ? "RAW · P3" : "P3")
+                            .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
+                            .tracking(0.8)
+                            .foregroundStyle(isProRAWActive ? CameraTheme.accentGold : CameraTheme.ink.opacity(0.88))
+                        if showLiveHistogram {
+                            LiveHistogramOverlay()
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Color.black.opacity(0.56), in: Capsule())
+                    .overlay {
+                        Capsule().stroke(
+                            isProRAWActive ? CameraTheme.accentGold.opacity(0.55) : Color.white.opacity(0.18),
+                            lineWidth: 0.75
+                        )
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Toggle live luminance histogram")
             }
         }
     }
@@ -265,17 +301,20 @@ struct CameraChrome: View {
                         Text(String(format: "%+.1f", exposureBias))
                             .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
                     }
-                    .foregroundStyle(evActive ? CameraTheme.accent : CameraTheme.ink.opacity(0.9))
+                    .foregroundStyle(evActive ? CameraTheme.accentGold : CameraTheme.ink)
                     .padding(.horizontal, 13)
                     .frame(height: 36)
-                    .background(
-                        evActive ? CameraTheme.accent.opacity(0.14) : Color.white.opacity(0.08),
-                        in: Capsule()
-                    )
+                    .background {
+                        if evActive {
+                            Capsule().fill(CameraTheme.accent.opacity(0.22))
+                        } else {
+                            Capsule().fill(.ultraThinMaterial)
+                        }
+                    }
                     .overlay {
                         Capsule().stroke(
-                            showExposureSlider ? CameraTheme.accent.opacity(0.7) : Color.white.opacity(0.08),
-                            lineWidth: 0.75
+                            showExposureSlider ? AnyShapeStyle(CameraTheme.accent.opacity(0.85)) : AnyShapeStyle(CameraTheme.glassBorder),
+                            lineWidth: 0.85
                         )
                     }
                 }
@@ -293,17 +332,21 @@ struct CameraChrome: View {
                             .tracking(0.6)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(hasActiveFX ? Color.black : CameraTheme.ink)
+                    .foregroundStyle(hasActiveFX ? Color.white : CameraTheme.ink)
                     .padding(.horizontal, 14)
                     .frame(height: 36)
-                    .background(
-                        hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.08),
-                        in: Capsule()
-                    )
-                    .overlay {
-                        if !hasActiveFX {
-                            Capsule().stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                    .background {
+                        if hasActiveFX {
+                            Capsule().fill(CameraTheme.emberGradient)
+                        } else {
+                            Capsule().fill(.ultraThinMaterial)
                         }
+                    }
+                    .overlay {
+                        Capsule().stroke(
+                            hasActiveFX ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(CameraTheme.glassBorder),
+                            lineWidth: 0.85
+                        )
                     }
                 }
                 .buttonStyle(.plain)
@@ -464,10 +507,7 @@ private struct TopControls: View {
             // small View keeps the MainActor-isolated `pocketHUDFont` call out
             // of it (Swift 6 warning).
             HUDIcon(systemName: "photo.on.rectangle")
-                .foregroundStyle(CameraTheme.ink)
-                .frame(width: CameraTheme.control, height: CameraTheme.control)
-                .background(Color.white.opacity(0.08), in: Circle())
-                .overlay { Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.5) }
+                .foregroundStyle(CameraTheme.ink.opacity(0.92))
                 .frame(width: CameraTheme.hit, height: CameraTheme.hit, alignment: .center)
                 .contentShape(Circle())
         }
@@ -485,17 +525,20 @@ private struct TopControls: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
-                .foregroundStyle(flashIsActive ? CameraTheme.accent : CameraTheme.ink.opacity(0.82))
+                .foregroundStyle(flashIsActive ? CameraTheme.accentGold : CameraTheme.ink.opacity(0.92))
                 .padding(.horizontal, 12)
                 .frame(height: CameraTheme.control)
-                .background(
-                    flashIsActive ? CameraTheme.accent.opacity(0.15) : Color.white.opacity(0.08),
-                    in: Capsule()
-                )
+                .background {
+                    if flashIsActive {
+                        Capsule().fill(CameraTheme.accent.opacity(0.24))
+                    } else {
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                }
                 .overlay {
                     Capsule().stroke(
-                        flashIsActive ? CameraTheme.accent.opacity(0.65) : Color.white.opacity(0.08),
-                        lineWidth: 0.75
+                        flashIsActive ? AnyShapeStyle(CameraTheme.accent.opacity(0.75)) : AnyShapeStyle(CameraTheme.glassBorder),
+                        lineWidth: 0.85
                     )
                 }
                 .contentShape(Capsule())
@@ -510,30 +553,23 @@ private struct TopControls: View {
             Button {
                 showCaptureModes = true
             } label: {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     Image(systemName: captureModeSymbol)
-                        .pocketHUDFont(13.5, weight: .semibold)
+                        .pocketHUDFont(13, weight: .semibold)
                         .foregroundStyle(CameraTheme.accent)
-                    VStack(alignment: .leading, spacing: 0.5) {
-                        Text(captureMode.shortTitle)
-                            .pocketHUDFont(11, weight: .semibold)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text("TIMER \(timerMode == .off ? String(localized: "OFF") : timerMode.shortTitle)")
-                            .pocketHUDFont(8, weight: .medium, design: .monospaced)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .foregroundStyle(timerMode == .off ? CameraTheme.muted : CameraTheme.accent)
-                    }
+                    Text(timerMode == .off ? captureMode.shortTitle : "\(captureMode.shortTitle) · \(timerMode.shortTitle)")
+                        .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Image(systemName: "chevron.down")
-                        .pocketHUDFont(8.5, weight: .bold)
+                        .pocketHUDFont(8, weight: .bold)
                         .foregroundStyle(CameraTheme.muted)
                 }
                 .foregroundStyle(CameraTheme.ink)
                 .padding(.horizontal, 12)
-                .frame(height: CameraTheme.control)
-                .background(Color.white.opacity(0.08), in: Capsule())
-                .overlay { Capsule().stroke(Color.white.opacity(0.08), lineWidth: 0.75) }
+                .frame(height: 36)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay { Capsule().stroke(CameraTheme.glassBorder, lineWidth: 0.85) }
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -548,17 +584,15 @@ private struct TopControls: View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: symbol)
-                    .pocketHUDFont(15, weight: .semibold)
-                    .foregroundStyle(CameraTheme.ink)
+                    .pocketHUDFont(17, weight: .medium)
+                    .foregroundStyle(CameraTheme.ink.opacity(0.92))
                     .frame(width: CameraTheme.control, height: CameraTheme.control)
-                    .background(Color.white.opacity(0.08), in: Circle())
-                    .overlay { Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.5) }
                 if badge > 0 {
                     Text(badge, format: .number)
                         .pocketHUDFont(7.5, weight: .bold, design: .monospaced)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                         .frame(minWidth: 14, minHeight: 14)
-                        .background(CameraTheme.accent, in: Circle())
+                        .background(CameraTheme.emberGradient, in: Circle())
                         .offset(x: 2, y: -2)
                 }
             }
@@ -852,41 +886,41 @@ private struct ShutterControls: View {
                     VStack(spacing: 4) {
                         ZStack(alignment: .topTrailing) {
                             CameraBodyThumbnail(look: look)
-                                .frame(width: 66, height: 30)
+                                .frame(width: 56, height: 26)
                             if isLocked {
                                 Text(remaining > 0 ? "\(remaining)" : "★")
                                     .pocketHUDFont(7, weight: .bold, design: .monospaced)
-                                    .foregroundStyle(Color.black)
-                                    .padding(.horizontal, 5)
-                                    .frame(height: 14)
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, 4)
+                                    .frame(height: 13)
                                     .background(CameraTheme.accent, in: Capsule())
                             }
                         }
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Circle()
                                 .fill(CameraTheme.color(for: look.accent))
-                                .frame(width: 6, height: 6)
-                            Text(look.personality)
-                                .pocketHUDFont(11.5, weight: .semibold)
+                                .frame(width: 5, height: 5)
+                            Text(look.badgeCode)
+                                .pocketHUDFont(10, weight: .bold, design: .monospaced)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .minimumScaleFactor(0.8)
                                 .foregroundStyle(CameraTheme.ink)
                             Image(systemName: isCameraDrawerOpen ? "chevron.down" : "chevron.up")
-                                .pocketHUDFont(8.5, weight: .bold)
+                                .pocketHUDFont(7.5, weight: .bold)
                                 .foregroundStyle(CameraTheme.accent)
                         }
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 4)
                     }
-                    .frame(width: 96, height: 64)
+                    .frame(width: 78, height: 58)
                     .background(
-                        CameraTheme.cameraWell,
+                        .ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
                             .stroke(
-                                isCameraDrawerOpen ? CameraTheme.accent : Color.white.opacity(0.10),
-                                lineWidth: isCameraDrawerOpen ? 1.5 : 0.75
+                                isCameraDrawerOpen ? AnyShapeStyle(CameraTheme.emberGradient) : AnyShapeStyle(CameraTheme.glassBorder),
+                                lineWidth: isCameraDrawerOpen ? 1.6 : 0.9
                             )
                     }
                     .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
@@ -900,39 +934,24 @@ private struct ShutterControls: View {
 
             Button(action: onShutter) {
                 ZStack {
-                    // Brushed metallic machined outer ring
+                    // Clean Apple/Leica minimalist shutter ring + tactile solid plunger
                     Circle()
-                        .fill(CameraTheme.shutterRingGradient)
-                        .frame(width: 82, height: 82)
-                        .overlay {
-                            Circle().stroke(Color.black.opacity(0.7), lineWidth: 1.5)
-                        }
-                    Circle()
-                        .fill(Color(red: 0.06, green: 0.065, blue: 0.06))
-                        .frame(width: 72, height: 72)
+                        .stroke(Color.white.opacity(0.88), lineWidth: 3)
+                        .frame(width: 74, height: 74)
                     if isVideoMode {
                         RoundedRectangle(cornerRadius: isRecordingVideo ? 8 : 30, style: .continuous)
                             .fill(CameraTheme.record)
-                            .frame(width: isRecordingVideo ? 30 : 58, height: isRecordingVideo ? 30 : 58)
+                            .frame(width: isRecordingVideo ? 28 : 60, height: isRecordingVideo ? 28 : 60)
                             .animation(.easeOut(duration: 0.16), value: isRecordingVideo)
                     } else {
                         Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [Color(white: 0.96), Color(white: 0.78)],
-                                    center: .topLeading,
-                                    startRadius: 4,
-                                    endRadius: 38
-                                )
-                            )
+                            .fill(Color(red: 0.98, green: 0.97, blue: 0.95))
                             .frame(width: 60, height: 60)
-                            .overlay {
-                                Circle().stroke(Color.white.opacity(0.55), lineWidth: 1)
-                            }
                             .scaleEffect(isCapturing ? 0.88 : 1)
+                            .animation(.easeOut(duration: 0.12), value: isCapturing)
                     }
                 }
-                .frame(width: CameraTheme.hit + 42, height: 88)
+                .frame(width: CameraTheme.hit + 36, height: 84)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -943,6 +962,78 @@ private struct ShutterControls: View {
         .padding(.horizontal, 18)
         .padding(.top, 4)
         .padding(.bottom, 18)
+    }
+}
+
+/// Leica LUX / Halide-style hairline horizon level centered in the viewfinder.
+/// Appears subtly when holding the phone within ±14° of level, snaps to amber
+/// gold with a tactile micro-tick when dead level (±1.2°), and stays hidden otherwise.
+private struct HorizonLevelOverlay: View {
+    @State private var tiltUI = DeviceTiltUI.shared
+    @State private var wasLevel = false
+
+    var body: some View {
+        let dev = tiltUI.horizonDeviation
+        let visible = abs(dev) <= 14.0
+        let level = tiltUI.isLevel
+        ZStack {
+            if visible {
+                // Fixed center reference ticks (left & right of center line)
+                HStack(spacing: 46) {
+                    Rectangle()
+                        .fill(Color.white.opacity(level ? 0.0 : 0.45))
+                        .frame(width: 8, height: 1)
+                    Rectangle()
+                        .fill(Color.white.opacity(level ? 0.0 : 0.45))
+                        .frame(width: 8, height: 1)
+                }
+                // Live rotating hairline bar
+                Rectangle()
+                    .fill(level ? CameraTheme.accent : Color.white.opacity(0.72))
+                    .frame(width: level ? 62 : 42, height: level ? 1.5 : 1)
+                    .shadow(color: .black.opacity(0.6), radius: 1, y: 0.5)
+                    .rotationEffect(.degrees(level ? 0 : -dev))
+                    .animation(.easeOut(duration: 0.08), value: dev)
+            }
+        }
+        .rotationEffect(.degrees(tiltUI.rotationDegrees))
+        .allowsHitTesting(false)
+        .onChange(of: level) { _, isNowLevel in
+            if isNowLevel && !wasLevel && visible {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.45)
+            }
+            wasLevel = isNowLevel
+        }
+    }
+}
+
+/// Compact Halide/Indigo-style 20-bin live luminance histogram embedded inside
+/// the `RAW · P3` status pill when toggled on. Highlights bin turns amber when
+/// > 3.5% of frame pixels clip.
+private struct LiveHistogramOverlay: View {
+    @State private var state = LiveHistogramState.shared
+
+    var body: some View {
+        let bins = state.bins
+        HStack(alignment: .bottom, spacing: 1) {
+            if bins.isEmpty {
+                ForEach(0..<12, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 0.5)
+                        .fill(Color.white.opacity(0.25))
+                        .frame(width: 1.5, height: 3)
+                }
+            } else {
+                ForEach(bins.indices, id: \.self) { i in
+                    let h = max(2, CGFloat(bins[i]) * 12)
+                    let isHighlightBin = i >= bins.count - 2 && state.highlightClipped
+                    RoundedRectangle(cornerRadius: 0.5)
+                        .fill(isHighlightBin ? CameraTheme.accent : Color.white.opacity(0.78))
+                        .frame(width: 1.5, height: h)
+                }
+            }
+        }
+        .frame(height: 12, alignment: .bottom)
+        .animation(.easeOut(duration: 0.18), value: bins)
     }
 }
 

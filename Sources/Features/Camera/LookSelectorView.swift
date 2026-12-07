@@ -42,6 +42,7 @@ struct LookSelector: View {
     var onDismiss: (() -> Void)? = nil
 
     @State private var isManaging = false
+    @State private var selectedCategory: CCDLook.Category? = nil
     @State private var hiddenRawValues: Set<String> = VisibleCameraStore.hiddenRawValues()
     @State private var tiltUI = DeviceTiltUI.shared
 
@@ -55,7 +56,8 @@ struct LookSelector: View {
 
     private var sections: [(category: CCDLook.Category, looks: [CCDLook])] {
         let categories: [CCDLook.Category] = [.iconic, .ccd, .film, .studio, .cinema, .instant]
-        return categories.compactMap { category in
+        let filtered = (!isManaging && selectedCategory != nil) ? [selectedCategory!] : categories
+        return filtered.compactMap { category in
             let allInCategory = VisibleCameraStore.flagshipOrder.filter { $0.category == category }
             let looks = isManaging
                 ? allInCategory
@@ -66,7 +68,7 @@ struct LookSelector: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.03, green: 0.03, blue: 0.035).ignoresSafeArea()
+            AurelAmbientBackground(intensity: 1.08)
 
             if tiltUI.isLandscape {
                 landscapeBody
@@ -90,7 +92,12 @@ struct LookSelector: View {
             headerBar
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
-                .padding(.bottom, 12)
+                .padding(.bottom, 10)
+
+            if !isManaging {
+                categoryFilterBar
+                    .padding(.bottom, 12)
+            }
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -311,6 +318,45 @@ struct LookSelector: View {
         .buttonStyle(.plain)
     }
 
+    private var categoryFilterBar: some View {
+        let allCategories: [CCDLook.Category] = [.iconic, .ccd, .film, .studio, .cinema, .instant]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterChip(title: "ALL", isSelected: selectedCategory == nil) {
+                    withAnimation(.easeOut(duration: 0.16)) { selectedCategory = nil }
+                }
+                ForEach(allCategories, id: \.self) { cat in
+                    filterChip(title: cat.title, isSelected: selectedCategory == cat) {
+                        withAnimation(.easeOut(duration: 0.16)) { selectedCategory = cat }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func filterChip(title: LocalizedStringResource, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                .tracking(0.8)
+                .foregroundStyle(isSelected ? Color.white : CameraTheme.ink.opacity(0.82))
+                .padding(.horizontal, 13)
+                .frame(height: 30)
+                .background {
+                    if isSelected {
+                        Capsule().fill(CameraTheme.emberGradient)
+                    } else {
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                }
+                .overlay {
+                    Capsule().stroke(isSelected ? AnyShapeStyle(Color.white.opacity(0.24)) : AnyShapeStyle(CameraTheme.glassBorder), lineWidth: 0.8)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var headerBar: some View {
         ZStack {
             HStack {
@@ -400,10 +446,23 @@ struct LookSelector: View {
                 }
                 .frame(height: 20)
 
-                CameraBodyThumbnail(look: look)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: compact ? 38 : 48)
-                    .opacity(isManaging && !isVisible ? 0.35 : 1.0)
+                ZStack {
+                    // Subtle warm studio spotlight behind each transparent camera body
+                    // so obsidian & silver hardware gleams inside its glass showcase.
+                    RadialGradient(
+                        colors: [
+                            (isSelected && !isManaging ? CameraTheme.accent : Color.white).opacity(isSelected && !isManaging ? 0.22 : 0.10),
+                            Color.clear,
+                        ],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: compact ? 28 : 38
+                    )
+                    CameraBodyThumbnail(look: look)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: compact ? 38 : 48)
+                }
+                .opacity(isManaging && !isVisible ? 0.35 : 1.0)
 
                 VStack(spacing: 2) {
                     Text(look.personality)
@@ -428,16 +487,25 @@ struct LookSelector: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(
-                Color(white: 0.085),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .ultraThinMaterial,
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+            .background(
+                CameraTheme.cameraWell.opacity(isSelected && !isManaging ? 0.45 : 0.28),
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(
-                        !isManaging && isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                        lineWidth: !isManaging && isSelected ? 1.5 : 0.75
+                        !isManaging && isSelected ? AnyShapeStyle(CameraTheme.emberGradient) : AnyShapeStyle(CameraTheme.glassBorder),
+                        lineWidth: !isManaging && isSelected ? 1.6 : 0.85
                     )
             }
+            .shadow(
+                color: !isManaging && isSelected ? CameraTheme.accent.opacity(0.24) : Color.black.opacity(0.18),
+                radius: !isManaging && isSelected ? 12 : 6,
+                y: 4
+            )
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)

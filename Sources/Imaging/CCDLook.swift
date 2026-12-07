@@ -210,11 +210,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     #endif
 
     /// The graded frame, or `nil` when Core Image cannot hand one back.
-    private func gradedCGImage(_ image: CIImage) -> CGImage? {
+    private func gradedCGImage(_ image: CIImage, wideGamut: Bool = false) -> CGImage? {
         #if DEBUG
         if Self.simulateRenderFailure { return nil }
         #endif
-        return ImagingColorPipeline.displayImage(image, using: Self.renderContext)
+        return ImagingColorPipeline.displayImage(image, using: Self.renderContext, wideGamut: wideGamut)
     }
 
     func render(
@@ -229,7 +229,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         focalCrop: CGFloat = 1,
         dateStampFormat: DateStampFormat = .dayMonthYear,
         effects: RenderEffects = .all,
-        conditions: CaptureImagingConditions = .init()
+        conditions: CaptureImagingConditions = .init(),
+        wideGamut: Bool = false
     ) -> UIImage? {
         guard let input = CIImage(image: image) else { return nil }
 
@@ -258,12 +259,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // take this photo") even though the shutter had already fired. Fall back
         // to the cropped, ungraded image so a capture is never lost; the look is
         // wrong for that one frame, the photo is not.
-        var cgImage = gradedCGImage(adjusted)
+        var cgImage = gradedCGImage(adjusted, wideGamut: wideGamut)
         if cgImage == nil {
             #if DEBUG
             print("[PocketCCD] graded render failed, falling back: extent=\(croppedInput.extent) look=\(self.shortName)")
             #endif
-            cgImage = ImagingColorPipeline.displayImage(croppedInput, using: Self.renderContext)
+            cgImage = ImagingColorPipeline.displayImage(croppedInput, using: Self.renderContext, wideGamut: wideGamut)
         }
         guard let cgImage else { return nil }
         // Camera captures already arrive in upright pixels via `videoRotationAngle`
@@ -501,29 +502,37 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // Optical micro-contrast via gentle medium-radius unsharp mask gives 3D
         // lens bite without the harsh 1-px white halos of digital sharpeners.
         let microContrastIntensity = conditions.isProRAW ? 0.22 : (0.10 + effectiveSharpening * 0.8)
-        let sharpened = microContrastIntensity > 0.01
+        var sharpened = microContrastIntensity > 0.01
             ? denoised.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: max(1.0, 2.2 * pitch),
                 kCIInputIntensityKey: microContrastIntensity * conditions.sharpeningScale
             ]).cropped(to: extent)
             : denoised
+        // 3D Pop local clarity pass for flagship modern optics (M11, X2D, GR3, 645D, W1)
+        // on full-res captures: bounded radius keeps Metal render fast even at 48 MP.
+        let clarity = opticalClarityBoost
+        if clarity > 0.005, max(extent.width, extent.height) >= 1200 {
+            sharpened = sharpened.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: min(6.0, max(2.5, 4.5 * pitch)),
+                kCIInputIntensityKey: clarity * conditions.sharpeningScale
+            ]).cropped(to: extent)
+        }
 
-        // Organic silver-halide film grain blended symmetrically in perceptual sRGB
-        // via SoftLight (0.5 = identity). Unlike additive linear noise, SoftLight
-        // naturally darkens AND brightens midtones while tapering smoothly to zero
-        // in deep shadows and pure highlights — eliminating bright "white snow" dots
-        // on dark clothing and preserving clean skies.
+        // Physical organic silver-halide film grain blended symmetrically in
+        // perceptual sRGB via SoftLight (0.5 = identity), weighted by a smooth
+        // midtone bell curve so midtones carry authentic analog emulsion texture
+        // while deep shadows stay velvety and bright skies stay clean.
+        // Color negative film stocks retain subtle (18%) RGB dye-cloud micro-chroma;
+        // monochrome & modern digital bodies stay 100% neutral luminance grain.
         let offsetX = CGFloat(sensorSeed & 0x3FF)
         let offsetY = CGFloat((sensorSeed >> 10) & 0x3FF)
         let textureScale = self == .night || self == .mono ? Self.nightGrainScale(iso: conditions.iso) : conditions.grainScale
         let noiseAmount = effects.contains(.grain) ? grain * grainStrength * textureScale : 0
         let withNoise: CIImage
         if noiseAmount > 0.0005, let rawNoise = CIFilter(name: "CIRandomGenerator")?.outputImage {
-            let grainScale = max(min(extent.width, extent.height) / 1600, 0.02)
-            let crystalBlur = max(0.35, 0.45 * grainScale)
-            // CIRandomGenerator produces random alpha in [0, 1]; clamp alpha to 1.0
-            // BEFORE blur/matrix so Core Image never unpremultiplies RGB / (~0) into
-            // explosive HDR white pinhole speckles.
+            let isFullRes = max(extent.width, extent.height) >= 1200
+            let grainScale = max(min(extent.width, extent.height) / (isFullRes ? 1350 : 1600), 0.02)
+            let crystalBlur = max(0.35, (isFullRes ? 0.62 : 0.45) * grainScale)
             let opaqueNoise = rawNoise.applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 1),
                 "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
@@ -534,10 +543,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 .cropped(to: extent.insetBy(dx: -4, dy: -4))
                 .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: crystalBlur])
                 .cropped(to: extent)
-            let monoNoise = Self.neutralGrainSource(scaledNoise)
+            let grainSource = isColorFilmEmulsion
+                ? Self.emulsionGrainSource(scaledNoise, chromaMix: 0.18)
+                : Self.neutralGrainSource(scaledNoise)
             let amplitude = min(noiseAmount * 4.5, 0.48)
             let bias = 0.5 - amplitude * 0.5
-            let softLightLayer = monoNoise.applyingFilter("CIColorMatrix", parameters: [
+            let softLightLayer = grainSource.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: amplitude, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: amplitude, z: 0, w: 0),
                 "inputBVector": CIVector(x: 0, y: 0, z: amplitude, w: 0),
@@ -548,8 +559,27 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
             ])
             let srgbBase = sharpened.applyingFilter("CILinearToSRGBToneCurve")
-            let srgbGrained = softLightLayer
+            let rawGrained = softLightLayer
                 .applyingFilter("CISoftLightBlendMode", parameters: [kCIInputBackgroundImageKey: srgbBase])
+                .cropped(to: extent)
+            // Luminance bell-curve mask: 0.22 + 3.12*L - 3.12*L² peaks at 1.0 in
+            // midtones (L=0.5) and tapers cleanly to 0.22 in deep blacks & pure whites.
+            let lumaMask = Self.neutralGrainSource(srgbBase)
+                .applyingFilter("CIColorPolynomial", parameters: [
+                    "inputRedCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0),
+                    "inputGreenCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0),
+                    "inputBlueCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0)
+                ])
+                .applyingFilter("CIColorClamp", parameters: [
+                    "inputMinComponents": CIVector(x: 0.22, y: 0.22, z: 0.22, w: 1),
+                    "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+                ])
+                .cropped(to: extent)
+            let srgbGrained = rawGrained
+                .applyingFilter("CIBlendWithMask", parameters: [
+                    kCIInputBackgroundImageKey: srgbBase,
+                    kCIInputMaskImageKey: lumaMask
+                ])
                 .cropped(to: extent)
             withNoise = srgbGrained.applyingFilter("CISRGBToneCurveToLinear")
         } else {
@@ -605,26 +635,38 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             .cropped(to: image.extent)
     }
 
-    /// Red halation: threshold the highlights, blur them, add them back as a
-    /// red-only glow. Bloom lifts the whole frame; halation colours the edge of
-    /// a blown highlight, which is the part of the film signature the CCD look
-    /// was missing.
+    /// Two-stage physical 35mm film halation: specular highlights (> 0.74) scatter
+    /// through the film base into a tight warm-orange inner core (6 px) plus a wide
+    /// crimson outer halo (20 px) composited via Screen blend so bright lamps & neon
+    /// glow authentically without clipping skin or blowing out whites.
     private func halationGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
         let strength = halationIntensity * Self.halationScale
         guard strength > 0 else { return image }
-        let highlights = Self.highlightSignal(image, threshold: 0.68)
-        let blurred = highlights.clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(2, 14 * pitch)])
-            .cropped(to: image.extent)
+        let highlights = Self.highlightSignal(image, threshold: 0.74)
         let tint = halationTintColor
-        let glow = blurred.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: strength, y: 0, z: 0, w: 0),
-            "inputGVector": CIVector(x: 0, y: strength * tint.g, z: 0, w: 0),
-            "inputBVector": CIVector(x: 0, y: 0, z: strength * tint.b, w: 0),
-            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
-        ])
-        return image.applyingFilter("CILinearDodgeBlendMode", parameters: [
-            kCIInputBackgroundImageKey: glow
+        let tight = highlights.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.5, 6.5 * pitch)])
+            .cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: strength * 0.65, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: strength * 0.65 * min(tint.g * 1.35, 0.52), z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: strength * 0.65 * tint.b, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        let wide = highlights.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(3.0, 20.0 * pitch)])
+            .cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: strength * 0.55, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: strength * 0.55 * (tint.g * 0.60), z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: strength * 0.55 * (tint.b * 0.40), w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        let combinedGlow = tight.applyingFilter("CIAdditionCompositing", parameters: [
+            kCIInputBackgroundImageKey: wide
+        ]).cropped(to: image.extent)
+        return image.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: combinedGlow
         ]).cropped(to: image.extent)
     }
 
@@ -694,7 +736,53 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 .cropped(to: extent)
         }
 
+        // Vintage radial optical edge softness for classic TLR & early compact lenses:
+        // center stays crisp while outer corners breathe gently like vintage glass.
+        let edgeSoftness = vintageEdgeSoftness
+        if edgeSoftness > 0.01, max(extent.width, extent.height) >= 1200 {
+            let shortSide = min(extent.width, extent.height)
+            let pitch = max(shortSide / 3024, 0.02)
+            let blurred = output.clampedToExtent()
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.0, 2.6 * pitch * edgeSoftness)])
+                .cropped(to: extent)
+            if let mask = CIFilter(name: "CIRadialGradient", parameters: [
+                "inputCenter": CIVector(x: extent.midX, y: extent.midY),
+                "inputRadius0": shortSide * 0.44,
+                "inputRadius1": shortSide * 0.78,
+                "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
+                "inputColor1": CIColor(red: edgeSoftness, green: edgeSoftness, blue: edgeSoftness, alpha: 1)
+            ])?.outputImage?.cropped(to: extent) {
+                output = blurred.applyingFilter("CIBlendWithMask", parameters: [
+                    kCIInputBackgroundImageKey: output,
+                    kCIInputMaskImageKey: mask
+                ]).cropped(to: extent)
+            }
+        }
+
         return output
+    }
+
+    /// Broad-radius optical clarity ("3D pop") for modern flagship prime optics.
+    private var opticalClarityBoost: Double {
+        switch self {
+        case .leica: 0.20
+        case .medium: 0.16
+        case .street: 0.16
+        case .kodak645: 0.14
+        case .chrome: 0.12
+        case .mono: 0.18
+        default: 0.0
+        }
+    }
+
+    /// Radial outer-corner optical softness mimicking classic TLR and early compact lenses.
+    private var vintageEdgeSoftness: Double {
+        switch self {
+        case .seagull: 0.85
+        case .instant: 0.65
+        case .amber, .party: 0.45
+        default: 0.0
+        }
     }
 
 
@@ -720,8 +808,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// Shadow density is now shaped cleanly inside each camera's perceptual sRGB
     /// 3D LUT without local HDR shadow lifting or highlight pulling.
+    /// Selective shadow detail recovery for high-contrast medium-format & cinema
+    /// bodies so deep folds (dark petals, black fabric) stay velvety instead of
+    /// crushing to flat #000000.
     private var shadowLift: Double {
-        0.0
+        switch self {
+        case .medium, .fujiReala: 0.08
+        case .filmLook: 0.07
+        case .nostalgic: 0.06
+        case .leica: 0.04
+        default: 0.0
+        }
     }
 
     /// Zero artificial post-ISP sharpening on film/portrait bodies to eliminate
@@ -792,6 +889,31 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
             "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)
         ])
+    }
+
+    /// Blends `(1 - chromaMix)` neutral luminance grain with `chromaMix` RGB
+    /// dye-cloud variance for authentic color-negative film scans.
+    static func emulsionGrainSource(_ image: CIImage, chromaMix: CGFloat) -> CIImage {
+        let m = 1 - chromaMix
+        let rVec = CIVector(x: 0.2126 * m + chromaMix, y: 0.7152 * m, z: 0.0722 * m, w: 0)
+        let gVec = CIVector(x: 0.2126 * m, y: 0.7152 * m + chromaMix, z: 0.0722 * m, w: 0)
+        let bVec = CIVector(x: 0.2126 * m, y: 0.7152 * m, z: 0.0722 * m + chromaMix, w: 0)
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": rVec, "inputGVector": gVec, "inputBVector": bVec,
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+            "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+        ])
+    }
+
+    /// True for color-negative & cinema film emulsions that exhibit subtle
+    /// dye-cloud micro-chroma; monochrome and clean digital sensors stay neutral.
+    private var isColorFilmEmulsion: Bool {
+        switch self {
+        case .kodakGold, .fujiNeg, .negative, .cinema, .filmLook, .nostalgic, .amber, .party, .instant:
+            true
+        default:
+            false
+        }
     }
 
     private var noiseReductionSharpness: Double {

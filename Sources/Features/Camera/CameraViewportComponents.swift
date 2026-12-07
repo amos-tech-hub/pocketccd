@@ -48,23 +48,15 @@ struct CameraViewport: View {
                 ? CGRect(origin: container.origin, size: proxy.size)
                 : availableArea
             let fitted = ViewfinderGeometry.fittedRect(in: slot, aspect: aspectRatio.portraitValue)
-            // Pin flush to the top of the slot so the viewfinder meets both the
-            // top bar and the enlarged bottom dock cleanly with zero black bands.
+            // Center the rounded optical viewfinder cleanly inside the slot so
+            // top and bottom breathing space over AurelAmbientBackground stays
+            // balanced across 4:3, 1:1 (4A Twin), and 16:9 with zero black bar.
             let image = CGRect(
                 x: slot.midX - fitted.width / 2,
-                y: slot.minY,
+                y: slot.midY - fitted.height / 2,
                 width: fitted.width,
                 height: fitted.height
             )
-            if image.maxY < slot.maxY - 0.5 {
-                Rectangle()
-                    .fill(Color(red: 0.082, green: 0.085, blue: 0.082))
-                    .frame(width: slot.width, height: slot.maxY - image.maxY + 2)
-                    .position(
-                        x: slot.midX - container.minX,
-                        y: (image.maxY + slot.maxY) / 2 - container.minY
-                    )
-            }
             CameraPreview(
                 session: session,
                 pipeline: pipeline,
@@ -97,8 +89,8 @@ struct CameraViewport: View {
                     ZStack {
                         if gridEnabled { CompositionGrid() }
                         if vintageLcdPreviewEnabled { VintageLcdScanlineOverlay() }
-                        Rectangle().stroke(.white.opacity(0.16), lineWidth: 0.5)
-                        ViewfinderCorners()
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(.white.opacity(0.12), lineWidth: 0.6)
                         if isTrial {
                             VStack {
                                 HStack {
@@ -147,7 +139,7 @@ struct CameraViewport: View {
                                     } label: {
                                         Text(verbatim: lens.rawValue)
                                             .pocketHUDFont(9, weight: .bold, design: .monospaced)
-                                            .foregroundStyle(isSelected ? Color.black : CameraTheme.ink)
+                                            .foregroundStyle(isSelected ? Color.white : CameraTheme.ink)
                                             .frame(minWidth: 34, minHeight: 24)
                                             .padding(.horizontal, 5)
                                             .background(isSelected ? CameraTheme.accent : Color.clear, in: Capsule())
@@ -190,7 +182,7 @@ struct CameraViewport: View {
                     }
                     .padding(.bottom, 12)
                 }
-                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(alignment: .top) {
                     HStack(spacing: 6) {
                         ViewfinderAspectChip(aspectRatio: aspectRatio, action: onCycleAspectRatio)

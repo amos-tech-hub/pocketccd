@@ -34,6 +34,8 @@ enum SelfieFillColor: String, CaseIterable, Identifiable, Sendable {
 
 /// Shareable photo border templates designed for organic IG/TikTok discovery.
 enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
+    case gallery
+    case galleryDark
     case polaroid
     case filmStrip
     case digicam
@@ -43,7 +45,9 @@ enum ShareFrameStyle: String, CaseIterable, Identifiable, Sendable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .polaroid: "Polaroid"
+        case .gallery: "Gallery White"
+        case .galleryDark: "Gallery Dark"
+        case .polaroid: "Instant"
         case .filmStrip: "35mm Film"
         case .digicam: "Digicam"
         case .none: "No Border"
@@ -80,7 +84,7 @@ enum CCDVideoQuality: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Non-destructive, shareable camera recipe built on top of any Pocket CCD body.
+/// Non-destructive, shareable camera recipe built on top of any Aurel body.
 struct CustomRecipe: Identifiable, Codable, Equatable, Hashable, Sendable {
     var id: UUID
     var name: String
@@ -510,7 +514,7 @@ enum RecipeCardRenderer {
                 .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 1),
                 .kern: 2.0,
             ]
-            NSString(string: "POCKET CCD · CUSTOM RECIPE").draw(at: CGPoint(x: 56, y: 48), withAttributes: headerAttrs)
+            NSString(string: "AUREL · CUSTOM RECIPE").draw(at: CGPoint(x: 56, y: 48), withAttributes: headerAttrs)
 
             // Sample photo frame
             let photoRect = CGRect(x: 56, y: 104, width: 968, height: 760)
@@ -584,7 +588,7 @@ enum RecipeCardRenderer {
                 .foregroundColor: UIColor(red: 0.54, green: 0.56, blue: 0.52, alpha: 1),
                 .kern: 1.2,
             ]
-            NSString(string: "SCAN IN POCKET CCD TO IMPORT THIS RECIPE").draw(at: CGPoint(x: 56, y: 1266), withAttributes: footerAttrs)
+            NSString(string: "SCAN IN AUREL TO IMPORT THIS RECIPE").draw(at: CGPoint(x: 56, y: 1266), withAttributes: footerAttrs)
         }
     }
 
@@ -600,18 +604,113 @@ enum RecipeCardRenderer {
     }
 }
 
-/// Renders Polaroid, 35mm Film Strip, or Digicam share borders around any finished photo.
+/// Renders Gallery, Instant, 35mm Film Strip, or Digicam share borders around any finished photo.
 enum StylizedFrameRenderer {
-    static func render(_ image: UIImage, style: ShareFrameStyle, camera: CCDLook, date: Date, recipeName: String? = nil) -> UIImage {
+    static func render(_ image: UIImage, style: ShareFrameStyle, camera: CCDLook, date: Date, recipeName: String? = nil, opticalReadout: String? = nil) -> UIImage {
         switch style {
         case .none:
             return image
+        case .gallery:
+            return renderGallery(image, camera: camera, date: date, recipeName: recipeName, opticalReadout: opticalReadout, isDark: false)
+        case .galleryDark:
+            return renderGallery(image, camera: camera, date: date, recipeName: recipeName, opticalReadout: opticalReadout, isDark: true)
         case .digicam:
             return ShareBorderRenderer.render(image, camera: camera, date: date)
         case .polaroid:
             return renderPolaroid(image, camera: camera, date: date, recipeName: recipeName)
         case .filmStrip:
             return renderFilmStrip(image, camera: camera, date: date, recipeName: recipeName)
+        }
+    }
+
+    /// Museum-grade Leica/Hasselblad-inspired gallery frame with clean bottom
+    /// optical bar carrying `AUREL`, body signature dot, model name, and
+    /// real EXIF optical telemetry (`24mm f/1.8 1/125s ISO 64`) + date readout.
+    private static func renderGallery(_ image: UIImage, camera: CCDLook, date: Date, recipeName: String?, opticalReadout: String?, isDark: Bool) -> UIImage {
+        let upright = image.withOrientationBakedIn()
+        let imgW = upright.size.width
+        let imgH = upright.size.height
+        let sidePad = round(imgW * 0.045)
+        let topPad = sidePad
+        let bottomPad = round(imgW * 0.165)
+        let canvas = CGSize(width: imgW + sidePad * 2, height: imgH + topPad + bottomPad)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .automatic
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+            let cg = ctx.cgContext
+            let bgColor = isDark
+                ? UIColor(red: 0.055, green: 0.058, blue: 0.052, alpha: 1)
+                : UIColor(red: 0.985, green: 0.984, blue: 0.978, alpha: 1)
+            bgColor.setFill()
+            cg.fill(CGRect(origin: .zero, size: canvas))
+
+            let photoRect = CGRect(x: sidePad, y: topPad, width: imgW, height: imgH)
+            upright.draw(in: photoRect)
+            (isDark ? UIColor(white: 1, alpha: 0.10) : UIColor(white: 0, alpha: 0.06)).setStroke()
+            cg.setLineWidth(max(1.5, imgW * 0.0015))
+            cg.stroke(photoRect)
+
+            let primaryInk = isDark
+                ? UIColor(red: 0.95, green: 0.945, blue: 0.92, alpha: 1)
+                : UIColor(red: 0.09, green: 0.095, blue: 0.09, alpha: 1)
+            let secondaryInk = isDark
+                ? UIColor(red: 0.62, green: 0.63, blue: 0.60, alpha: 1)
+                : UIColor(red: 0.45, green: 0.46, blue: 0.44, alpha: 1)
+            let accentDot: UIColor = switch camera.accent {
+            case .red: UIColor(red: 0.88, green: 0.22, blue: 0.20, alpha: 1)
+            case .amber: UIColor(red: 0.92, green: 0.66, blue: 0.18, alpha: 1)
+            case .copper: UIColor(red: 0.82, green: 0.56, blue: 0.30, alpha: 1)
+            case .blue: UIColor(red: 0.28, green: 0.64, blue: 0.92, alpha: 1)
+            case .teal: UIColor(red: 0.22, green: 0.72, blue: 0.62, alpha: 1)
+            case .rose: UIColor(red: 0.88, green: 0.48, blue: 0.58, alpha: 1)
+            case .pink: UIColor(red: 0.86, green: 0.40, blue: 0.62, alpha: 1)
+            case .silver: UIColor(red: 0.60, green: 0.62, blue: 0.64, alpha: 1)
+            }
+
+            let barTop = topPad + imgH
+            let midY = barTop + bottomPad * 0.50
+            let titleSize = max(24, round(imgW * 0.028))
+            let subSize = max(18, round(imgW * 0.019))
+
+            // Signature dot + bold camera body model on left
+            let dotSize = round(titleSize * 0.44)
+            let dotRect = CGRect(x: sidePad, y: midY - titleSize * 0.62, width: dotSize, height: dotSize)
+            accentDot.setFill()
+            cg.fillEllipse(in: dotRect)
+
+            let bodyTitle = (recipeName ?? "\(camera.badgeCode) · \(String(localized: camera.personality))").uppercased()
+            let titleAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: titleSize, weight: .bold),
+                .foregroundColor: primaryInk,
+                .kern: 1.4,
+            ]
+            let subAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: subSize, weight: .medium),
+                .foregroundColor: secondaryInk,
+                .kern: 1.6,
+            ]
+            NSAttributedString(string: bodyTitle, attributes: titleAttrs)
+                .draw(at: CGPoint(x: sidePad + dotSize + round(titleSize * 0.36), y: midY - titleSize * 0.85))
+            NSAttributedString(string: "AUREL · DISPLAY P3", attributes: subAttrs)
+                .draw(at: CGPoint(x: sidePad, y: midY + titleSize * 0.22))
+
+            // Right-aligned optical telemetry (EXIF when available) + date/format readout
+            let dateStr = date.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits))
+            let topRightText = opticalReadout ?? dateStr
+            let bottomRightText = opticalReadout != nil ? "\(dateStr) · ZERO-ISP" : "ZERO-ISP · JPEG"
+            let rightTop = NSAttributedString(string: topRightText, attributes: [
+                .font: UIFont.monospacedSystemFont(ofSize: subSize * 1.05, weight: .semibold),
+                .foregroundColor: primaryInk,
+                .kern: 1.0,
+            ])
+            let rightBottom = NSAttributedString(string: bottomRightText, attributes: subAttrs)
+            let rtSize = rightTop.size()
+            let rbSize = rightBottom.size()
+            rightTop.draw(at: CGPoint(x: canvas.width - sidePad - rtSize.width, y: midY - titleSize * 0.72))
+            rightBottom.draw(at: CGPoint(x: canvas.width - sidePad - rbSize.width, y: midY + titleSize * 0.22))
         }
     }
 
@@ -639,7 +738,7 @@ enum StylizedFrameRenderer {
             cg.setLineWidth(max(2, imgW * 0.002))
             cg.stroke(photoRect)
 
-            let caption = recipeName ?? "POCKET CCD · \(camera.badgeCode)"
+            let caption = recipeName ?? "AUREL · \(camera.badgeCode)"
             let dateStr = date.formatted(.dateTime.day(.twoDigits).month(.abbreviated).year()).uppercased()
             let fontSize = max(24, round(imgW * 0.032))
             let leftAttrs: [NSAttributedString.Key: Any] = [
@@ -700,7 +799,7 @@ enum StylizedFrameRenderer {
                 .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 0.92),
                 .kern: 1.8,
             ]
-            let stamp = "POCKET CCD · \(recipeName?.uppercased() ?? camera.badgeCode) · \(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).year(.twoDigits)))"
+            let stamp = "AUREL · \(recipeName?.uppercased() ?? camera.badgeCode) · \(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).year(.twoDigits)))"
             let ns = NSString(string: stamp)
             let sz = ns.size(withAttributes: rebateAttrs)
             ns.draw(at: CGPoint(x: (canvas.width - sz.width) * 0.5, y: topPad + imgH + (bottomPad - sz.height) * 0.5), withAttributes: rebateAttrs)

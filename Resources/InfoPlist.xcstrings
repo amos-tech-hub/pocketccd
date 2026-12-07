@@ -7,49 +7,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         }
       }
@@ -60,49 +60,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD"
+            "value": "Aurel"
           }
         }
       }
@@ -113,7 +113,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD uses the camera to create nostalgic digital-camera photos."
+            "value": "Aurel uses the camera to create nostalgic digital-camera photos."
           }
         },
         "zh-Hans": {
@@ -131,31 +131,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD nutzt die Kamera, um Fotos im Stil klassischer Kameras aufzunehmen."
+            "value": "Aurel nutzt die Kamera, um Fotos im Stil klassischer Kameras aufzunehmen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD utilise l’appareil photo pour créer des photos au rendu d’appareils classiques."
+            "value": "Aurel utilise l’appareil photo pour créer des photos au rendu d’appareils classiques."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCDはクラシックカメラ風の写真を撮影するためにカメラを使用します。"
+            "value": "Aurelはクラシックカメラ風の写真を撮影するためにカメラを使用します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pocket CCD usa a câmera para criar fotos com visual de câmeras clássicas."
+            "value": "O Aurel usa a câmera para criar fotos com visual de câmeras clássicas."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD usa la cámara para crear fotos con estética de cámaras clásicas."
+            "value": "Aurel usa la cámara para crear fotos con estética de cámaras clásicas."
           }
         }
       }
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD uses the local network only when you choose paired capture with a nearby device."
+            "value": "Aurel uses the local network only when you choose paired capture with a nearby device."
           }
         },
         "zh-Hans": {
@@ -184,31 +184,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD nutzt das lokale Netzwerk nur, wenn du die gekoppelte Aufnahme mit einem Gerät in der Nähe wählst."
+            "value": "Aurel nutzt das lokale Netzwerk nur, wenn du die gekoppelte Aufnahme mit einem Gerät in der Nähe wählst."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD utilise le réseau local uniquement lorsque vous choisissez la capture jumelée avec un appareil à proximité."
+            "value": "Aurel utilise le réseau local uniquement lorsque vous choisissez la capture jumelée avec un appareil à proximité."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCDは、近くのデバイスとのペア撮影を選択した場合のみローカルネットワークを使用します。"
+            "value": "Aurelは、近くのデバイスとのペア撮影を選択した場合のみローカルネットワークを使用します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pocket CCD usa a rede local apenas quando você escolhe a captura pareada com um dispositivo próximo."
+            "value": "O Aurel usa a rede local apenas quando você escolhe a captura pareada com um dispositivo próximo."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD usa la red local solo cuando eliges la captura emparejada con un dispositivo cercano."
+            "value": "Aurel usa la red local solo cuando eliges la captura emparejada con un dispositivo cercano."
           }
         }
       }
@@ -219,7 +219,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD adds your location to new photos only when you turn on Location tag."
+            "value": "Aurel adds your location to new photos only when you turn on Location tag."
           }
         },
         "zh-Hans": {
@@ -237,31 +237,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD fügt neuen Fotos deinen Standort nur hinzu, wenn du das Standort-Tag aktivierst."
+            "value": "Aurel fügt neuen Fotos deinen Standort nur hinzu, wenn du das Standort-Tag aktivierst."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD ajoute votre position aux nouvelles photos uniquement lorsque la balise de lieu est activée."
+            "value": "Aurel ajoute votre position aux nouvelles photos uniquement lorsque la balise de lieu est activée."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCDは、位置情報タグをオンにした場合のみ新しい写真に位置情報を追加します。"
+            "value": "Aurelは、位置情報タグをオンにした場合のみ新しい写真に位置情報を追加します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pocket CCD adiciona sua localização às novas fotos apenas quando você ativa a tag de localização."
+            "value": "O Aurel adiciona sua localização às novas fotos apenas quando você ativa a tag de localização."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD añade tu ubicación a las fotos nuevas solo cuando activas la etiqueta de ubicación."
+            "value": "Aurel añade tu ubicación a las fotos nuevas solo cuando activas la etiqueta de ubicación."
           }
         }
       }
@@ -272,49 +272,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment."
+            "value": "Aurel records sound when you shoot CCD video or a two-second Pocket Moment."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当你拍摄 CCD 视频或两秒 Pocket 瞬间时，Pocket CCD 会录制声音。"
+            "value": "当你拍摄 CCD 视频或两秒 Pocket 瞬间时，Aurel 会录制声音。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "當你拍攝 CCD 影片或兩秒 Pocket 瞬間時，Pocket CCD 會錄製聲音。"
+            "value": "當你拍攝 CCD 影片或兩秒 Pocket 瞬間時，Aurel 會錄製聲音。"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD nimmt Ton auf, wenn du CCD-Videos oder einen 2-Sekunden-Pocket-Moment aufnimmst."
+            "value": "Aurel nimmt Ton auf, wenn du CCD-Videos oder einen 2-Sekunden-Pocket-Moment aufnimmst."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD enregistre le son lorsque vous filmez une vidéo CCD ou un Pocket Moment de deux secondes."
+            "value": "Aurel enregistre le son lorsque vous filmez une vidéo CCD ou un Pocket Moment de deux secondes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCDは、CCD動画または2秒間のPocketモーメントを撮影するときに音声を録音します。"
+            "value": "Aurelは、CCD動画または2秒間のPocketモーメントを撮影するときに音声を録音します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pocket CCD grava áudio quando você grava vídeos CCD ou um Pocket Moment de dois segundos."
+            "value": "O Aurel grava áudio quando você grava vídeos CCD ou um Pocket Moment de dois segundos."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD graba audio cuando grabas video CCD o un Pocket Moment de dos segundos."
+            "value": "Aurel graba audio cuando grabas video CCD o un Pocket Moment de dos segundos."
           }
         }
       }
@@ -325,7 +325,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD saves finished photos, rolls, and contact sheets to your library."
+            "value": "Aurel saves finished photos, rolls, and contact sheets to your library."
           }
         },
         "zh-Hans": {
@@ -343,31 +343,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD speichert fertige Fotos, Filmrollen und Kontaktbögen in deiner Mediathek."
+            "value": "Aurel speichert fertige Fotos, Filmrollen und Kontaktbögen in deiner Mediathek."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD enregistre vos photos, pellicules et planches-contacts dans votre photothèque."
+            "value": "Aurel enregistre vos photos, pellicules et planches-contacts dans votre photothèque."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCDは、撮影した写真、フィルムロール、コンタクトシートを写真ライブラリに保存します。"
+            "value": "Aurelは、撮影した写真、フィルムロール、コンタクトシートを写真ライブラリに保存します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pocket CCD salva fotos finalizadas, rolos e folhas de contato na sua biblioteca."
+            "value": "O Aurel salva fotos finalizadas, rolos e folhas de contato na sua biblioteca."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket CCD guarda las fotos terminadas, carretes y hojas de contacto en tu fototeca."
+            "value": "Aurel guarda las fotos terminadas, carretes y hojas de contacto en tu fototeca."
           }
         }
       }

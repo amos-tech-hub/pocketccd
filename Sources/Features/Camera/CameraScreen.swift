@@ -38,7 +38,7 @@ struct CameraScreen: View {
     @AppStorage("selfieFillColor") private var selfieFillColorRaw = SelfieFillColor.warm.rawValue
     @AppStorage("lightLeakEnabled") private var lightLeakEnabled = false
     @AppStorage("starburstEnabled") private var starburstEnabled = false
-    @AppStorage("shareFrameStyle") private var shareFrameStyleRaw = ShareFrameStyle.polaroid.rawValue
+    @AppStorage("shareFrameStyle") private var shareFrameStyleRaw = ShareFrameStyle.gallery.rawValue
     @AppStorage("ccdVideoQuality") private var videoQualityRaw = CCDVideoQuality.hd1080.rawValue
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
     @State private var isVideoMode = false
@@ -124,7 +124,7 @@ struct CameraScreen: View {
 
     private var shareFrameStyleBinding: Binding<ShareFrameStyle> {
         Binding(
-            get: { ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .polaroid },
+            get: { ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .gallery },
             set: { shareFrameStyleRaw = $0.rawValue }
         )
     }
@@ -183,7 +183,7 @@ struct CameraScreen: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            AurelAmbientBackground(intensity: 0.78)
 
             if camera.issue == .permissionDenied {
                 CameraPermissionView()
@@ -1085,7 +1085,8 @@ struct CameraScreen: View {
                 flash: flash,
                 focalCrop: focalCrop,
                 dateStampFormat: stampFormat,
-                conditions: conditions.withFaceRects(faces)
+                conditions: conditions.withFaceRects(faces),
+                wideGamut: true
             ) else { return nil }
             let graded = RecipeFXPipeline.apply(
                 to: base,

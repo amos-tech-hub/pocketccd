@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pocket CCD</string>
+	<string>Aurel</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -44,15 +44,15 @@
 		<string>_pocketccd-shot._udp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Pocket CCD uses the camera to create nostalgic digital-camera photos.</string>
+	<string>Aurel uses the camera to capture RAW, film, and classic CCD photographs.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Pocket CCD uses the local network only when you choose paired capture with a nearby device.</string>
+	<string>Aurel uses the local network only when you choose paired capture with a nearby device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Pocket CCD adds your location to new photos only when you turn on Location tag.</string>
+	<string>Aurel adds your location to new photos only when you turn on Location tag.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Pocket CCD records sound when you shoot CCD video or a two-second Pocket Moment.</string>
+	<string>Aurel records sound when you shoot retro video or a two-second Pocket Moment.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Pocket CCD saves finished photos, rolls, and contact sheets to your library.</string>
+	<string>Aurel saves finished photos, rolls, and contact sheets to your library.</string>
 	<key>PocketCCDInstagramAppID</key>
 	<string>1881548479664873</string>
 	<key>UILaunchScreen</key>
