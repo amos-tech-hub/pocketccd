@@ -14,15 +14,16 @@ Core Brand Positioning (US Photography #1 Flagship Standard):
 
 - **Name** (29/30): `Aurel: RAW, Film & CCD Camera`
 - **Subtitle** (30/30): `Zero-ISP Pro, 22 Classic Looks`
-- **Promotional Text** (164/170):
-  `Zero-ISP 12-bit RAW & Display P3 optics. 22 classic camera bodies—5 free forever (A70, IX8, X100, GR3, Gold 200). Real EXIF gallery frames. No AI look, no ads.`
+- **Promotional Text** (166/170):
+  `Zero-ISP 12-bit RAW, real 35mm halation & 24P CINE video. 22 classic bodies (5 free forever), 1-tap QR film recipe cards & EXIF gallery frames. No AI look, no ads.`
 - **Keywords** (98/100):
   `digicam,retro,vintage,35mm,analog,manual,proraw,dng,lut,grain,flash,disposable,instant,120,m11,gr3`
 - **What's New in 1.2.0**:
-  `• Zero-ISP 12-bit RAW & Display P3 Wide-Gamut Engine: Richer optical depth, smoother highlight roll-off, and authentic silver-halide grain without synthetic oversharpening.
-• Museum Gallery Watermark Frames: New Gallery White & Gallery Dark borders stamped with real optical EXIF telemetry (focal length, aperture, shutter speed, ISO).
-• Pro Viewfinder Telemetry: New live luminance histogram with highlight clipping indicator (tap the RAW · P3 pill) and hairline horizon level with tactile snap.
-• Refined Optical Micro-Contrast: Broad-radius 3D clarity for modern prime bodies (M11, X2D, GR3, 645D) and gentle vintage edge falloff for classic TLR & compact bodies.`
+  `• Meet Aurel (formerly Pocket CCD): Fresh 35mm light-leak identity and Liquid Glass darkroom viewfinder.
+• Zero-ISP 12-bit RAW & Display P3 Engine: Real 35mm physical halation, luminance-weighted silver-halide grain, and smooth highlight roll-off without AI oversharpening.
+• 24P CINE 35mm Video Mode: Shoot real 24fps cinema clips with live GPU 35mm halation, organic grain, and widescreen cinema matte.
+• 1-Tap QR Film Recipe Cards & Museum EXIF Frames: Export any shot as a Gallery White/Dark EXIF print or a scannable aurel:// QR recipe card so friends can shoot your exact look in one tap.
+• Pro Viewfinder Telemetry: Tap the RAW · P3 pill for a live luminance histogram with clipping alert, plus a tactile horizon level.`
 - **Description**:
   `Shoot real optical photographs — not over-sharpened AI smartphone composites.
 
@@ -65,15 +66,16 @@ Leave your heavy camera at home — download Aurel and shoot tonight.`
 
 - **名称** (25/30): `Aurel: RAW 专业胶片与 CCD 相机`
 - **副标题** (15/30): `去锐化原色直出 · 22台经典机身`
-- **宣传文本** (83/170):
-  `告别手机 AI 过度锐化！Zero-ISP 12-bit RAW + Display P3 广色域直出，22 台经典机身（5 台永久免费），全新博物馆 EXIF 光学画框与实时直方图。`
+- **宣传文本** (96/170):
+  `告别手机 AI 过度锐化！Zero-ISP 12-bit RAW + 物理 35mm 光晕直出，22 台经典机身（5 台永久免费），新增 24P 电影视频、一键二维码配方卡与博物馆 EXIF 画框。`
 - **关键词** (95/100):
   `ccd,复古相机,口袋相机,拍立得,中画幅,旁轴,双反,直闪,手动,专业,摄影,扫街,画框,水印,买断,无订阅,m11,gr3,x100,x2d`
 - **1.2.0 新功能**:
-  `• Zero-ISP 12-bit RAW 与 Display P3 广色域引擎：告别手机算法过度锐化与塑料感，高光过渡更柔和、色彩层次更接近真实光学相机。
-• 博物馆级 EXIF 光学画框：新增「画廊白 / 画廊黑」边框，自动印刻焦距、光圈、快门与 ISO 真实光学参数。
-• 专业取景器工具：新增实时亮度直方图与高光溢出提示（轻点左上角 RAW · P3 胶囊开关）以及防手抖水平仪。
-• 光学镜头质感升级：为 M11、X2D、GR3、645D 加入现代定焦立体微反差，为 4A 双反、600 拍立得与经典卡片加入自然边缘柔焦。`
+  `• 全新品牌 Aurel（原 Pocket CCD）：35mm 暗房漏光新视觉与 Liquid Glass 旗舰取景器。
+• Zero-ISP 12-bit RAW 与物理 35mm 胶片引擎：绕开手机算法过度锐化，加入双层 35mm 暖红光晕、银盐颗粒与柔和胶片高光过渡。
+• 24P CINE 35mm 电影录像：全新 24fps 电影帧率，实时叠加 35mm 物理光晕、有机颗粒与宽银幕电影遮幅。
+• 一键二维码胶片配方卡 & 博物馆 EXIF 画框：任意成片可直出「画廊白 / 画廊黑」EXIF 光学画框，或生成带 aurel:// 二维码的胶片配方卡，扫码一键复刻同款色彩。
+• 专业取景器工具：轻点 RAW · P3 胶囊展开实时亮度直方图与高光溢出提醒，并内置防手抖水平仪。`
 - **描述**:
   `拍出真正的光学照片——告别塑料感与过度锐化的手机算法直出。
 

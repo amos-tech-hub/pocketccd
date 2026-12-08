@@ -471,7 +471,7 @@ final class RollStore {
             // the same second (and let one export delete the other's file).
             let suffix = String(UUID().uuidString.prefix(6)).lowercased()
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("PocketCCD-Backup-\(formatter.string(from: .now))-\(suffix)")
+                .appendingPathComponent("Aurel-Backup-\(formatter.string(from: .now))-\(suffix)")
                 .appendingPathExtension("pocketccdbackup")
 
             switch format {
@@ -1071,7 +1071,7 @@ enum DaySummaryRenderer {
 
     static func render(items: [Item], title: String, note: String?) async throws -> URL {
         let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PocketCCD-Day-\(UUID().uuidString)")
+            .appendingPathComponent("Aurel-Day-\(UUID().uuidString)")
             .appendingPathExtension("mov")
         let size = CGSize(width: 1080, height: 1920)
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mov)

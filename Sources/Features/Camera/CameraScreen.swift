@@ -558,7 +558,7 @@ struct CameraScreen: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: statusMessage.map { String(localized: $0) } ?? "",
                 isPresented: Binding(
                     get: { statusMessage != nil },

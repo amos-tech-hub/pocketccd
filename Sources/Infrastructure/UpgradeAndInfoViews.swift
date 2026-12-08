@@ -131,7 +131,7 @@ struct UpgradeView: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: store.purchaseMessage ?? "",
                 isPresented: Binding(
                     get: { store.purchaseMessage != nil },

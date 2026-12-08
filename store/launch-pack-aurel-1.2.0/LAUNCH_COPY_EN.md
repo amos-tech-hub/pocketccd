@@ -26,7 +26,8 @@ So I spent the past few months building **Aurel** (formerly Pocket CCD) for iPho
 - **Real film physics, not flat filters**: Two-stage 35mm crimson-orange film halation on specular highlights, luminance-weighted organic silver-halide grain (clean shadows & skies, tactile midtones), and medium-format highlight roll-off.
 - **22 distinct calibrated bodies**: Rangefinder, medium format, 35mm color negative, cinema 5219, 1:1 twin-lens, direct-flash CCDs, and high-contrast monochrome. (The image above is the exact same scene shot on an iPhone 16 Plus across 6 bodies, straight out of shutter.)
 - **Pro viewfinder tools**: Tap the `RAW · P3` pill for a zero-overhead live luminance histogram + highlight clipping alert, plus a tactile hairline horizon level and manual ISO/shutter.
-- **Museum EXIF gallery frames**: Export clean Gallery White or Gallery Dark borders automatically stamped with real optical telemetry (`24mm · f/1.8 · 1/125s · ISO 64`).
+- **24P CINE 35mm video**: Shoot real 24fps cinema clips with live GPU 35mm halation, subtle silver grain, and widescreen cinema matte.
+- **1-tap QR film recipe cards & museum EXIF frames**: Export clean Gallery White/Dark borders stamped with real optical telemetry (`24mm · f/1.8 · 1/125s · ISO 64`), or share a scannable `aurel://` QR recipe card so anyone can shoot your exact look in one tap.
 
 **Pricing & privacy (no dark patterns):**
 - **5 iconic bodies are free forever** with unlimited full-res JPEG export and zero watermarks or ads (`A70`, `IX8 Flash`, `X100 Neg`, `GR3 Street`, and `Gold 200`).

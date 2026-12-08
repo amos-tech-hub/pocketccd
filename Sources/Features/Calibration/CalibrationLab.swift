@@ -450,7 +450,7 @@ struct CalibrationReport: Transferable {
         DataRepresentation(exportedContentType: .commaSeparatedText) { report in
             Data(report.csv.utf8)
         }
-        .suggestedFileName("PocketCCD-benchmark.csv")
+        .suggestedFileName("Aurel-benchmark.csv")
     }
 
     private var csv: String {

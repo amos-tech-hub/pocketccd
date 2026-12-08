@@ -118,14 +118,14 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "PocketCCD 使用相机创作怀旧数码相机风格照片。"
+            "state": "translated",
+            "value": "Aurel 使用相机创作怀旧数码相机风格照片。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "PocketCCD 使用相機創作懷舊數位相機風格照片。"
+            "state": "translated",
+            "value": "Aurel 使用相機創作懷舊數位相機風格照片。"
           }
         },
         "de": {
@@ -171,14 +171,14 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "仅当你选择与附近设备配对拍摄时，PocketCCD 才会使用本地网络。"
+            "state": "translated",
+            "value": "仅当你选择与附近设备配对拍摄时，Aurel 才会使用本地网络。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "僅當你選擇與附近裝置配對拍攝時，PocketCCD 才會使用區域網路。"
+            "state": "translated",
+            "value": "僅當你選擇與附近裝置配對拍攝時，Aurel 才會使用區域網路。"
           }
         },
         "de": {
@@ -224,14 +224,14 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "只有在打开「位置标记」时，PocketCCD 才会将位置写入新照片。"
+            "state": "translated",
+            "value": "只有在打开「位置标记」时，Aurel 才会将位置写入新照片。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "只有在開啟「位置標記」時，PocketCCD 才會將位置寫入新照片。"
+            "state": "translated",
+            "value": "只有在開啟「位置標記」時，Aurel 才會將位置寫入新照片。"
           }
         },
         "de": {
@@ -330,14 +330,14 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "PocketCCD 会将完成的照片、胶卷和缩略样张保存到你的照片库。"
+            "state": "translated",
+            "value": "Aurel 会将完成的照片、胶卷和缩略样张保存到你的照片库。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "PocketCCD 會將完成的照片、相簿與接觸印樣儲存到你的照片圖庫。"
+            "state": "translated",
+            "value": "Aurel 會將完成的照片、相簿與接觸印樣儲存到你的照片圖庫。"
           }
         },
         "de": {

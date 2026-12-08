@@ -102,7 +102,7 @@ struct ArchivedRollsView: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: exportError ?? "",
                 isPresented: Binding(
                     get: { exportError != nil },

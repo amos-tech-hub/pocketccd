@@ -329,7 +329,7 @@ struct CameraSettingsView: View {
                                                 : String(localized: "Automatic"))
                         }
                     }
-                    SettingsGroup("POCKETCCD", symbol: "camera.aperture") {
+                    SettingsGroup("AUREL", symbol: "camera.aperture") {
                         if purchaseStore.isFullUnlocked {
                             PocketLabeledRow(
                                 title: "Aurel Full",
@@ -411,7 +411,7 @@ struct CameraSettingsView: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: purchaseStore.purchaseMessage ?? "",
                 isPresented: Binding(
                     get: { purchaseStore.purchaseMessage != nil },

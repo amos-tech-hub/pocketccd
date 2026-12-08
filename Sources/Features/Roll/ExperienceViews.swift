@@ -1123,7 +1123,7 @@ struct RollImageExportPreview: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: saveMessage ?? "",
                 isPresented: Binding(
                     get: { saveMessage != nil },
@@ -1193,7 +1193,7 @@ private struct RollVideoExportPreview: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKETCCD",
+                title: "AUREL",
                 message: saveMessage ?? "",
                 isPresented: Binding(
                     get: { saveMessage != nil },

@@ -837,7 +837,7 @@ enum ShareBorderRenderer {
             UIRectFill(CGRect(origin: .zero, size: size))
             image.draw(in: CGRect(x: margin, y: margin,
                                   width: image.size.width, height: image.size.height))
-            let label = "POCKETCCD  ·  \(camera.badgeCode)  ·  \(PocketDateStamp.text(for: date))"
+            let label = "AUREL  ·  \(camera.badgeCode)  ·  \(PocketDateStamp.text(for: date))"
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: UIFont.monospacedSystemFont(ofSize: max(10, image.size.width * 0.017),
                                                    weight: .semibold),
