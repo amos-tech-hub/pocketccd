@@ -416,3 +416,42 @@ enum StorageGuard {
         level(at: URL.applicationSupportDirectory)
     }
 }
+
+/// Throttles App Store review prompts so they only appear at genuine moments of delight
+/// (after sharing a finished photo/QR Recipe Card, saving a 24P CINE video, or completing
+/// a shooting milestone) and never nag across versions or short intervals.
+@MainActor
+enum ReviewPromptCoordinator {
+    private static let lastDateKey = "aurel.reviewPrompt.lastDate"
+    private static let lastVersionKey = "aurel.reviewPrompt.lastVersion"
+    private static let cooldownSeconds: TimeInterval = 45 * 24 * 60 * 60
+
+    static var currentVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2"
+    }
+
+    static func shouldPrompt(defaults: UserDefaults = .standard, now: Date = .now) -> Bool {
+        if defaults.string(forKey: lastVersionKey) == currentVersion {
+            return false
+        }
+        if let lastDate = defaults.object(forKey: lastDateKey) as? Date,
+           now.timeIntervalSince(lastDate) < cooldownSeconds {
+            return false
+        }
+        return true
+    }
+
+    static func requestIfEligible(
+        delay: Duration = .milliseconds(800),
+        action: @escaping @MainActor () -> Void
+    ) {
+        guard shouldPrompt() else { return }
+        UserDefaults.standard.set(Date(), forKey: lastDateKey)
+        UserDefaults.standard.set(currentVersion, forKey: lastVersionKey)
+        TelemetryService.send("reviewPromptRequested", parameters: ["version": currentVersion])
+        Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            action()
+        }
+    }
+}

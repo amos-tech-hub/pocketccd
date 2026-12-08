@@ -1,4 +1,5 @@
 import AVKit
+import StoreKit
 import SwiftUI
 
 /// Flagship Recipe Studio: pinned live preview (hold to compare before/after),
@@ -29,6 +30,7 @@ struct RecipeStudioSheet: View {
     let onUpgrade: () -> Void
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
 
     @State private var activeTab: StudioTab = .recipes
     @State private var editingID: UUID? = nil
@@ -829,6 +831,7 @@ struct RecordedVideoReviewSheet: View {
     let quality: CCDVideoQuality
     let onSave: (URL) async -> Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
     @State private var player: AVPlayer?
     @State private var isSaving = false
     @State private var isSaved = false
@@ -865,6 +868,11 @@ struct RecordedVideoReviewSheet: View {
                                 Task {
                                     isSaved = await onSave(url)
                                     isSaving = false
+                                    if isSaved {
+                                        ReviewPromptCoordinator.requestIfEligible(delay: .milliseconds(900)) {
+                                            requestReview()
+                                        }
+                                    }
                                 }
                             }
                             .disabled(isSaving || isSaved)

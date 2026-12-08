@@ -482,16 +482,21 @@ final class CustomRecipeStore {
             .replacingOccurrences(of: "=", with: "")
         guard b64.count <= maxRecipePayloadLength else { return nil }
         var components = URLComponents()
-        components.scheme = "aurel"
-        components.host = "recipe"
+        components.scheme = "https"
+        components.host = "pocketccd.doublenine.work"
+        components.path = "/r/"
         components.queryItems = [URLQueryItem(name: "d", value: b64)]
         return components.url
     }
 
     nonisolated static func decodeRecipeURL(_ url: URL) -> CustomRecipe? {
         let scheme = url.scheme?.lowercased()
-        guard (scheme == "aurel" || scheme == "pocketccd"),
-              url.host?.lowercased() == "recipe",
+        let host = url.host?.lowercased()
+        let isCustomScheme = (scheme == "aurel" || scheme == "pocketccd") && host == "recipe"
+        let isWebRecipeLink = (scheme == "https" || scheme == "http")
+            && host == "pocketccd.doublenine.work"
+            && (url.path == "/r" || url.path == "/r/" || url.path == "/r/index.html" || url.path == "/recipe.html")
+        guard isCustomScheme || isWebRecipeLink,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
               encoded.count <= maxRecipePayloadLength else {

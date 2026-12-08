@@ -12,7 +12,10 @@ final class ShortcutLaunchRouter {
         let id = UUID()
         let look: CCDLook?
         let isVideoMode: Bool?
+        let videoQuality: CCDVideoQuality?
         let forceFlashOn: Bool
+        let openRecipeStudio: Bool
+        let eventBanner: String?
     }
 
     static let shared = ShortcutLaunchRouter()
@@ -20,8 +23,93 @@ final class ShortcutLaunchRouter {
 
     private init() {}
 
-    func trigger(look: CCDLook? = nil, isVideoMode: Bool? = nil, forceFlashOn: Bool = false) {
-        pendingRequest = Request(look: look, isVideoMode: isVideoMode, forceFlashOn: forceFlashOn)
+    func trigger(
+        look: CCDLook? = nil,
+        isVideoMode: Bool? = nil,
+        videoQuality: CCDVideoQuality? = nil,
+        forceFlashOn: Bool = false,
+        openRecipeStudio: Bool = false,
+        eventBanner: String? = nil
+    ) {
+        pendingRequest = Request(
+            look: look,
+            isVideoMode: isVideoMode,
+            videoQuality: videoQuality,
+            forceFlashOn: forceFlashOn,
+            openRecipeStudio: openRecipeStudio,
+            eventBanner: eventBanner
+        )
+    }
+
+    /// Handles App Store Connect In-App Event deep links:
+    /// - `aurel://event/cinema24` · `aurel://event/recipes` · `aurel://event/gold200`
+    /// - `https://pocketccd.doublenine.work/event/cinema24` (or `?slug=...&body=...`)
+    @discardableResult
+    func handleEventURL(_ url: URL) -> Bool {
+        let scheme = url.scheme?.lowercased()
+        let host = url.host?.lowercased()
+        let pathParts = url.pathComponents
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased() }
+            .filter { !$0.isEmpty && $0 != "index.html" }
+
+        let isCustomEvent = (scheme == "aurel" || scheme == "pocketccd") && host == "event"
+        let isWebEvent = (scheme == "https" || scheme == "http")
+            && host == "pocketccd.doublenine.work"
+            && (pathParts.first == "event" || pathParts.first == "events")
+        guard isCustomEvent || isWebEvent else { return false }
+
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let query = Dictionary(
+            uniqueKeysWithValues: (components?.queryItems ?? []).compactMap { item -> (String, String)? in
+                guard let value = item.value, !value.isEmpty else { return nil }
+                return (item.name.lowercased(), value.lowercased())
+            }
+        )
+
+        let slug: String = {
+            if let q = query["slug"] ?? query["mode"] ?? query["tab"] { return q }
+            if isCustomEvent { return pathParts.first ?? "" }
+            return pathParts.dropFirst().first ?? ""
+        }()
+        let bodyToken = query["body"] ?? query["look"] ?? query["camera"] ?? slug
+
+        TelemetryService.send("inAppEventOpened", parameters: ["slug": slug.isEmpty ? "default" : slug])
+
+        if slug == "cinema24" || slug == "24p" || slug == "cine" || slug == "video" {
+            trigger(isVideoMode: true, videoQuality: .cinema24, eventBanner: "24P CINE · 35mm Cinema")
+            return true
+        }
+        if slug == "recipes" || slug == "recipe-drop" || slug == "fx" {
+            trigger(isVideoMode: false, openRecipeStudio: true, eventBanner: "Aurel Film Recipes")
+            return true
+        }
+        if let matchedLook = Self.matchLook(bodyToken) {
+            trigger(
+                look: matchedLook,
+                isVideoMode: false,
+                forceFlashOn: matchedLook == .party,
+                eventBanner: "\(matchedLook.badgeCode) · \(String(localized: matchedLook.personality))"
+            )
+            return true
+        }
+
+        // Generic event landing: open live viewfinder cleanly with Gold 200 ready
+        trigger(look: .kodakGold, isVideoMode: false, eventBanner: "Aurel · Real Film & Optics")
+        return true
+    }
+
+    private static func matchLook(_ token: String) -> CCDLook? {
+        let cleaned = token.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "")
+        guard !cleaned.isEmpty else { return nil }
+        if cleaned == "gold200" || cleaned == "g200" { return .kodakGold }
+        for look in CCDLook.allCases {
+            if look.rawValue.lowercased() == cleaned
+                || look.badgeCode.lowercased() == cleaned
+                || look.shortName.lowercased().replacingOccurrences(of: " ", with: "") == cleaned {
+                return look
+            }
+        }
+        return nil
     }
 
     func consume() -> Request? {

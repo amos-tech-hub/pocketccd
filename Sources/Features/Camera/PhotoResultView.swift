@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import PhotosUI
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -25,6 +26,7 @@ struct PhotoResultView: View {
     let rollSaveFailed: Bool
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
     @State private var showUpgradeSheet = false
     @State private var isSaving = false
     @State private var savedFrameIDs: Set<UUID>
@@ -143,7 +145,12 @@ struct PhotoResultView: View {
         .sheet(isPresented: $showShareSheet) {
             if !shareItems.isEmpty {
                 ActivityShareSheet(items: shareItems) { completed in
-                    if completed { ProductMetrics.record(.resultShared) }
+                    if completed {
+                        ProductMetrics.record(.resultShared)
+                        ReviewPromptCoordinator.requestIfEligible(delay: .milliseconds(900)) {
+                            requestReview()
+                        }
+                    }
                     showShareSheet = false
                 }
                 .presentationDetents([.medium, .large])

@@ -103,17 +103,12 @@ struct PocketCCDApp: App {
                 showOnboardingOfferIfNeeded()
             }
             .onOpenURL { url in
-                let scheme = url.scheme?.lowercased()
-                guard scheme == "aurel" || scheme == "pocketccd" else { return }
-                guard let recipe = CustomRecipeStore.decodeRecipeURL(url) else {
-                    recipeImportFeedback = RecipeImportFeedback(
-                        title: String(localized: "Couldn’t import recipe"),
-                        message: String(localized: "This Aurel recipe link is invalid or incomplete.")
-                    )
-                    return
+                handleIncomingRecipeURL(url)
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL {
+                    handleIncomingRecipeURL(url)
                 }
-                pendingRecipe = recipe
-                processPendingRecipe()
             }
             .alert(item: $recipeImportFeedback) { feedback in
                 Alert(
@@ -123,6 +118,30 @@ struct PocketCCDApp: App {
                 )
             }
         }
+    }
+
+    private func handleIncomingRecipeURL(_ url: URL) {
+        // 1. App Store Connect In-App Event deep links (`aurel://event/...` or `https://pocketccd.doublenine.work/event/...`)
+        if ShortcutLaunchRouter.shared.handleEventURL(url) {
+            didCompleteOnboarding = true
+            didFinishOnboardingThisLaunch = true
+            return
+        }
+
+        // 2. Film Recipe Card deep links (`https://pocketccd.doublenine.work/r/?d=...` or `aurel://recipe?d=...`)
+        let scheme = url.scheme?.lowercased()
+        let isSupported = scheme == "aurel" || scheme == "pocketccd"
+            || ((scheme == "https" || scheme == "http") && url.host?.lowercased() == "pocketccd.doublenine.work")
+        guard isSupported else { return }
+        guard let recipe = CustomRecipeStore.decodeRecipeURL(url) else {
+            recipeImportFeedback = RecipeImportFeedback(
+                title: String(localized: "Couldn’t import recipe"),
+                message: String(localized: "This Aurel recipe link is invalid or incomplete.")
+            )
+            return
+        }
+        pendingRecipe = recipe
+        processPendingRecipe()
     }
 
     private func showOnboardingOfferIfNeeded() {

@@ -177,8 +177,17 @@ struct CameraScreen: View {
         if let video = request.isVideoMode {
             isVideoMode = video
         }
+        if let quality = request.videoQuality {
+            videoQualityRaw = quality.rawValue
+        }
         if request.forceFlashOn, camera.cameraPosition == .back {
             camera.flashMode = .on
+        }
+        if request.openRecipeStudio {
+            showRecipeStudio = true
+        }
+        if let banner = request.eventBanner {
+            showToast("\(banner)")
         }
     }
 
@@ -1710,7 +1719,11 @@ struct CameraScreen: View {
         pairedCapture.send(image: result.suggestedFrame.image)
         ProductMetrics.record(.captureCompleted)
         let completedCaptures = ProductMetrics.count(.captureCompleted)
-        if receipt.isComplete && (completedCaptures == 5 || completedCaptures == 20) { requestReview() }
+        if receipt.isComplete && (completedCaptures == 6 || completedCaptures == 24) {
+            ReviewPromptCoordinator.requestIfEligible(delay: .milliseconds(1200)) {
+                requestReview()
+            }
+        }
         return receipt.isComplete
     }
 
