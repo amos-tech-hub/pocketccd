@@ -500,9 +500,15 @@ private struct TopControls: View {
             flashButton
             captureModeButton
             Spacer(minLength: 0)
-            squareTool("camera.rotate.fill", label: "Switch camera", action: onSwitchCamera)
-            importTool
-            squareTool("slider.horizontal.3", label: "Open camera settings", action: onSettings)
+            HStack(spacing: 2) {
+                squareTool("camera.rotate.fill", label: "Switch camera", action: onSwitchCamera)
+                importTool
+                squareTool("slider.horizontal.3", label: "Open camera settings", action: onSettings)
+            }
+            .padding(.horizontal, 6)
+            .frame(height: 36)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().stroke(CameraTheme.glassBorder, lineWidth: 0.85) }
         }
     }
 
@@ -513,8 +519,8 @@ private struct TopControls: View {
             // of it (Swift 6 warning).
             HUDIcon(systemName: "photo.on.rectangle")
                 .foregroundStyle(CameraTheme.ink.opacity(0.92))
-                .frame(width: CameraTheme.hit, height: CameraTheme.hit, alignment: .center)
-                .contentShape(Circle())
+                .frame(width: 36, height: 36, alignment: .center)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Import photo")
@@ -589,9 +595,9 @@ private struct TopControls: View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: symbol)
-                    .pocketHUDFont(17, weight: .medium)
+                    .pocketHUDFont(15.5, weight: .medium)
                     .foregroundStyle(CameraTheme.ink.opacity(0.92))
-                    .frame(width: CameraTheme.control, height: CameraTheme.control)
+                    .frame(width: 36, height: 36)
                 if badge > 0 {
                     Text(badge, format: .number)
                         .pocketHUDFont(7.5, weight: .bold, design: .monospaced)
@@ -601,8 +607,8 @@ private struct TopControls: View {
                         .offset(x: 2, y: -2)
                 }
             }
-            .frame(width: CameraTheme.hit, height: CameraTheme.hit, alignment: .center)
-            .contentShape(Circle())
+            .frame(width: 36, height: 36, alignment: .center)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

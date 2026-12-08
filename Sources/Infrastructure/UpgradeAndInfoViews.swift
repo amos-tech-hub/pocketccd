@@ -723,8 +723,8 @@ struct PocketCameraGuideView: View {
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                         }
                         guideRow(
-                            LocalizedStringResource("Pocket \(look.badgeCode)"),
-                            LocalizedStringResource("\(String(localized: look.personality)) — \(String(localized: look.summary))"),
+                            LocalizedStringResource("\(look.badgeCode) · \(String(localized: look.personality))"),
+                            look.summary,
                             look.guideSymbol
                         )
                     }
@@ -739,9 +739,13 @@ struct PocketCameraGuideView: View {
                     guideRow("Flash Sequence", "Ambient, flash, and reaction as a three-beat memory", "square.stack.3d.up.fill")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Pocket Moment", "A two-second clip with three selectable stills", "video.fill")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("24P CINE", "24fps 35mm cinema video with real-time physical halation", "film")
                 }
                 PocketGroup("MEMORIES") {
                     guideRow("Pocket Roll", "Collect 24 photos, notes, and an optional delayed reveal", "film.stack")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Recipe Card (QR)", "Share a scannable card so friends can shoot your exact look", "qrcode.viewfinder")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Contact Sheet", "Share a square or Story-ready roll summary", "square.grid.3x3")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
@@ -757,6 +761,8 @@ struct PocketCameraGuideView: View {
                     guideRow("Pinch", "Zoom without leaving the viewfinder", "arrow.up.left.and.arrow.down.right")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Volume button", "Use a physical shutter on supported devices", "speaker.wave.2.fill")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("RAW · P3 pill", "Tap to toggle the live luminance histogram and highlight alert", "chart.bar.fill")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Open hand", "Start a visible timer countdown for group photos", "hand.raised.fill")
                 }
@@ -778,76 +784,152 @@ struct PocketCameraGuideView: View {
 struct PocketAboutView: View {
     @Environment(\.requestReview) private var requestReview
 
-    private var version: String {
+    private var versionBadge: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
-        return "Version \(short) (\(build))"
+        return "V\(short) (\(build)) · DISPLAY P3"
+    }
+
+    private var appIconImage: UIImage? {
+        guard let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
+              let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
+              let files = primary["CFBundleIconFiles"] as? [String],
+              let last = files.last else {
+            return nil
+        }
+        return UIImage(named: last)
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "camera.aperture")
-                        .pocketFont(40, weight: .light)
-                        .foregroundStyle(CameraTheme.accent)
-                    Text("Aurel")
-                        .pocketFont(26, weight: .bold)
-                        .foregroundStyle(CameraTheme.ink)
-                    Text("A small camera with a long memory.")
-                        .pocketFont(12.5)
-                        .foregroundStyle(CameraTheme.muted)
-                    Text(verbatim: version)
-                        .pocketFont(9, weight: .bold, design: .monospaced)
-                        .tracking(1.2)
-                        .foregroundStyle(CameraTheme.muted)
-                }
-                .padding(.vertical, 6)
+        ZStack {
+            AurelAmbientBackground(intensity: 0.72)
 
-                PocketGroup("CAMERAS") {
-                    ForEach(Array(CCDLook.allCases.enumerated()), id: \.element) { index, look in
-                        if index > 0 {
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+            ScrollView {
+                VStack(spacing: 18) {
+                    // Flagship Brand Hero Card
+                    VStack(spacing: 14) {
+                        Group {
+                            if let icon = appIconImage {
+                                Image(uiImage: icon)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.98, green: 0.52, blue: 0.20),
+                                        Color(red: 0.84, green: 0.18, blue: 0.24),
+                                        Color(red: 0.24, green: 0.06, blue: 0.14),
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            }
                         }
-                        PocketLabeledRow(
-                            title: LocalizedStringResource("Pocket \(look.badgeCode)"),
-                            value: look.isFree ? "\(look.characterCode) · FREE" : look.characterCode
-                        )
+                        .frame(width: 84, height: 84)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .stroke(Color.white.opacity(0.22), lineWidth: 0.9)
+                        }
+                        .shadow(color: CameraTheme.accent.opacity(0.35), radius: 22, y: 10)
+
+                        VStack(spacing: 6) {
+                            Text("Aurel")
+                                .pocketFont(28, weight: .bold)
+                                .foregroundStyle(CameraTheme.ink)
+                            Text("Light, untouched.")
+                                .pocketFont(14, weight: .medium)
+                                .foregroundStyle(CameraTheme.ink.opacity(0.84))
+                            Text(verbatim: versionBadge)
+                                .pocketFont(9.5, weight: .bold, design: .monospaced)
+                                .tracking(1.4)
+                                .foregroundStyle(CameraTheme.accentGold)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(CameraTheme.accent.opacity(0.16), in: Capsule())
+                                .overlay {
+                                    Capsule().stroke(CameraTheme.accent.opacity(0.32), lineWidth: 0.75)
+                                }
+                                .padding(.top, 4)
+                        }
+
+                        // Compact 3-pillar craft telemetry strip
+                        HStack(spacing: 0) {
+                            craftPillar(value: "\(CCDLook.allCases.count)", label: "BODIES")
+                            Rectangle().fill(Color.white.opacity(0.10)).frame(width: 1, height: 28)
+                            craftPillar(value: "12-BIT", label: "ZERO-ISP")
+                            Rectangle().fill(Color.white.opacity(0.10)).frame(width: 1, height: 28)
+                            craftPillar(value: "100%", label: "ON-DEVICE")
+                        }
+                        .padding(.top, 8)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 26)
+                    .padding(.horizontal, 20)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous)
+                            .stroke(CameraTheme.glassBorder, lineWidth: 0.85)
+                    }
+
+                    PocketGroup("COMMUNITY & PRIVACY") {
+                        Button {
+                            requestReview()
+                        } label: {
+                            PocketLabeledRow(title: "Rate Aurel", symbol: "star.fill")
+                        }
+                        .buttonStyle(.plain)
+                        Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                        Link(destination: URL(string: "https://pocketccd.doublenine.work")!) {
+                            PocketLabeledRow(title: "Website & Support", symbol: "globe", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                        NavigationLink {
+                            PocketPrivacyView()
+                        } label: {
+                            PocketLabeledRow(title: "On-Device Privacy", symbol: "lock.shield", showsChevron: true)
+                        }
+                    }
+
+                    PocketGroup("LEGAL") {
+                        Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) {
+                            PocketLabeledRow(title: "Terms of Use", symbol: "doc.text", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                        Link(destination: URL(string: "https://pocketccd.doublenine.work/privacy.html")!) {
+                            PocketLabeledRow(title: "Privacy Policy", symbol: "hand.raised", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text("Crafted for photographers who love real light.")
+                        .pocketFont(11, weight: .medium)
+                        .foregroundStyle(CameraTheme.muted.opacity(0.85))
+                        .padding(.top, 4)
+                        .padding(.bottom, 12)
                 }
-                PocketGroup("LEGAL") {
-                    Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) {
-                        PocketLabeledRow(title: "Terms of Use", symbol: "doc.text", showsChevron: true)
-                    }
-                    .buttonStyle(.plain)
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    Link(destination: URL(string: "https://pocketccd.doublenine.work/privacy.html")!) {
-                        PocketLabeledRow(title: "Privacy Policy", symbol: "hand.raised", showsChevron: true)
-                    }
-                    .buttonStyle(.plain)
-                }
-                PocketGroup("MORE") {
-                    NavigationLink {
-                        PocketPrivacyView()
-                    } label: {
-                        PocketLabeledRow(title: "Privacy", symbol: "hand.raised", showsChevron: true)
-                    }
-                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    Button {
-                        requestReview()
-                    } label: {
-                        PocketLabeledRow(title: "Rate Aurel", symbol: "star")
-                    }
-                    .buttonStyle(.plain)
-                }
+                .padding(16)
             }
-            .padding(16)
         }
-        .background(CameraTheme.background)
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }
         .pocketSwipeBack()
+    }
+
+    private func craftPillar(value: String, label: LocalizedStringKey) -> some View {
+        VStack(spacing: 3) {
+            Text(verbatim: value)
+                .pocketFont(13, weight: .bold, design: .monospaced)
+                .foregroundStyle(CameraTheme.ink)
+            Text(label)
+                .pocketFont(8.5, weight: .semibold, design: .monospaced)
+                .tracking(1.0)
+                .foregroundStyle(CameraTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 import UIKit
