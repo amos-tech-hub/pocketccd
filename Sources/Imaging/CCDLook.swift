@@ -362,152 +362,103 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         conditions: CaptureImagingConditions = .init()
     ) -> CIImage {
         let extent = input.extent
-        // Preview frames arrive at ~1280 px while exports are ~3024–4032 px.
-        // Bloom radius and stripe width are pixel-space effects, so without this
-        // normalisation the live preview showed roughly three times the glow and
-        // banding of the saved photo.
         let pitch = max(min(extent.width, extent.height) / 3024, 0.02)
-        // P3's mist and bloom ease off in hard daylight; every other look and
-        // every frame without metering data keeps scale 1.
         let glowScale = sceneGlowScale(conditions.ev100)
-        let balanced = sceneBalanced(input, gainOverride: conditions.allowsSceneWhiteBalance ? balanceGain : 1)
-        // The direct chain is back: the 65³ tone table measured 13–24% off
-        // 1.0.0 on the same scene (luma 0.469 vs 0.415, sat 0.476 vs 0.623)
-        // even with every parameter reverted, so the bake itself was moving
-        // the picture. The table stays in the file for the preview experiment;
-        // the finished frame runs the original filters.
-        let gradeInput = self == .mono ? Self.monochrome(balanced) : balanced
-        let anchored = conditions.toneAnchor.map { applyingToneAnchor(gradeInput, anchor: $0) } ?? gradeInput
-        let exposed = anchored.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposureEV])
-        let amount = effects.contains(.saturation) ? (self == .amber && flashed ? 1.18 : saturation) : 1
-        let saturated = self == .amber || self == .party
-            ? Self.warmSafeSaturation(exposed, amount: amount)
-            : exposed.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: amount])
-        // N2's negative per-channel offset clipped blue/green in dark skin.
-        // Keep its midtone trim, but limit shadow loss to 15% and use one RGB gain.
-        let trimmed = self == .night && effects.contains(.brightness)
-            ? Self.lumaContrasted(saturated, strength: 1, brightness: brightness, minimumGain: 0.85)
-            : saturated
-        var colorAdjusted = trimmed
-            .applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: 1,
-                kCIInputContrastKey: contrast,
-                kCIInputBrightnessKey: effects.contains(.brightness) && self != .night ? brightness : 0
-            ])
-            .applyingFilter("CITemperatureAndTint", parameters: [
-                "inputNeutral": CIVector(x: 6500, y: 0),
-                "inputTargetNeutral": effects.contains(.temperature)
-                    ? CIVector(x: temperature(flashed: flashed), y: tint) : CIVector(x: 6500, y: 0)
-            ])
-            .applyingFilter("CIToneCurve", parameters: effects.contains(.toneCurve) ? toneCurveParameters : Self.identityToneCurve)
-        colorAdjusted = Self.lumaContrasted(colorAdjusted, strength: effects.contains(.lumaContrast) ? lumaContrast : nil,
-                                                  minimumGain: self == .night ? 0.90 : (self == .mono ? 0.75 : (self == .chrome ? 0.65 : (self == .party ? 0.55 : 0))))
+
+        // STAGE 1: Exposure & White Balance (preserves >1.0 RAW headroom & golden sunsets;
+        // no auto-blue sceneBalanced canceling warm light, no pre-LUT linear clipping).
+        var graded = self == .mono ? Self.monochrome(input) : input
+        if abs(exposureEV) > 0.001 {
+            graded = graded.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposureEV])
+        }
+        if effects.contains(.temperature) {
+            let temp = temperature(flashed: flashed)
+            if abs(temp - 6500) > 1 || abs(tint) > 0.1 {
+                graded = graded.applyingFilter("CITemperatureAndTint", parameters: [
+                    "inputNeutral": CIVector(x: 6500, y: 0),
+                    "inputTargetNeutral": CIVector(x: temp, y: tint)
+                ])
+            }
+        }
+
+        // STAGE 2: Single Calibrated 3D Film / Camera LUT (Display P3 perceptual space).
         if effects.contains(.toneCurve) {
             if let spec = bundledLUT, let cube = Self.bundledLUTCube(for: spec, flashed: flashed) {
-                colorAdjusted = colorAdjusted.applyingFilter("CIColorCubeWithColorSpace", parameters: [
+                graded = graded.applyingFilter("CIColorCubeWithColorSpace", parameters: [
                     "inputCubeDimension": cube.dimension,
                     "inputCubeData": cube.data,
-                    "inputColorSpace": ImagingColorPipeline.output
+                    "inputColorSpace": ImagingColorPipeline.displayP3
                 ])
-                // Keep P3's EV-gated daylight midtone restraint active on the bundled LUT path
-                // so bright sun does not wash out midtones when `P3_glow.plut` is loaded.
-                let daylightW = daylightWeight(conditions.ev100)
-                if daylightW > 0.001 {
-                    let p1 = CGFloat(0.25 - 0.025 * daylightW)
-                    let p2 = CGFloat(0.50 - 0.055 * daylightW)
-                    let p3 = CGFloat(0.75 - 0.025 * daylightW)
-                    colorAdjusted = colorAdjusted.applyingFilter("CIToneCurve", parameters: [
-                        "inputPoint0": CIVector(x: 0.0, y: 0.0),
-                        "inputPoint1": CIVector(x: 0.25, y: p1),
-                        "inputPoint2": CIVector(x: 0.50, y: p2),
-                        "inputPoint3": CIVector(x: 0.75, y: p3),
-                        "inputPoint4": CIVector(x: 1.0, y: 1.0),
-                    ])
-                }
             } else {
-                // P3 crossfades between the portrait and daylight curves instead of
-                // switching: a hard cut at one EV step would jump the midtones ~6 L*
-                // whenever a cloud passes. Outside the 8.5–11.5 EV band the weight
-                // is exactly 0 or 1, so the common case is still a single cube pass.
-                let weight = daylightWeight(conditions.ev100)
-                let indoor = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+                // Procedural fallback only for bodies without a bundled .plut (.seagull, .pocket4)
+                graded = graded.applyingFilter("CIColorCube", parameters: [
                     "inputCubeDimension": 33,
                     "inputCubeData": Self.cameraCharacterCube(for: self, daylight: false)
                 ])
-                if weight <= 0.001 {
-                    colorAdjusted = indoor
-                } else {
-                    let daylight = colorAdjusted.applyingFilter("CIColorCube", parameters: [
-                        "inputCubeDimension": 33,
-                        "inputCubeData": Self.cameraCharacterCube(for: self, daylight: true)
-                    ])
-                    colorAdjusted = weight >= 0.999 ? daylight : indoor.applyingFilter("CIDissolveTransition", parameters: [
-                        kCIInputTargetImageKey: daylight,
-                        kCIInputTimeKey: weight
-                    ])
-                }
             }
         }
-        if effects.contains(.redGuard) {
-            colorAdjusted = colorAdjusted.applyingFilter("CIColorCube", parameters: [
+        if effects.contains(.redGuard) && flashed {
+            graded = graded.applyingFilter("CIColorCube", parameters: [
                 "inputCubeDimension": Self.redGuardDimension,
-                "inputCubeData": Self.redGuardCube(strength: redGuardStrength(flashed: flashed),
-                                                         smoothHighlights: flashed && (self == .amber || self == .party))
+                "inputCubeData": Self.redGuardCube(
+                    strength: redGuardStrength(flashed: flashed),
+                    smoothHighlights: flashed && (self == .amber || self == .party)
+                )
             ])
         }
         if !conditions.faceRects.isEmpty, faceSkinProtection > 0 {
-            colorAdjusted = applyingFaceSkinProtection(colorAdjusted, normalizedRects: conditions.faceRects)
+            graded = applyingFaceSkinProtection(graded, normalizedRects: conditions.faceRects)
         }
-        let colorGraded = colorAdjusted
-            .applyingFilter("CIColorClamp", parameters: [
-                "inputMinComponents": CIVector(x: blackClamp, y: blackClamp, z: blackClamp, w: 0),
-                "inputMaxComponents": CIVector(x: whiteClamp, y: whiteClamp, z: whiteClamp, w: 1)
-            ])
-            .applyingFilter("CIVignetteEffect", parameters: [
+
+        // STAGE 3: Airy Optical Vignette (no local HDR CIHighlightShadowAdjust fighting the LUT).
+        if vignette > 0.005 {
+            graded = graded.applyingFilter("CIVignetteEffect", parameters: [
                 "inputCenter": CIVector(x: extent.midX, y: extent.midY),
-                "inputRadius": min(extent.width, extent.height) * 0.78,
+                "inputRadius": min(extent.width, extent.height) * 0.80,
                 "inputIntensity": vignette,
                 "inputFalloff": 0.65
             ])
+        }
 
-        // Avoid second-layer HDR flattening (CIHighlightShadowAdjust with highlight < 1
-        // and shadowLift > 0) that previously washed out CCD contrast on top of Apple's ISP.
-        let shadowAdjusted = shadowLift > 0.001
-            ? colorGraded.applyingFilter("CIHighlightShadowAdjust", parameters: [
-                "inputShadowAmount": shadowLift,
-                "inputHighlightAmount": 1.0
-            ])
-            : colorGraded
-        let bloomed = shadowAdjusted
-            .applyingFilter("CIBloom", parameters: [
-                kCIInputIntensityKey: effects.contains(.bloom) ? bloomIntensity * glowScale : 0,
-                kCIInputRadiusKey: max(0.5, bloomRadius * pitch)
-            ])
-            .cropped(to: extent)
-        let glow = effects.contains(.halation) ? halationGlow(bloomed, pitch: pitch) : bloomed
+        // STAGE 4: Single Clean Highlight Character (physical specular halation +
+        // subtle 1/8 Black-Mist specular breath on analog film bodies; full mist
+        // diffusion stays exclusive to .glow & .seagull).
+        var optical = effects.contains(.halation) ? halationGlow(graded, pitch: pitch) : graded
+        if effects.contains(.diffusion) {
+            if self == .glow || self == .seagull {
+                optical = diffusionGlow(optical, pitch: pitch, scale: glowScale)
+            } else if specularMistStrength > 0.001 {
+                optical = specularMistBreath(optical, pitch: pitch, strength: specularMistStrength * glowScale)
+            }
+        }
 
-        // Consumer CCD JPEG engines characteristically smoothed chroma noise
-        // and then added conspicuous edge sharpening. Keeping both stages is
-        // more convincing than placing film grain over a modern clean image.
-        let diffused = effects.contains(.diffusion) ? diffusionGlow(glow, pitch: pitch, scale: glowScale) : glow
-        // ProRAW frames bypass Apple's over-sharpening JPEG/HEIF ISP and already
-        // undergo gentle RAW demosaic denoising, so skip the extra bilateral blur
-        // pass that exists solely to melt away ISP digital oversharpening.
-        let denoised = (effects.contains(.denoise) && !conditions.isProRAW) ? diffused
+        // STAGE 5: Optical Texture (ISP de-sharpen + film emulsion roll-off OR digital clarity).
+        let denoised = (effects.contains(.denoise) && !conditions.isProRAW) ? optical
             .applyingFilter("CINoiseReduction", parameters: [
                 "inputNoiseLevel": (self == .night ? Self.nightNoiseReduction(iso: conditions.iso) : noiseReduction) * conditions.denoiseScale,
                 "inputSharpness": noiseReductionSharpness * conditions.sharpeningScale
-            ]) : diffused
-        let effectiveSharpening = conditions.isProRAW ? max(sharpening, 0.14) : sharpening
+            ]) : optical
+        let effectiveSharpening = (conditions.isProRAW && emulsionSoftness == 0) ? max(sharpening, 0.14) : sharpening
         // Optical micro-contrast via gentle medium-radius unsharp mask gives 3D
         // lens bite without the harsh 1-px white halos of digital sharpeners.
-        let microContrastIntensity = conditions.isProRAW ? 0.22 : (0.10 + effectiveSharpening * 0.8)
-        var sharpened = microContrastIntensity > 0.01
-            ? denoised.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: max(1.0, 2.2 * pitch),
-                kCIInputIntensityKey: microContrastIntensity * conditions.sharpeningScale
+        // 35mm film bodies skip digital sharpening and apply a restrained emulsion
+        // optical roll-off instead, removing 1-px digital crispness while keeping
+        // crisp silver-halide grain on top.
+        var sharpened: CIImage
+        if emulsionSoftness > 0.01 {
+            let filmSoftRadius = min(1.45, max(0.38, emulsionSoftness * pitch))
+            sharpened = denoised.applyingFilter("CIGaussianBlur", parameters: [
+                kCIInputRadiusKey: filmSoftRadius
             ]).cropped(to: extent)
-            : denoised
+        } else {
+            let microContrastIntensity = conditions.isProRAW ? 0.22 : (0.10 + effectiveSharpening * 0.8)
+            sharpened = microContrastIntensity > 0.01
+                ? denoised.applyingFilter("CIUnsharpMask", parameters: [
+                    kCIInputRadiusKey: max(1.0, 2.2 * pitch),
+                    kCIInputIntensityKey: microContrastIntensity * conditions.sharpeningScale
+                ]).cropped(to: extent)
+                : denoised
+        }
         // 3D Pop local clarity pass for flagship modern optics (M11, X2D, GR3, 645D, W1)
         // on full-res captures: bounded radius keeps Metal render fast even at 48 MP.
         let clarity = opticalClarityBoost
@@ -518,12 +469,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             ]).cropped(to: extent)
         }
 
-        // Physical organic silver-halide film grain blended symmetrically in
-        // perceptual sRGB via SoftLight (0.5 = identity), weighted by a smooth
-        // midtone bell curve so midtones carry authentic analog emulsion texture
-        // while deep shadows stay velvety and bright skies stay clean.
-        // Color negative film stocks retain subtle (18%) RGB dye-cloud micro-chroma;
-        // monochrome & modern digital bodies stay 100% neutral luminance grain.
+        // Physical SP3000/Noritsu-grade dual-scale silver-halide film grain blended
+        // symmetrically in perceptual sRGB via SoftLight (0.5 = identity), weighted
+        // by a smooth midtone bell curve so midtones carry dry, crisp analog grain
+        // while deep shadows stay velvety (no ugly digital chroma snow) and bright
+        // skies stay clean.
         let offsetX = CGFloat(sensorSeed & 0x3FF)
         let offsetY = CGFloat((sensorSeed >> 10) & 0x3FF)
         let textureScale = self == .night || self == .mono ? Self.nightGrainScale(iso: conditions.iso) : conditions.grainScale
@@ -531,22 +481,50 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         let withNoise: CIImage
         if noiseAmount > 0.0005, let rawNoise = CIFilter(name: "CIRandomGenerator")?.outputImage {
             let isFullRes = max(extent.width, extent.height) >= 1200
-            let grainScale = max(min(extent.width, extent.height) / (isFullRes ? 1350 : 1600), 0.02)
-            let crystalBlur = max(0.35, (isFullRes ? 0.62 : 0.45) * grainScale)
+            let shortSide = min(extent.width, extent.height)
+            // Fine silver-halide micro-grain: silky, integrated SP3000 scan texture
+            // (~1.7px at 12 MP) that keeps daylight skies, white cups, and faces
+            // crystal-clean while retaining subtle analog breathability.
+            let fineScale = max(shortSide / (isFullRes ? 1750 : 1450), 0.55)
+            let fineBlur = max(0.24, 0.30 * fineScale)
             let opaqueNoise = rawNoise.applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 1),
                 "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
             ])
-            let scaledNoise = opaqueNoise
-                .transformed(by: CGAffineTransform(scaleX: grainScale, y: grainScale))
+            let fineNoise = opaqueNoise
+                .transformed(by: CGAffineTransform(scaleX: fineScale, y: fineScale))
                 .transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
                 .cropped(to: extent.insetBy(dx: -4, dy: -4))
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: crystalBlur])
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: fineBlur])
                 .cropped(to: extent)
+            // Subtle organic emulsion clump layer on full-res film stills (25% weight)
+            let combinedNoise: CIImage
+            if isFullRes && (isColorFilmEmulsion || self == .mono) {
+                let clumpScale = fineScale * 1.75
+                let clumpBlur = max(0.45, 0.34 * clumpScale)
+                let clumpNoise = opaqueNoise
+                    .transformed(by: CGAffineTransform(scaleX: clumpScale, y: clumpScale))
+                    .transformed(by: CGAffineTransform(translationX: offsetX + 137, y: offsetY + 251))
+                    .cropped(to: extent.insetBy(dx: -8, dy: -8))
+                    .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: clumpBlur])
+                    .cropped(to: extent)
+                let clumpWeighted = clumpNoise.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.25)
+                ])
+                combinedNoise = clumpWeighted
+                    .applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: fineNoise])
+                    .cropped(to: extent)
+            } else {
+                combinedNoise = fineNoise
+            }
             let grainSource = isColorFilmEmulsion
-                ? Self.emulsionGrainSource(scaledNoise, chromaMix: 0.18)
-                : Self.neutralGrainSource(scaledNoise)
-            let amplitude = min(noiseAmount * 4.5, 0.48)
+                ? Self.emulsionGrainSource(combinedNoise, chromaMix: 0.08)
+                : Self.neutralGrainSource(combinedNoise)
+            let gainMultiplier: CGFloat = (isColorFilmEmulsion || self == .mono) ? 6.2 : 3.5
+            let amplitude = min(noiseAmount * gainMultiplier, 0.48)
             let bias = 0.5 - amplitude * 0.5
             let softLightLayer = grainSource.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: amplitude, y: 0, z: 0, w: 0),
@@ -562,16 +540,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             let rawGrained = softLightLayer
                 .applyingFilter("CISoftLightBlendMode", parameters: [kCIInputBackgroundImageKey: srgbBase])
                 .cropped(to: extent)
-            // Luminance bell-curve mask: 0.22 + 3.12*L - 3.12*L² peaks at 1.0 in
-            // midtones (L=0.5) and tapers cleanly to 0.22 in deep blacks & pure whites.
+            // Luminance bell-curve mask: 0.14 + 3.44*L - 3.44*L² peaks at 1.0 in
+            // midtones (L=0.5) and tapers cleanly to 0.14 in deep blacks & pure whites
+            // so night shadows stay clean without digital snow.
             let lumaMask = Self.neutralGrainSource(srgbBase)
                 .applyingFilter("CIColorPolynomial", parameters: [
-                    "inputRedCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0),
-                    "inputGreenCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0),
-                    "inputBlueCoefficients": CIVector(x: 0.22, y: 3.12, z: -3.12, w: 0)
+                    "inputRedCoefficients": CIVector(x: 0.14, y: 3.44, z: -3.44, w: 0),
+                    "inputGreenCoefficients": CIVector(x: 0.14, y: 3.44, z: -3.44, w: 0),
+                    "inputBlueCoefficients": CIVector(x: 0.14, y: 3.44, z: -3.44, w: 0)
                 ])
                 .applyingFilter("CIColorClamp", parameters: [
-                    "inputMinComponents": CIVector(x: 0.22, y: 0.22, z: 0.22, w: 1),
+                    "inputMinComponents": CIVector(x: 0.14, y: 0.14, z: 0.14, w: 1),
                     "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
                 ])
                 .cropped(to: extent)
@@ -592,12 +571,20 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             .applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: withNoise])
             .cropped(to: extent) ?? withNoise
 
-        // Final guard: bloom and stripes run after the first clamp, so clamp
-        // again to keep every channel under the look's white point. The shoulder
-        // runs just before it and compresses into that same white point.
-        let shouldered = effects.contains(.shoulder) ? composited.applyingFilter("CIColorCube", parameters: [
+        // Final finishing cube runs in perceptual Display P3 (gamma ~2.2) so
+        // shadow toe, skin-tone HSV, subtractive color density, and highlight
+        // shoulder all operate on true perceptual tones with full 32³ precision
+        // across shadows instead of collapsing shadows into 1 linear cell.
+        let shouldered = effects.contains(.shoulder) ? composited.applyingFilter("CIColorCubeWithColorSpace", parameters: [
             "inputCubeDimension": 32,
-            "inputCubeData": Self.shoulderCube(white: whiteClamp, chromaRolloff: highlightChromaRolloff)
+            "inputCubeData": Self.shoulderCube(
+                white: whiteClamp,
+                chromaRolloff: highlightChromaRolloff,
+                skinProtection: skinToneProtection,
+                shadowToeFloor: shadowToeFloor,
+                aesthetic: filmAesthetic
+            ),
+            "inputColorSpace": ImagingColorPipeline.displayP3
         ]) : composited
         let finalImage = self == .mono ? Self.monochrome(shouldered) : shouldered
         return finalImage
@@ -693,6 +680,41 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         ]).cropped(to: image.extent)
     }
 
+    /// Ultra-subtle 1/8 Black-Mist highlight breath for 35mm film & cinema bodies.
+    /// Strictly gated to specular highlights (> 0.74) so shadows, dark hair, and
+    /// midtone contrast stay razor-clean while sunlit skin, glass, and lamps melt
+    /// with authentic optical lens glow instead of dry smartphone sharpness.
+    private var specularMistStrength: Double {
+        switch self {
+        case .kodakGold: 0.14
+        case .filmLook:  0.11
+        case .fujiNeg:   0.12
+        case .cinema:    0.16
+        case .nostalgic: 0.15
+        case .instant:   0.15
+        case .negative:  0.11
+        default:         0.0
+        }
+    }
+
+    private func specularMistBreath(_ image: CIImage, pitch: CGFloat, strength: Double) -> CIImage {
+        let effective = strength * Self.halationScale
+        guard effective > 0.001 else { return image }
+        let highlights = Self.highlightSignal(image, threshold: 0.74)
+        let blurred = highlights.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.8, 11.0 * pitch)])
+            .cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: effective * 1.04, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: effective * 1.00, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: effective * 0.94, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        return image.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: blurred
+        ]).cropped(to: image.extent)
+    }
+
     /// Applies luminance-only contrast when the look asks for it.
     private static func lumaContrasted(_ image: CIImage, strength: Double?,
                                        brightness: Double = 0, minimumGain: Double = 0) -> CIImage {
@@ -766,8 +788,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     private var opticalClarityBoost: Double {
         switch self {
         case .leica: 0.20
-        case .medium: 0.16
-        case .street: 0.16
+        case .medium: 0.18
+        case .street: 0.18
         case .kodak645: 0.14
         case .chrome: 0.12
         case .mono: 0.18
@@ -816,7 +838,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .medium, .fujiReala: 0.08
         case .filmLook: 0.07
         case .nostalgic: 0.06
-        case .leica: 0.04
+        case .leica, .kodakGold, .fujiNeg, .party, .cinema: 0.05
+        case .street: 0.03
         default: 0.0
         }
     }
@@ -916,6 +939,22 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    /// Subtle 35mm/TLR optical emulsion micro-softness (pixel-pitch multiplier).
+    /// Melts 1-px clinical digital razor sharpness on analog film bodies while
+    /// keeping modern flagship digital optics (M11, X2D, GR3, 645D, Pocket 4) at 0.0.
+    var emulsionSoftness: CGFloat {
+        switch self {
+        case .instant, .seagull: 0.44
+        case .nostalgic: 0.38
+        case .cinema: 0.36
+        case .kodakGold, .negative, .night: 0.34
+        case .amber: 0.34
+        case .fujiNeg, .party: 0.32
+        case .filmLook: 0.30
+        default: 0.0
+        }
+    }
+
     private var noiseReductionSharpness: Double {
         switch self { case .amber: 0.28; case .party: 0.28; case .chrome: 0.34; case .night: 0.24
         case .negative: 0.30
@@ -978,24 +1017,26 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    /// Restrained pre-LUT saturation: calibrated `.plut` tables and subtractive
+    /// film density supply color richness without double-boosting into neon jump.
     var saturation: Double {
-        switch self { case .amber: 1.28; case .party: 1.36; case .chrome: 1.18; case .night: 1.18
-        case .negative: 1.32
-        case .medium: 1.16
-        case .glow: 1.14
-        case .compact, .portrait: 1.12
-        case .cinema: 1.10
-        case .instant: 1.04
-        case .kodak645: 1.18
-        case .street: 1.18
-        case .fujiNeg: 1.24
-        case .fujiReala: 1.22
-        case .filmLook: 1.16
-        case .nostalgic: 1.26
-        case .leica: 1.24
-        case .seagull: 0.88
-        case .pocket4: 1.18
-        case .kodakGold: 1.26
+        switch self { case .amber: 1.04; case .party: 1.05; case .chrome: 1.02; case .night: 1.04
+        case .negative: 1.04
+        case .medium: 1.02
+        case .glow: 1.02
+        case .compact, .portrait: 1.02
+        case .cinema: 1.00
+        case .instant: 0.98
+        case .kodak645: 1.02
+        case .street: 1.02
+        case .fujiNeg: 1.03
+        case .fujiReala: 1.02
+        case .filmLook: 1.02
+        case .nostalgic: 1.03
+        case .leica: 1.03
+        case .seagull: 0.92
+        case .pocket4: 1.04
+        case .kodakGold: 1.04
         case .mono: 0
         }
     }
@@ -1006,26 +1047,26 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         1.0
     }
 
-    /// Luminance-only contrast kept restrained because `cameraCharacterCube`
-    /// already applies each camera's perceptual sRGB S-curve.
+    /// Gentle luminance contrast kept airy so bundled `.plut` S-curves are never
+    /// double-stacked into heavy crushed shadows or muddy skin.
     private var lumaContrast: Double? {
         switch self {
         case .night: 1.04
-        case .negative: 1.12
-        case .medium: 1.12
-        case .glow: 1.03
-        case .compact: 1.08
-        case .kodak645: 1.12
-        case .street: 1.20
-        case .fujiNeg: 1.14
-        case .fujiReala: 1.12
-        case .filmLook: 1.14
-        case .nostalgic: 1.12
-        case .leica: 1.15
-        case .seagull: 0.94
-        case .pocket4: 1.06
-        case .kodakGold: 1.12
-        case .mono: 1.26
+        case .negative: 1.07
+        case .medium: 1.08
+        case .glow: 1.04
+        case .compact: 1.06
+        case .kodak645: 1.07
+        case .street: 1.13
+        case .fujiNeg: 1.08
+        case .fujiReala: 1.07
+        case .filmLook: 1.08
+        case .nostalgic: 1.07
+        case .leica: 1.12
+        case .seagull: 0.98
+        case .pocket4: 1.05
+        case .kodakGold: 1.08
+        case .mono: 1.20
         case .amber, .party, .chrome, .portrait, .cinema, .instant: nil
         }
     }
@@ -1034,94 +1075,95 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         0.0
     }
 
-    /// Per-camera white balance targets keeping neutral white walls clean while
-    /// chroma-gated 3D cubes supply rich film skin & color character.
+    /// Clean, restrained white-balance nudges so white clouds, walls, and ceramic
+    /// plates stay luminous & pure instead of getting tinted muddy yellow or green.
     private func temperature(flashed: Bool) -> CGFloat {
         switch self {
-        case .amber: flashed ? 6150 : 5000
-        case .party: flashed ? 6400 : 6250
-        case .chrome: 6850
-        case .night: 6750
-        case .negative: 6220
-        case .medium: 6620
-        case .glow: 6650
-        case .compact: 6420
-        case .portrait: 6320
-        case .cinema: 6900
-        case .street: 6880
-        case .fujiNeg: 6250
-        case .fujiReala: 6680
-        case .filmLook: 7150
-        case .nostalgic: 5850
-        case .leica: 6350
-        case .seagull: 5780
-        case .pocket4: 6780
-        case .kodakGold: 5750
+        case .amber: flashed ? 6250 : 5850
+        case .party: flashed ? 6450 : 6350
+        case .chrome: 6680
+        case .night: 6650
+        case .negative: 6320
+        case .medium: 6540
+        case .glow: 6550
+        case .compact: 6480
+        case .portrait: 6380
+        case .cinema: 6820
+        case .street: 6620
+        case .fujiNeg: 6560
+        case .fujiReala: 6580
+        case .filmLook: 6850
+        case .nostalgic: 6120
+        case .leica: 6420
+        case .seagull: 6050
+        case .pocket4: 6600
+        case .kodakGold: 6080
         case .mono, .instant, .kodak645: 6500
         }
     }
 
     private var tint: CGFloat {
         // In Core Image CITemperatureAndTint: positive = green, negative = magenta.
-        switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 3
-        case .negative: 2
-        case .medium: -2
-        case .glow: -2
-        case .street: 2
-        case .fujiNeg: 4
-        case .fujiReala: 2
-        case .filmLook: 4
-        case .nostalgic: -3
-        case .leica: -2
-        case .seagull: 4
-        case .pocket4: -5
-        case .kodakGold: 2
-        case .portrait: -3
-        case .cinema: 3
+        switch self { case .amber: 0; case .party: 0; case .chrome: 1; case .night: 2
+        case .negative: 1
+        case .medium: -1
+        case .glow: -1
+        case .street: 1
+        case .fujiNeg: 2
+        case .fujiReala: 1
+        case .filmLook: 2
+        case .nostalgic: -1
+        case .leica: -1
+        case .seagull: 2
+        case .pocket4: -2
+        case .kodakGold: 0
+        case .portrait: -2
+        case .cinema: 2
         case .mono, .compact, .instant, .kodak645: 0
         }
     }
 
-    /// Natural wide-angle compact-lens corner falloff (matching ~0.78–0.82 corner/wall
-    /// ratio without blacking out night skies).
+    /// Airy, natural optical corner falloff matching Gloam (0.83) and Dazz (0.89)
+    /// corner-to-center openness so daylight skies and bright walls stay luminous.
     private var vignette: Double {
-        switch self { case .amber: 0.26; case .party: 0.36; case .chrome: 0.24; case .night: 0.28
-        case .negative: 0.36
-        case .medium: 0.17
-        case .glow: 0.16
-        case .compact, .portrait, .kodak645: 0.20
-        case .fujiReala: 0.26
-        case .street: 0.50
-        case .fujiNeg: 0.40
-        case .nostalgic: 0.38
-        case .filmLook: 0.38
-        case .cinema: 0.32
-        case .instant: 0.34
-        case .leica: 0.52
-        case .seagull: 0.56
+        switch self { case .amber: 0.12; case .party: 0.16; case .chrome: 0.10; case .night: 0.14
+        case .negative: 0.14
+        case .medium: 0.08
+        case .glow: 0.08
+        case .compact, .portrait, .kodak645: 0.08
+        case .fujiReala: 0.10
+        case .street: 0.20
+        case .fujiNeg: 0.12
+        case .nostalgic: 0.14
+        case .filmLook: 0.14
+        case .cinema: 0.14
+        case .instant: 0.16
+        case .leica: 0.20
+        case .seagull: 0.26
         case .pocket4: 0.04
-        case .kodakGold: 0.36
-        case .mono: 0.50
+        case .kodakGold: 0.12
+        case .mono: 0.22
         }
     }
 
     private var bloomIntensity: Double {
-        switch self { case .amber: 0.13; case .party: 0.18; case .chrome: 0.09; case .night: 0.16
-        case .negative: 0.16
+        switch self { case .amber: 0.12; case .party: 0.14; case .chrome: 0.09; case .night: 0.14
+        case .negative: 0.13
         case .medium: 0.09
-        case .glow: 0.18
+        case .glow: 0.14
         case .compact: 0.10
-        case .portrait: 0.16
+        case .portrait: 0.13
         case .street: 0.10
         case .fujiReala, .kodak645: 0.10
-        case .fujiNeg: 0.14
-        case .nostalgic: 0.22
-        case .filmLook, .cinema: 0.14
-        case .instant: 0.16
+        case .fujiNeg: 0.12
+        case .nostalgic: 0.16
+        case .filmLook: 0.12
+        case .cinema: 0.14
+        case .instant: 0.13
         case .leica: 0.06
-        case .seagull: 0.24
-        case .pocket4: 0.16
-        case .kodakGold: 0.18
+        case .seagull: 0.16
+        case .pocket4: 0.11
+        case .kodakGold: 0.14
         case .mono: 0.06
         }
     }
@@ -1142,7 +1184,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// red face (R/G 1.85 outdoors, 1.99 indoors); daylight bodies now get an
     /// orange glow, while N2 keeps the red it was tuned on.
     private var halationTintColor: (g: CGFloat, b: CGFloat) {
-        switch self { case .night: (0.12, 0.04); default: (0.42, 0.10) }
+        switch self {
+        case .night: (0.12, 0.04)
+        case .cinema: (0.18, 0.05)
+        default: (0.42, 0.10)
+        }
     }
 
     /// Halation — the red glow a bright highlight throws back off the film
@@ -1157,8 +1203,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .fujiReala: 0.14
         case .street: 0.16
         case .filmLook: 0.18
-        case .fujiNeg: 0.24
-        case .cinema: 0.32
+        case .fujiNeg: 0.26
+        case .cinema: 0.42
         case .instant: 0.16
         case .nostalgic: 0.34
         case .leica: 0.05
@@ -1174,17 +1220,20 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// halation it is neutral in colour.
     private var diffusionStrength: Double {
         // C1 is the cold sharp body; a mist filter contradicts it. It gets none.
-        switch self { case .amber: 0.14; case .party: 0.14; case .chrome: 0; case .night: 0.10
-        case .negative: 0.18
+        // Kept restrained (<= 0.16) so bright edges against pure-black night
+        // backgrounds never grow grey-white fog halos.
+        switch self { case .amber: 0.10; case .party: 0.10; case .chrome: 0; case .night: 0.08
+        case .negative: 0.12
         case .medium: 0.06
-        case .glow: 0.22
+        case .glow: 0.15
         case .compact, .street, .fujiReala, .kodak645: 0.06
-        case .portrait: 0.16
-        case .instant: 0.14
-        case .fujiNeg, .filmLook, .cinema, .nostalgic, .kodakGold: 0.12
+        case .portrait: 0.12
+        case .instant: 0.10
+        case .fujiNeg, .cinema, .nostalgic, .kodakGold: 0.10
+        case .filmLook: 0.10
         case .leica: 0.04
-        case .seagull: 0.28
-        case .pocket4: 0.18
+        case .seagull: 0.16
+        case .pocket4: 0.10
         case .mono: 0
         }
     }
@@ -1210,28 +1259,27 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         1 - 0.45 * daylightWeight(ev)
     }
 
-    /// Tactile, clearly visible organic midtone film grain at 12 MP (blended via
-    /// sRGB SoftLight so dark clothes and bright skies stay clean).
+    /// Fine, clean, breathable SP3000 silver-halide micro-grain at 12 MP.
     private var grain: CGFloat {
-        switch self { case .amber: 0.032; case .party: 0.042; case .chrome: 0.028; case .night: 0.062
-        case .negative: 0.046
-        case .medium: 0.014
-        case .glow: 0.012
-        case .compact: 0.024
-        case .portrait: 0.018
-        case .street: 0.046
-        case .fujiNeg: 0.048
-        case .fujiReala: 0.030
-        case .filmLook: 0.032
-        case .cinema: 0.034
-        case .instant: 0.042
-        case .kodak645: 0.018
-        case .nostalgic: 0.044
-        case .leica: 0.014
-        case .seagull: 0.055
+        switch self { case .amber: 0.024; case .party: 0.028; case .chrome: 0.018; case .night: 0.044
+        case .negative: 0.032
+        case .medium: 0.008
+        case .glow: 0.010
+        case .compact: 0.016
+        case .portrait: 0.012
+        case .street: 0.030
+        case .fujiNeg: 0.032
+        case .fujiReala: 0.022
+        case .filmLook: 0.026
+        case .cinema: 0.032
+        case .instant: 0.034
+        case .kodak645: 0.012
+        case .nostalgic: 0.034
+        case .leica: 0.010
+        case .seagull: 0.038
         case .pocket4: 0.0
-        case .kodakGold: 0.048
-        case .mono: 0.072
+        case .kodakGold: 0.034
+        case .mono: 0.048
         }
     }
 
@@ -1239,24 +1287,34 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         0.0
     }
 
+    /// Clean, airy white ceiling so clouds, white walls, and ceramic plates stay
+    /// luminous and pure instead of clipping into dull grey.
     var whiteClamp: CGFloat {
-        switch self { case .chrome: 0.94; case .fujiNeg: 0.955; default: 0.968 }
+        switch self {
+        case .instant, .seagull: 0.968
+        case .kodakGold, .nostalgic, .cinema, .negative: 0.980
+        case .chrome, .fujiNeg, .filmLook, .mono: 0.982
+        default: 0.990
+        }
     }
 
-    /// Film density exposure offsets: gentle sculptural density that preserves
-    /// night-sky detail and specular sparkle (no 1.5-stop dark crush).
+    /// Airy film exposure offsets: balanced bright midtones without bleaching
+    /// golden-hour skies or bright coastal scenes.
     var exposureEV: Double {
-        switch self { case .amber: -0.18; case .party: -0.06; case .chrome: -0.04; case .night: -0.04
-        case .negative: -0.04
-        case .medium: 0.0
-        case .glow: 0.05
-        case .compact, .portrait, .fujiNeg, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .kodakGold: 0.0
+        switch self { case .amber: -0.02; case .party: 0.0; case .chrome: 0.02; case .night: 0.0
+        case .negative: 0.02
+        case .medium: 0.05
+        case .glow: 0.06
+        case .compact, .portrait, .kodak645: 0.06
+        case .filmLook, .instant, .nostalgic: 0.04
+        case .kodakGold, .fujiNeg: 0.05
+        case .cinema: 0.0
         case .fujiReala: 0.06
-        case .street: -0.08
-        case .leica: -0.08
-        case .seagull: 0.04
-        case .pocket4: 0.10
-        case .mono: -0.10
+        case .street: 0.0
+        case .leica: -0.02
+        case .seagull: 0.05
+        case .pocket4: 0.08
+        case .mono: -0.04
         }
     }
 

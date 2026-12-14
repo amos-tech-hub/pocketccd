@@ -23,7 +23,7 @@ final class PocketCCDUITests: XCTestCase {
         app.launch()
 
         let start = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "Shoot your first photo")
+            NSPredicate(format: "label CONTAINS[c] %@", "Start Shooting")
         ).firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 15), "onboarding CTA missing")
         start.tap()

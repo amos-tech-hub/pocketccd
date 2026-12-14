@@ -919,10 +919,10 @@ struct ShootingIdentityTests {
     @Test("An untouched install starts at the factory camera")
     func factoryDefaults() {
         let defaults = store()
-        #expect(ShootingIdentity.look(in: defaults) == .amber)
+        #expect(ShootingIdentity.look(in: defaults) == .kodakGold)
         #expect(ShootingIdentity.flash(in: defaults) == .auto)
         #expect(ShootingIdentity.lens(in: defaults) == .wide)
-        #expect(ShootingIdentity.isFactoryDefault(look: .amber, flash: .auto, lens: .wide))
+        #expect(ShootingIdentity.isFactoryDefault(look: .kodakGold, flash: .auto, lens: .wide))
     }
 
     @Test("A stored body, flash state and lens survive a relaunch")
@@ -958,7 +958,7 @@ struct ShootingIdentityTests {
     func corruptValue() {
         let defaults = store()
         defaults.set("POCKET Z9", forKey: ShootingIdentity.lookKey)
-        #expect(ShootingIdentity.look(in: defaults) == .amber)
+        #expect(ShootingIdentity.look(in: defaults) == .kodakGold)
     }
 
     @Test("The resume summary keeps camera tokens untranslated")
@@ -4270,5 +4270,283 @@ struct NewLookAcceptanceTests {
             }
         }
         return (sums.r / count, sums.g / count, sums.b / count)
+    }
+}
+
+@Suite("V130FeaturesTests")
+struct V130FeaturesTests {
+    @Test("24P CINE video quality cycles and enforces 24fps 35mm cinema specs")
+    func cinema24QualitySpecs() {
+        #expect(CCDVideoQuality.hd1080.next == .cinema24)
+        #expect(CCDVideoQuality.cinema24.next == .lofi480)
+        #expect(CCDVideoQuality.lofi480.next == .hd1080)
+        #expect(CCDVideoQuality.cinema24.targetFrameRate == 24)
+        #expect(CCDVideoQuality.cinema24.appliesCinema35mm == true)
+        #expect(CCDVideoQuality.cinema24.averageBitRate == 18_000_000)
+        #expect(CCDVideoQuality.hd1080.appliesCinema35mm == false)
+    }
+
+    @Test("QR Film Recipe web URL, aurel://, and legacy pocketccd:// round-trip cleanly")
+    func recipeURLRoundTripAndCardRender() throws {
+        let recipe = CustomRecipe(
+            name: "Golden Sunset",
+            baseLook: .kodakGold,
+            warmth: 0.28,
+            contrast: 0.14,
+            saturation: 0.12,
+            halation: 0.45,
+            grain: 0.22,
+            vignette: 0.15,
+            lightLeak: true,
+            starburst: false
+        )
+        let webURL = try #require(CustomRecipeStore.shareURL(for: recipe))
+        #expect(webURL.scheme == "https")
+        #expect(webURL.host == "pocketccd.doublenine.work")
+        #expect(webURL.path == "/r" || webURL.path == "/r/")
+
+        let decodedWeb = try #require(CustomRecipeStore.decodeRecipeURL(webURL))
+        #expect(decodedWeb.name == "Golden Sunset")
+        #expect(decodedWeb.baseLook == .kodakGold)
+        #expect(decodedWeb.lightLeak == true)
+
+        // Verify aurel:// and legacy pocketccd:// compatibility
+        let query = try #require(webURL.query)
+        let aurelURL = try #require(URL(string: "aurel://recipe?\(query)"))
+        let legacyURL = try #require(URL(string: "pocketccd://recipe?\(query)"))
+        #expect(CustomRecipeStore.decodeRecipeURL(aurelURL)?.name == "Golden Sunset")
+        #expect(CustomRecipeStore.decodeRecipeURL(legacyURL)?.name == "Golden Sunset")
+
+        // Verify editorial RecipeCardRenderer produces full 1080x1440 card
+        let sample = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 320)).image { ctx in
+            UIColor.orange.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 320))
+        }
+        let card = RecipeCardRenderer.render(
+            recipe: recipe,
+            sample: sample,
+            opticalReadout: "24mm  f/1.8  1/125s  ISO 64"
+        )
+        #expect(Int(card.size.width) == 1080)
+        #expect(Int(card.size.height) == 1440)
+    }
+
+    @Test("ASC In-App Event deep links route to 24P CINE, Recipe Studio, and specific camera bodies")
+    @MainActor
+    func ascInAppEventRouting() throws {
+        let router = ShortcutLaunchRouter.shared
+        _ = router.consume()
+
+        // 1. 24P CINE event
+        let cineURL = try #require(URL(string: "aurel://event/cinema24"))
+        #expect(router.handleEventURL(cineURL) == true)
+        let cineReq = try #require(router.consume())
+        #expect(cineReq.isVideoMode == true)
+        #expect(cineReq.videoQuality == .cinema24)
+
+        // 2. HTTPS web event link
+        let webCineURL = try #require(URL(string: "https://pocketccd.doublenine.work/event/?slug=cinema24"))
+        #expect(router.handleEventURL(webCineURL) == true)
+        let webReq = try #require(router.consume())
+        #expect(webReq.videoQuality == .cinema24)
+
+        // 3. Recipe Studio event
+        let recURL = try #require(URL(string: "aurel://event/recipes"))
+        #expect(router.handleEventURL(recURL) == true)
+        let recReq = try #require(router.consume())
+        #expect(recReq.openRecipeStudio == true)
+
+        // 4. Camera body event (Gold 200)
+        let goldURL = try #require(URL(string: "aurel://event/gold200"))
+        #expect(router.handleEventURL(goldURL) == true)
+        let goldReq = try #require(router.consume())
+        #expect(goldReq.look == .kodakGold)
+    }
+
+    @Test("Film Live Photo CaptureResult preserves video URL and ReviewPromptCoordinator enforces cooldown")
+    @MainActor
+    func filmLiveAndReviewCooldown() throws {
+        let img = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        let frame = CapturedFrame(image: img, role: .standard, assessment: .empty, metadata: nil)
+        let tempVideo = URL(fileURLWithPath: "/tmp/test-live.mp4")
+        let result = CaptureResult(
+            mode: .standard,
+            camera: .kodakGold,
+            createdAt: .now,
+            frames: [frame],
+            suggestedIndex: 0,
+            momentVideoURL: tempVideo,
+            isFilmLivePhoto: true
+        )
+        #expect(result.isFilmLivePhoto == true)
+        #expect(result.momentVideoURL == tempVideo)
+        #expect(result.hasBakedFrame == false)
+
+        // ReviewPromptCoordinator cooldown check on isolated UserDefaults suite
+        let suiteName = "aurel.reviewPrompt.test.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(ReviewPromptCoordinator.shouldPrompt(defaults: defaults, now: .now) == true)
+        defaults.set(ReviewPromptCoordinator.currentVersion, forKey: "aurel.reviewPrompt.lastVersion")
+        #expect(ReviewPromptCoordinator.shouldPrompt(defaults: defaults, now: .now) == false)
+
+        defaults.set("1.0.0", forKey: "aurel.reviewPrompt.lastVersion")
+        defaults.set(Date(), forKey: "aurel.reviewPrompt.lastDate")
+        #expect(ReviewPromptCoordinator.shouldPrompt(defaults: defaults, now: .now) == false)
+        let future = Date().addingTimeInterval(50 * 24 * 60 * 60)
+        #expect(ReviewPromptCoordinator.shouldPrompt(defaults: defaults, now: future) == true)
+    }
+
+    @Test("Skin-tone protection cleans muddy yellow-green skin while leaving sky & neon untouched")
+    func skinToneProtectionPreservesEnvironment() {
+        // 1. Muddy yellow-green shifted skin tone (H ~ 36°, S ~ 0.36, V ~ 0.72)
+        let (sr, sg, sb) = CCDLook.protectSkinTone(red: 0.72, green: 0.62, blue: 0.46, strength: 0.85)
+        // Red stays higher than green, green drops slightly relative to red (warmer, less yellow-green),
+        // and overall luminance stays luminous.
+        #expect(sr >= 0.72)
+        #expect((sr - sg) > (0.72 - 0.62))
+        #expect(sb >= 0.44)
+
+        // 2. Vivid blue sky (H = 210°) is 100% untouched
+        let (br, bg, bb) = CCDLook.protectSkinTone(red: 0.20, green: 0.50, blue: 0.85, strength: 0.85)
+        #expect(abs(br - 0.20) < 0.0001)
+        #expect(abs(bg - 0.50) < 0.0001)
+        #expect(abs(bb - 0.85) < 0.0001)
+
+        // 3. Vivid foliage green (H = 120°) is 100% untouched
+        let (fr, fg, fb) = CCDLook.protectSkinTone(red: 0.18, green: 0.62, blue: 0.22, strength: 0.85)
+        #expect(abs(fr - 0.18) < 0.0001)
+        #expect(abs(fg - 0.62) < 0.0001)
+        #expect(abs(fb - 0.22) < 0.0001)
+    }
+
+    @Test("Zero-ISP Bayer RAW decode profile aligns midtones with live preview without AI sharpening or HDR")
+    func bayerRAWDecodeProfileAlignment() {
+        let bayer = CameraController.rawDecodeProfile(isBayerRAW: true)
+        #expect(bayer.sharpnessAmount == 0.0)
+        #expect(bayer.localToneMapAmount == 0.0)
+        #expect((bayer.boostAmount ?? 0) >= 0.55)
+        #expect((bayer.boostShadowAmount ?? 0) >= 0.25)
+
+        let proRAW = CameraController.rawDecodeProfile(isBayerRAW: false)
+        #expect(proRAW.localToneMapAmount <= 0.60)
+    }
+
+    @Test("7 hero camera bodies render valid wide-gamut Display P3 output with protected skin & highlight rolloff")
+    func sevenHeroBodiesImagingContract() {
+        let heroes: [CCDLook] = [.kodakGold, .fujiNeg, .street, .leica, .medium, .party, .cinema]
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 72))
+        let sample = renderer.image { ctx in
+            UIColor(red: 0.78, green: 0.60, blue: 0.48, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 96, height: 72))
+            UIColor(red: 0.98, green: 0.96, blue: 0.92, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 64, y: 8, width: 24, height: 24))
+        }
+        for hero in heroes {
+            #expect(hero.skinToneProtection >= 0.65)
+            let out = hero.render(sample, dateStamp: false, wideGamut: true)
+            #expect(out != nil)
+            #expect(out?.cgImage?.colorSpace?.name == CGColorSpace.displayP3)
+        }
+        #expect(CCDLook.medium.highlightChromaRolloff >= 0.38)
+        #expect(CCDLook.party.highlightChromaRolloff >= 0.36)
+        #expect(CCDLook.kodakGold.highlightChromaRolloff >= 0.34)
+        // Recalibrated Display P3 saturation avoids neon-red / sunburned skin blowout
+        #expect(CCDLook.kodakGold.saturation <= 1.16)
+        #expect(CCDLook.fujiNeg.saturation <= 1.16)
+        #expect(CCDLook.leica.saturation <= 1.16)
+        #expect(CCDLook.party.saturation <= 1.22)
+    }
+
+    @Test("Filmic shadow toe rescues dead-black night shadows without washing out blacks or midtones")
+    func filmicShadowToePreservesMidtonesAndAvoidsDeadBlack() {
+        let floor = CCDLook.cinema.shadowToeFloor
+        let (r0, g0, b0) = CCDLook.filmicShadowToe(red: 0, green: 0, blue: 0, floor: floor)
+        #expect(r0 >= 0.015 && r0 <= 0.035)
+        #expect(g0 == r0 && b0 == r0)
+
+        // Midtones above 0.14 perceptual P3/sRGB are 100% untouched
+        let (rm, gm, bm) = CCDLook.filmicShadowToe(red: 0.18, green: 0.32, blue: 0.55, floor: floor)
+        #expect(abs(rm - 0.18) < 0.0001)
+        #expect(abs(gm - 0.32) < 0.0001)
+        #expect(abs(bm - 0.55) < 0.0001)
+    }
+
+    @Test("35mm film bodies apply optical emulsion softness while modern digital flagships stay razor clean")
+    func filmEmulsionSoftnessSeparation() {
+        for filmBody in [CCDLook.kodakGold, .fujiNeg, .cinema, .instant, .nostalgic, .seagull] {
+            #expect(filmBody.emulsionSoftness >= 0.30)
+        }
+        for digitalFlagship in [CCDLook.leica, .medium, .street, .pocket4, .chrome, .kodak645] {
+            #expect(digitalFlagship.emulsionSoftness == 0.0)
+        }
+    }
+
+    @Test("Clean-Film colorist engine tames neon jump, preserves neutral whites, and renders multi-scene hero previews")
+    func cleanFilmColoristEngineContract() {
+        // 1. Neutral white/grey is 100% untouched by subtractive color density
+        let (wr, wg, wb) = CCDLook.applyFilmColorDensity(red: 0.90, green: 0.90, blue: 0.90, strength: 0.85)
+        #expect(abs(wr - 0.90) < 0.0001 && abs(wg - 0.90) < 0.0001 && abs(wb - 0.90) < 0.0001)
+
+        // 2. Plastic neon green (0.15, 0.85, 0.18) gets tamed in peak saturation & deepened slightly
+        let (gr, gg, gb) = CCDLook.applyFilmColorDensity(red: 0.15, green: 0.85, blue: 0.18, strength: 0.85)
+        let origSat: Float = (0.85 - 0.15) / 0.85
+        let newMax = max(gr, max(gg, gb))
+        let newMin = min(gr, min(gg, gb))
+        let newSat = (newMax - newMin) / max(newMax, 0.0001)
+        #expect(newSat < origSat - 0.08)
+        #expect(newMax < 0.85)
+
+        // 3. Highlight Purity cleans warm tint on near-white highlights (clouds / plates)
+        let (hr, hg, hb) = CCDLook.shoulderPixel(red: 0.96, green: 0.93, blue: 0.89, white: 0.985, chromaRolloff: 0.30)
+        let origSpan: Float = 0.96 - 0.89
+        #expect(hg > 0 && (hr - hb) < origSpan * 0.72)
+
+        // 4. Restrained pre-LUT saturation prevents double-grading overkill
+        for hero in [CCDLook.kodakGold, .fujiNeg, .street, .leica, .medium, .cinema] {
+            #expect(hero.saturation <= 1.06)
+            #expect(hero.whiteClamp >= 0.978)
+        }
+
+        // 5. Render real multi-scene previews into scratch folder when present for visual QA
+        let outDir = URL(fileURLWithPath: "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/clean_film_preview")
+        if FileManager.default.fileExists(atPath: outDir.path) {
+            let scenes: [(String, String)] = [
+                ("beach", "/Users/adam/code/apple/PocketCCD/store/samples-us/coastal-surfers-cc0.jpg"),
+                ("cafe", "/Users/adam/code/apple/PocketCCD/store/samples-us/cafe-chairs-cc0.jpg"),
+                ("street", "/Users/adam/code/apple/PocketCCD/store/samples-us/tokyo-alley-cc0.jpg"),
+                ("portrait", "/Users/adam/code/apple/PocketCCD/pictures/1209/IMG_7727.HEIC"),
+                ("flowers", "/Users/adam/code/apple/PocketCCD/pictures/1209/IMG_7745.HEIC")
+            ]
+            let looks: [(String, CCDLook)] = [
+                ("X100", .fujiNeg),
+                ("GR3", .street),
+                ("G200", .kodakGold),
+                ("5219", .cinema),
+                ("M11", .leica)
+            ]
+            for (sceneName, path) in scenes {
+                guard let src = UIImage(contentsOfFile: path) else { continue }
+                let maxSide: CGFloat = 1080
+                let scale = min(1, maxSide / max(src.size.width, src.size.height))
+                let target = CGSize(width: round(src.size.width * scale), height: round(src.size.height * scale))
+                let resized = UIGraphicsImageRenderer(size: target).image { _ in
+                    src.draw(in: CGRect(origin: .zero, size: target))
+                }
+                if let origData = resized.jpegData(compressionQuality: 0.90) {
+                    try? origData.write(to: outDir.appendingPathComponent("\(sceneName)_0_orig.jpg"))
+                }
+                for (tag, look) in looks {
+                    if let graded = look.render(resized, dateStamp: false, wideGamut: true),
+                       let data = ImagingColorPipeline.encodeJPEG(graded, quality: 0.92) {
+                        try? data.write(to: outDir.appendingPathComponent("\(sceneName)_\(tag).jpg"))
+                    }
+                }
+            }
+        }
     }
 }

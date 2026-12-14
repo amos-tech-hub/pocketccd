@@ -630,7 +630,13 @@ extension CCDLook {
             } else {
                 _ = cameraCharacterCube(for: look, daylight: false)
             }
-            _ = shoulderCube(white: look.whiteClamp, chromaRolloff: look.highlightChromaRolloff)
+            _ = shoulderCube(
+                white: look.whiteClamp,
+                chromaRolloff: look.highlightChromaRolloff,
+                skinProtection: look.skinToneProtection,
+                shadowToeFloor: look.shadowToeFloor,
+                aesthetic: look.filmAesthetic
+            )
         }
         _ = skinCleanseCube
     }
@@ -1029,17 +1035,52 @@ extension CCDLook {
     /// eases to zero at the white point, so neon and window light roll off
     /// instead of stopping dead.
     nonisolated(unsafe) private static var shoulderCubes: [String: Data] = [:]
+    nonisolated(unsafe) private static var shoulderCubeOrder: [String] = []
     private static let shoulderLock = NSLock()
+    private static var maxCachedShoulderCubes: Int {
+        DeviceMemoryTier.isConstrainedMemory ? 4 : 16
+    }
 
     /// How strongly saturated highlights converge toward the look's white point
     /// inside the top 28% shoulder. Crisp CCD/flash bodies release more chroma
     /// so red clothes and bright skies do not posterise; film/glow bodies retain
     /// a creamy tint; N2 stays minimal so sodium streetlamps keep their amber core.
+    /// Per-body skin-tone hue & luminance protection baked into the 3D shoulder LUT
+    /// (zero extra GPU pass; keeps human skin clean & translucent under strong film LUTs).
+    var skinToneProtection: Float {
+        switch self {
+        case .mono:
+            0.0
+        case .portrait, .leica, .medium, .kodakGold, .fujiNeg, .fujiReala, .party, .glow:
+            0.85
+        case .cinema, .night, .negative, .filmLook, .nostalgic, .amber, .street:
+            0.65
+        default:
+            0.55
+        }
+    }
+
+    /// Subtle perceptual-space (Display P3 / sRGB) filmic shadow toe floor baked
+    /// into the 3D finishing cube. Keeps deep night shadows velvety (1.8%–2.8%)
+    /// without crushing to dead 0% iron black or washing out to 10% grey.
+    var shadowToeFloor: Float {
+        switch self {
+        case .leica, .street, .mono:
+            0.018
+        case .cinema, .night, .kodakGold, .fujiNeg, .party, .negative, .filmLook, .nostalgic:
+            0.028
+        default:
+            0.022
+        }
+    }
+
     var highlightChromaRolloff: Float {
         switch self {
-        case .medium: 0.34
-        case .kodakGold, .fujiNeg, .cinema, .filmLook, .nostalgic, .negative: 0.30
-        case .chrome, .party: 0.28
+        case .medium: 0.38
+        case .party: 0.36
+        case .kodakGold: 0.34
+        case .fujiNeg, .cinema, .filmLook, .nostalgic, .negative: 0.30
+        case .chrome: 0.28
         case .leica, .kodak645, .street, .portrait, .amber, .glow: 0.24
         case .compact, .fujiReala, .seagull, .pocket4: 0.18
         case .instant: 0.14
@@ -1065,7 +1106,8 @@ extension CCDLook {
         white w: Float,
         chromaRolloff: Float
     ) -> (Float, Float, Float) {
-        let knee: Float = 0.72
+        // Perceptual Display P3 / sRGB shoulder knee at 0.82 (top 18% bright highlights).
+        let knee: Float = 0.82
         let peak = max(r, max(g, b))
         let u = peak / max(w, 0.0001)
         if u <= knee { return (r, g, b) }
@@ -1095,22 +1137,401 @@ extension CCDLook {
             * (1 - smoothstep(0.75, 0.90, greenPos))
             * smoothstep(0.22, 0.36, blueFloor)
         let desat = chromaRolloff * (t * t) * (1 - 0.60 * skinShield)
+        // Highlight Purity: ease ONLY near-neutral highlight casts (clouds, white
+        // walls, ceramic plates, paper cups where sat < 0.20) toward clean white,
+        // so vivid golden sunsets & bright azure skies keep 100% of their color.
+        let minC = min(r1, min(g1, b1))
+        let hiSat = peakOut > 0.001 ? (peakOut - minC) / peakOut : 0
+        let neutralHighlightMask = 1.0 - smoothstep(0.08, 0.22, hiSat)
+        let purityDesat = 0.42 * smoothstep(0.84, 0.97, u) * neutralHighlightMask * (1.0 - 0.65 * skinShield)
+        let totalDesat = min(0.80, desat + purityDesat * (1.0 - desat))
 
         return (
-            r1 + (peakOut - r1) * desat,
-            g1 + (peakOut - g1) * desat,
-            b1 + (peakOut - b1) * desat
+            r1 + (peakOut - r1) * totalDesat,
+            g1 + (peakOut - g1) * totalDesat,
+            b1 + (peakOut - b1) * totalDesat
         )
     }
 
-    static func shoulderCube(white: CGFloat, chromaRolloff: Float = 0.18) -> Data {
-        let key = String(format: "%.3f-%.2f", Double(white), Double(chromaRolloff))
+    /// Leica/Fujifilm-style skin-tone hue & luminance protection:
+    /// Preserves rich environmental film color (skies, foliage, neon, architecture) while
+    /// keeping human skin tones (all ethnicities, hue 8°–44°, moderate saturation 0.10–0.62)
+    /// free from muddy yellow-green or sunburned red shifts, with a subtle translucent glow.
+    static func protectSkinTone(
+        red r: Float,
+        green g: Float,
+        blue b: Float,
+        strength: Float
+    ) -> (Float, Float, Float) {
+        guard strength > 0.001 else { return (r, g, b) }
+        let maxC = max(r, max(g, b))
+        let minC = min(r, min(g, b))
+        let delta = maxC - minC
+        guard maxC > 0.12, delta > 0.02 else { return (r, g, b) }
+
+        let sat = delta / maxC
+        // Compute hue in degrees [0, 360)
+        var hue: Float
+        if maxC == r {
+            hue = 60.0 * (((g - b) / delta).truncatingRemainder(dividingBy: 6.0))
+        } else if maxC == g {
+            hue = 60.0 * (((b - r) / delta) + 2.0)
+        } else {
+            hue = 60.0 * (((r - g) / delta) + 4.0)
+        }
+        if hue < 0 { hue += 360.0 }
+
+        // Signed hue around 0° (-180..+180) so pink/magenta cheek redness
+        // (346°..360° -> -14°..0°) is smoothly included in the portrait skin band.
+        let signedHue = hue > 180.0 ? hue - 360.0 : hue
+
+        // Smooth skin-tone mask: signedHue -12°..46°, sat 0.08..0.66, val 0.14..0.96
+        let hueMask = smoothstep(-12.0, 4.0, signedHue) * (1.0 - smoothstep(38.0, 48.0, signedHue))
+        let satMask = smoothstep(0.08, 0.16, sat) * (1.0 - smoothstep(0.54, 0.68, sat))
+        let valMask = smoothstep(0.14, 0.24, maxC) * (1.0 - smoothstep(0.88, 0.96, maxC))
+        let weight = hueMask * satMask * valMask * strength
+        guard weight > 0.001 else { return (r, g, b) }
+
+        // 1. Portrait skin hue unification (Fuji/Kodak Portra style):
+        //    - Pull muddy yellow-green skin (> 25°) gently back toward warm healthy peach (~21°)
+        //    - Pull pinkish-magenta cheek blotches (< 15°, including -12°..0°) gently toward warm peach (~19°)
+        var targetSignedHue = signedHue
+        if signedHue > 25.0 {
+            targetSignedHue = signedHue - (signedHue - 21.0) * 0.44 * weight
+        } else if signedHue < 15.0 {
+            targetSignedHue = signedHue + (19.0 - signedHue) * 0.42 * weight
+        }
+        let targetHue = targetSignedHue < 0 ? targetSignedHue + 360.0 : targetSignedHue
+
+        // 2. Tame excess red/orange cheek saturation spikes under indoor overhead LEDs
+        //    so skin stays even and creamy without flattening natural warmth.
+        let excessSat = max(0, sat - 0.33)
+        let targetSat = max(0, sat - excessSat * 0.28 * weight)
+
+        // 3. Airy, luminous portrait skin lift (+4.6% peak in midtones) matching
+        //    clean film portrait brightness without washing out natural shadow contour.
+        let midtoneBell = smoothstep(0.18, 0.44, maxC) * (1.0 - smoothstep(0.74, 0.93, maxC))
+        let targetVal = min(1.0, maxC + 0.046 * midtoneBell * weight)
+
+        // Convert HSV back to RGB
+        let c = targetVal * targetSat
+        let hPrime = targetHue / 60.0
+        let x = c * (1.0 - abs(hPrime.truncatingRemainder(dividingBy: 2.0) - 1.0))
+        let m = targetVal - c
+        let (r1, g1, b1): (Float, Float, Float)
+        switch hPrime {
+        case 0..<1: (r1, g1, b1) = (c, x, 0)
+        case 1..<2: (r1, g1, b1) = (x, c, 0)
+        case 2..<3: (r1, g1, b1) = (0, c, x)
+        case 3..<4: (r1, g1, b1) = (0, x, c)
+        case 4..<5: (r1, g1, b1) = (x, 0, c)
+        default:    (r1, g1, b1) = (c, 0, x)
+        }
+        return (min(1, max(0, r1 + m)), min(1, max(0, g1 + m)), min(1, max(0, b1 + m)))
+    }
+
+    /// Smooth C1 filmic shadow toe in perceptual Display P3 / sRGB space:
+    /// gently rescues dead-black shadows (0.00..0.14) into deep velvety film
+    /// density without lifting midtones or washing blacks into grey.
+    static func filmicShadowToe(
+        red r: Float,
+        green g: Float,
+        blue b: Float,
+        floor: Float
+    ) -> (Float, Float, Float) {
+        guard floor > 0.0001 else { return (r, g, b) }
+        let knee: Float = 0.14
+        func lift(_ x: Float) -> Float {
+            guard x < knee else { return x }
+            let t = 1.0 - max(0, x) / knee
+            return x + floor * t * t
+        }
+        return (lift(r), lift(g), lift(b))
+    }
+
+    /// Subtractive Film Color Density & Anti-Jump Hue Convergence:
+    /// Replaces garish digital RGB saturation spikes with calm, print-like film
+    /// density — pulling neon greens toward olive/forest, harsh magentas toward
+    /// brick terracotta, and electric blues toward airy cyan-cobalt while gently
+    /// deepening luminance on rich midtone colors so busy scenes never "jump".
+    static func applyFilmColorDensity(
+        red r: Float,
+        green g: Float,
+        blue b: Float,
+        strength: Float
+    ) -> (Float, Float, Float) {
+        guard strength > 0.001 else { return (r, g, b) }
+        let maxC = max(r, max(g, b))
+        let minC = min(r, min(g, b))
+        let delta = maxC - minC
+        guard maxC > 0.06, delta > 0.02 else { return (r, g, b) }
+
+        let sat = delta / maxC
+        var hue: Float
+        if maxC == r {
+            hue = 60.0 * (((g - b) / delta).truncatingRemainder(dividingBy: 6.0))
+        } else if maxC == g {
+            hue = 60.0 * (((b - r) / delta) + 2.0)
+        } else {
+            hue = 60.0 * (((r - g) / delta) + 4.0)
+        }
+        if hue < 0 { hue += 360.0 }
+
+        var targetHue = hue
+        var satScale: Float = 1.0
+
+        // 1. Hue Convergence (tame plastic digital primaries; skip skin 12°–40°)
+        //    Plastic neon-green foliage (78°–142°) -> calm forest/olive-emerald
+        let greenMask = smoothstep(72.0, 92.0, hue) * (1.0 - smoothstep(138.0, 158.0, hue))
+        if greenMask > 0.001 {
+            // Pull harsh yellow-greens subtly toward calmer olive/pine and ease peak chroma
+            let shift = (128.0 - hue) * 0.14 * greenMask * strength
+            targetHue += shift
+            satScale -= 0.14 * greenMask * strength * smoothstep(0.32, 0.65, sat)
+        }
+        //    Garish magenta-red (332°–360° & 0°–4°) -> rich brick/terracotta,
+        //    leaving warm orange/terracotta (10°–35°) rich and alive.
+        let redMagentaMask = smoothstep(330.0, 350.0, hue) + (1.0 - smoothstep(3.0, 9.0, hue))
+        if redMagentaMask > 0.001 {
+            let clampedMask = min(1.0, redMagentaMask)
+            if hue >= 330.0 {
+                targetHue = (targetHue + (365.0 - hue) * 0.16 * clampedMask * strength).truncatingRemainder(dividingBy: 360.0)
+            } else if hue < 6.0 {
+                targetHue += (6.0 - hue) * 0.20 * clampedMask * strength
+            }
+            satScale -= 0.06 * clampedMask * strength * smoothstep(0.50, 0.82, sat)
+        }
+        //    Electric violet-blue (224°–262°) -> clean cyan-cobalt sky
+        let blueMask = smoothstep(220.0, 236.0, hue) * (1.0 - smoothstep(256.0, 272.0, hue))
+        if blueMask > 0.001 {
+            targetHue -= (hue - 216.0) * 0.16 * blueMask * strength
+        }
+
+        // 2. Soft Gamut Compression (Vibrance Rolloff): tame only >0.65 extreme neon spikes
+        var targetSat = sat * satScale
+        if targetSat > 0.65 {
+            let excess = targetSat - 0.65
+            targetSat = 0.65 + excess * (1.0 - 0.12 * strength)
+        }
+
+        // 3. Subtractive Film Density: gently deepen rich midtone chroma (-6.5% max)
+        let midBell = smoothstep(0.16, 0.42, maxC) * (1.0 - smoothstep(0.78, 0.94, maxC))
+        let chromaWeight = smoothstep(0.38, 0.78, sat)
+        let targetVal = maxC * (1.0 - 0.065 * chromaWeight * midBell * strength)
+
+        let c = targetVal * max(0, min(1, targetSat))
+        let hPrime = (targetHue < 0 ? targetHue + 360.0 : targetHue) / 60.0
+        let x = c * (1.0 - abs(hPrime.truncatingRemainder(dividingBy: 2.0) - 1.0))
+        let m = targetVal - c
+        let (r1, g1, b1): (Float, Float, Float)
+        switch hPrime {
+        case 0..<1: (r1, g1, b1) = (c, x, 0)
+        case 1..<2: (r1, g1, b1) = (x, c, 0)
+        case 2..<3: (r1, g1, b1) = (0, c, x)
+        case 3..<4: (r1, g1, b1) = (0, x, c)
+        case 4..<5: (r1, g1, b1) = (x, 0, c)
+        default:    (r1, g1, b1) = (c, 0, x)
+        }
+        return (min(1, max(0, r1 + m)), min(1, max(0, g1 + m)), min(1, max(0, b1 + m)))
+    }
+
+    /// Per-camera cinematic Split-Toning & filmic contrast signature baked directly
+    /// into the perceptual Display P3 finishing cube (zero extra GPU pass).
+    struct FilmAestheticProfile: Equatable, Sendable {
+        let shadowR: Float
+        let shadowG: Float
+        let shadowB: Float
+        let highlightR: Float
+        let highlightG: Float
+        let highlightB: Float
+        let filmContrast: Float
+        let midtoneLift: Float
+        let hueSignature: Float
+
+        static let neutral = FilmAestheticProfile(
+            shadowR: 0, shadowG: 0, shadowB: 0,
+            highlightR: 0, highlightG: 0, highlightB: 0,
+            filmContrast: 0.06, midtoneLift: 0, hueSignature: 0.5
+        )
+    }
+
+    var filmAesthetic: FilmAestheticProfile {
+        switch self {
+        // --- 8 ICONIC FLAGSHIP BODIES ---
+        case .fujiNeg:
+            // X100 Neg: Japanese airy Classic Negative — signature emerald-cyan shadows + creamy apricot highlights
+            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.011, shadowB: 0.022,
+                                 highlightR: 0.018, highlightG: 0.008, highlightB: -0.011,
+                                 filmContrast: 0.15, midtoneLift: 0.024, hueSignature: 1.0)
+        case .kodakGold:
+            // Gold 200: Flagship golden-hour 35mm — crisp slate-blue shadows + luminous honey sunlight highlights
+            FilmAestheticProfile(shadowR: -0.014, shadowG: 0.003, shadowB: 0.020,
+                                 highlightR: 0.032, highlightG: 0.015, highlightB: -0.022,
+                                 filmContrast: 0.13, midtoneLift: 0.022, hueSignature: 0.95)
+        case .street:
+            // GR3 Street: Ricoh GR3 Negative — bold architectural micro-contrast + silver-teal shadows
+            FilmAestheticProfile(shadowR: -0.020, shadowG: 0.005, shadowB: 0.024,
+                                 highlightR: 0.006, highlightG: 0.003, highlightB: -0.003,
+                                 filmContrast: 0.19, midtoneLift: 0.010, hueSignature: 0.95)
+        case .leica:
+            // M11 Classic: sculptural German obsidian depth + luminous ivory highlights
+            FilmAestheticProfile(shadowR: -0.008, shadowG: -0.005, shadowB: 0.006,
+                                 highlightR: 0.011, highlightG: 0.004, highlightB: -0.005,
+                                 filmContrast: 0.21, midtoneLift: -0.016, hueSignature: 0.78)
+        case .medium:
+            // X2D Natural: dimensional medium-format air + silky neutral-warm highlight roll-off
+            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.003, shadowB: 0.012,
+                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.006,
+                                 filmContrast: 0.12, midtoneLift: 0.024, hueSignature: 0.70)
+        case .filmLook:
+            // S9 Cine (250D Daylight Cinema): calm, airy, non-greasy Hollywood daylight movie still
+            FilmAestheticProfile(shadowR: -0.018, shadowG: 0.007, shadowB: 0.022,
+                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.006,
+                                 filmContrast: 0.14, midtoneLift: 0.016, hueSignature: 0.95)
+        case .pocket4:
+            // Pocket 4: crisp, airy modern vlog & effortless everyday clarity (iPhone 5s / gimbal clean)
+            FilmAestheticProfile(shadowR: -0.004, shadowG: 0.002, shadowB: 0.008,
+                                 highlightR: 0.006, highlightG: 0.003, highlightB: -0.002,
+                                 filmContrast: 0.07, midtoneLift: 0.024, hueSignature: 0.55)
+        case .seagull:
+            // 4A Twin (6x6 TLR): creamy matte warm vintage shadows + soft alabaster highlights
+            FilmAestheticProfile(shadowR: 0.006, shadowG: 0.004, shadowB: -0.006,
+                                 highlightR: 0.016, highlightG: 0.010, highlightB: -0.010,
+                                 filmContrast: 0.07, midtoneLift: 0.018, hueSignature: 0.85)
+
+        // --- 6 CLASSIC CCD BODIES ---
+        case .amber:
+            // A70 Warm: nostalgic 2003 compact CCD — warm sunlit midtones with gentle cool shadow balance
+            FilmAestheticProfile(shadowR: -0.006, shadowG: 0.002, shadowB: 0.010,
+                                 highlightR: 0.018, highlightG: 0.010, highlightB: -0.012,
+                                 filmContrast: 0.09, midtoneLift: 0.016, hueSignature: 0.80)
+        case .party:
+            // IX8 Flash: direct-flash party CCD — punchy luminous skin + deep crisp night background
+            FilmAestheticProfile(shadowR: -0.010, shadowG: -0.002, shadowB: 0.012,
+                                 highlightR: 0.010, highlightG: 0.005, highlightB: -0.006,
+                                 filmContrast: 0.13, midtoneLift: 0.010, hueSignature: 0.78)
+        case .chrome:
+            // W1 Cool: crisp early-digital cool daylight CCD — clean azure sky + silver neutrality
+            FilmAestheticProfile(shadowR: -0.014, shadowG: 0.002, shadowB: 0.018,
+                                 highlightR: -0.002, highlightG: 0.002, highlightB: 0.006,
+                                 filmContrast: 0.11, midtoneLift: 0.014, hueSignature: 0.75)
+        case .compact:
+            // G12 Snap: bright flagship compact CCD — airy everyday clarity & clear daylight blues
+            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.002, shadowB: 0.012,
+                                 highlightR: 0.008, highlightG: 0.004, highlightB: -0.004,
+                                 filmContrast: 0.09, midtoneLift: 0.020, hueSignature: 0.72)
+        case .glow:
+            // P3 Mist: dreamy soft-focus portrait CCD — luminous peach-milk skin + soft misty highlight glow
+            FilmAestheticProfile(shadowR: -0.004, shadowG: 0.003, shadowB: 0.010,
+                                 highlightR: 0.012, highlightG: 0.007, highlightB: -0.004,
+                                 filmContrast: 0.06, midtoneLift: 0.026, hueSignature: 0.65)
+        case .night:
+            // F30 Night: atmospheric high-ISO night CCD — emerald-cyan shadows + warm tungsten highlights
+            FilmAestheticProfile(shadowR: -0.018, shadowG: 0.012, shadowB: 0.014,
+                                 highlightR: 0.014, highlightG: 0.008, highlightB: -0.010,
+                                 filmContrast: 0.10, midtoneLift: 0.006, hueSignature: 0.85)
+
+        // --- 2 STUDIO & PORTRAIT BODIES ---
+        case .portrait:
+            // 5D Portrait: rosy classic full-frame portrait — luminous warm-rose skin + clean neutral backdrop
+            FilmAestheticProfile(shadowR: -0.004, shadowG: -0.002, shadowB: 0.006,
+                                 highlightR: 0.014, highlightG: 0.005, highlightB: -0.004,
+                                 filmContrast: 0.08, midtoneLift: 0.022, hueSignature: 0.70)
+        case .kodak645:
+            // 645D Studio: Kodak CCD medium-format back — creamy studio skin + rich azure skies
+            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.001, shadowB: 0.012,
+                                 highlightR: 0.011, highlightG: 0.006, highlightB: -0.005,
+                                 filmContrast: 0.10, midtoneLift: 0.018, hueSignature: 0.75)
+
+        // --- 4 FILM, 1 CINEMA, 1 INSTANT ---
+        case .negative:
+            // T3 Color: Contax T3 / 35mm point-and-shoot negative — airy cyan shadows + warm nostalgic pop
+            FilmAestheticProfile(shadowR: -0.014, shadowG: 0.006, shadowB: 0.016,
+                                 highlightR: 0.014, highlightG: 0.008, highlightB: -0.008,
+                                 filmContrast: 0.11, midtoneLift: 0.016, hueSignature: 0.92)
+        case .fujiReala:
+            // RA True: documentary Reala Ace — faithful neutral whites + crisp natural tonal separation
+            FilmAestheticProfile(shadowR: -0.006, shadowG: 0.003, shadowB: 0.008,
+                                 highlightR: 0.004, highlightG: 0.003, highlightB: -0.002,
+                                 filmContrast: 0.10, midtoneLift: 0.016, hueSignature: 0.70)
+        case .nostalgic:
+            // GFX Amber: Fujifilm Nostalgic Neg — warm amber-peach highlights + deep chocolate-teal shadows
+            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.004, shadowB: 0.012,
+                                 highlightR: 0.020, highlightG: 0.009, highlightB: -0.012,
+                                 filmContrast: 0.10, midtoneLift: 0.014, hueSignature: 0.88)
+        case .mono:
+            // GRD Mono: crisp silver-gelatin street monochrome — deep obsidian blacks + luminous highlights
+            FilmAestheticProfile(shadowR: 0, shadowG: 0, shadowB: 0,
+                                 highlightR: 0, highlightG: 0, highlightB: 0,
+                                 filmContrast: 0.18, midtoneLift: 0.0, hueSignature: 0.0)
+        case .cinema:
+            // 5219 Cine: Vision3 500T -> 2383 Print — classic teal shadows + warm tungsten-gold highlights
+            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.009, shadowB: 0.022,
+                                 highlightR: 0.020, highlightG: 0.011, highlightB: -0.014,
+                                 filmContrast: 0.14, midtoneLift: -0.004, hueSignature: 1.0)
+        case .instant:
+            // 600 Instant: vintage Polaroid 600 — dreamy violet-cyan lifted shadows + creamy warm print highlights
+            FilmAestheticProfile(shadowR: 0.004, shadowG: -0.002, shadowB: 0.018,
+                                 highlightR: 0.014, highlightG: 0.009, highlightB: -0.008,
+                                 filmContrast: 0.06, midtoneLift: 0.022, hueSignature: 0.82)
+        }
+    }
+
+    /// Applies perceptual filmic S-curve contrast, midtone openness, and smooth
+    /// Split-Toning (cool shadows / warm creamy highlights, tapering cleanly to
+    /// pure white above 0.94 so clouds and white plates never stain).
+    static func applySplitToneAndContrast(
+        red r: Float,
+        green g: Float,
+        blue b: Float,
+        profile: FilmAestheticProfile
+    ) -> (Float, Float, Float) {
+        let luma = r * 0.2126 + g * 0.7152 + b * 0.0722
+        // 1. Filmic luminance S-curve + midtone openness (preserves hue ratios!)
+        let pivot: Float = 0.48
+        let sDelta = (luma - pivot) * profile.filmContrast * (1.0 - abs(luma - pivot) * 1.4)
+        let midBell = smoothstep(0.08, 0.36, luma) * (1.0 - smoothstep(0.72, 0.95, luma))
+        let targetLuma = min(1.0, max(0.0, luma + sDelta + profile.midtoneLift * midBell))
+        let gain = luma > 0.004 ? targetLuma / luma : 1.0
+        var ro = min(1.0, max(0.0, r * gain))
+        var go = min(1.0, max(0.0, g * gain))
+        var bo = min(1.0, max(0.0, b * gain))
+
+        // 2. Split Toning: cool shadow tint (0.04..0.44) + warm creamy highlight tint (0.50..0.90)
+        //    Both taper smoothly to 0 at deep black (0.0) and pure white (0.96+)!
+        let shWeight = smoothstep(0.02, 0.14, targetLuma) * (1.0 - smoothstep(0.28, 0.50, targetLuma))
+        let hiWeight = smoothstep(0.48, 0.68, targetLuma) * (1.0 - smoothstep(0.84, 0.97, targetLuma))
+        ro = min(1.0, max(0.0, ro + profile.shadowR * shWeight + profile.highlightR * hiWeight))
+        go = min(1.0, max(0.0, go + profile.shadowG * shWeight + profile.highlightG * hiWeight))
+        bo = min(1.0, max(0.0, bo + profile.shadowB * shWeight + profile.highlightB * hiWeight))
+        return (ro, go, bo)
+    }
+
+    static func shoulderCube(
+        white: CGFloat,
+        chromaRolloff: Float = 0.18,
+        skinProtection: Float = 0.0,
+        shadowToeFloor: Float = 0.0,
+        aesthetic: FilmAestheticProfile = .neutral
+    ) -> Data {
+        let key = String(
+            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.2f-p3v4",
+            Double(white), Double(chromaRolloff), Double(skinProtection), Double(shadowToeFloor),
+            Double(aesthetic.shadowB), Double(aesthetic.highlightR), Double(aesthetic.filmContrast)
+        )
         shoulderLock.lock()
         defer { shoulderLock.unlock() }
-        if let cached = shoulderCubes[key] { return cached }
+        if let cached = shoulderCubes[key] {
+            if let existing = shoulderCubeOrder.firstIndex(of: key) {
+                shoulderCubeOrder.remove(at: existing)
+                shoulderCubeOrder.append(key)
+            }
+            return cached
+        }
 
         let dimension = 32
         let w = Float(white)
+        let densityStrength: Float = skinProtection > 0.01 ? aesthetic.hueSignature : 0.0
         var values = [Float]()
         values.reserveCapacity(dimension * dimension * dimension * 4)
         for blueIndex in 0..<dimension {
@@ -1119,7 +1540,11 @@ extension CCDLook {
                     let r = Float(redIndex) / Float(dimension - 1)
                     let g = Float(greenIndex) / Float(dimension - 1)
                     let b = Float(blueIndex) / Float(dimension - 1)
-                    let (ro, go, bo) = shoulderPixel(red: r, green: g, blue: b,
+                    let (ra, ga, ba) = applySplitToneAndContrast(red: r, green: g, blue: b, profile: aesthetic)
+                    let (rt, gt, bt) = filmicShadowToe(red: ra, green: ga, blue: ba, floor: shadowToeFloor)
+                    let (rd, gd, bd) = applyFilmColorDensity(red: rt, green: gt, blue: bt, strength: densityStrength)
+                    let (rs, gs, bs) = protectSkinTone(red: rd, green: gd, blue: bd, strength: skinProtection)
+                    let (ro, go, bo) = shoulderPixel(red: rs, green: gs, blue: bs,
                                                      white: w, chromaRolloff: chromaRolloff)
                     values.append(ro)
                     values.append(go)
@@ -1130,6 +1555,11 @@ extension CCDLook {
         }
         let data = values.withUnsafeBytes { Data($0) }
         shoulderCubes[key] = data
+        shoulderCubeOrder.append(key)
+        while shoulderCubes.count > maxCachedShoulderCubes, !shoulderCubeOrder.isEmpty {
+            let evicted = shoulderCubeOrder.removeFirst()
+            shoulderCubes.removeValue(forKey: evicted)
+        }
         return data
     }
 

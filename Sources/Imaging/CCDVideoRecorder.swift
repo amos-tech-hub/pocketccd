@@ -21,6 +21,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private var sessionStarted = false
     private var isRecordingFlag = false
     private var isRenderingFrame = false
+    private var audioSuppressedUntil: CFAbsoluteTime = 0
     private var startTime: CMTime = .invalid
     private var lastAppendedTime: CMTime = .invalid
     private var targetFrameRate: Int = 30
@@ -33,6 +34,15 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
 
     var isRecording: Bool {
         lock.withLock { isRecordingFlag }
+    }
+
+    /// Brief fallback audio gate when capturing a still photo during a Live Photo
+    /// clip on devices where AVFoundation shutter-sound suppression is unavailable.
+    func suppressAudio(for duration: TimeInterval) {
+        let until = CFAbsoluteTimeGetCurrent() + max(0, duration)
+        lock.withLock {
+            audioSuppressedUntil = max(audioSuppressedUntil, until)
+        }
     }
 
     func start(
@@ -225,7 +235,8 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
-        let shouldWrite = lock.withLock { isRecordingFlag && sessionStarted }
+        let now = CFAbsoluteTimeGetCurrent()
+        let shouldWrite = lock.withLock { isRecordingFlag && sessionStarted && now >= audioSuppressedUntil }
         guard shouldWrite else { return }
         let boxed = UncheckedBox(value: sampleBuffer)
         audioQueue.async { [weak self] in

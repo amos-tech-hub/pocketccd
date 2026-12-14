@@ -17,6 +17,8 @@ struct CameraChrome: View {
     let isRecordingVideo: Bool
     let recordingDuration: TimeInterval
     let videoQuality: CCDVideoQuality
+    let videoStabilizationEnabled: Bool
+    let filmLivePhotoEnabled: Bool
     let isProRAWActive: Bool
     let selfieFillColor: SelfieFillColor
     let hasActiveFX: Bool
@@ -25,6 +27,8 @@ struct CameraChrome: View {
     let lastThumbnail: UIImage?
     let onLockedLook: () -> Void
     let onToggleVideoQuality: () -> Void
+    let onToggleVideoStabilization: () -> Void
+    let onToggleFilmLivePhoto: () -> Void
     let onSelectSelfieFill: (SelfieFillColor) -> Void
     let onOpenRecipeStudio: () -> Void
     let onFlash: () -> Void
@@ -38,6 +42,8 @@ struct CameraChrome: View {
     let onShutter: () -> Void
     @State private var isCameraDrawerOpen = false
     @State private var showExposureSlider = false
+    @State private var activeFilmToast: CCDLook? = nil
+    @State private var filmToastTask: Task<Void, Never>? = nil
     @AppStorage("showLiveHistogram") private var showLiveHistogram = false
 
     var body: some View {
@@ -48,18 +54,27 @@ struct CameraChrome: View {
                         flashMode: flashMode,
                         isFlashAvailable: isFlashAvailable,
                         isFrontCamera: isFrontCamera,
+                        isVideoMode: isVideoMode,
+                        isRecordingVideo: isRecordingVideo,
+                        recordingDuration: recordingDuration,
+                        videoQuality: videoQuality,
+                        videoStabilizationEnabled: videoStabilizationEnabled,
+                        filmLivePhotoEnabled: filmLivePhotoEnabled,
+                        exposureBias: exposureBias,
+                        showExposureSlider: $showExposureSlider,
+                        hasActiveFX: hasActiveFX,
                         onFlash: onFlash,
                         onSwitchCamera: onSwitchCamera,
+                        onToggleVideoQuality: onToggleVideoQuality,
+                        onToggleVideoStabilization: onToggleVideoStabilization,
+                        onToggleFilmLivePhoto: onToggleFilmLivePhoto,
+                        onOpenRecipeStudio: onOpenRecipeStudio,
                         onSettings: onSettings)
-                // Duo / iPad landscape: keep the camera chrome in a phone-wide
-                // column instead of spreading the tools across 1540 pt.
                 .frame(maxWidth: 900)
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 6)
+                .padding(.bottom, 4)
 
-            // The corner brackets and the date stamp now live inside
-            // `CameraViewport`, drawn against the photo's real rect. This slot
-            // reports where that rect may live, so both sides agree.
+            // 100% unobstructed viewfinder — zero floating technical pills over the photograph.
             Color.clear
                 .background {
                     GeometryReader { proxy in
@@ -69,32 +84,61 @@ struct CameraChrome: View {
                         )
                     }
                 }
-                .overlay(alignment: .topLeading) {
-                    viewfinderTopStatus
-                        .padding(.leading, 14)
-                        .padding(.top, 22)
+                .overlay(alignment: .bottom) {
+                    if let toastLook = activeFilmToast {
+                        HStack(spacing: 6) {
+                            Text(toastLook.badgeCode)
+                                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                                .tracking(1.0)
+                                .foregroundStyle(.white)
+                            Text("·")
+                                .foregroundStyle(.white.opacity(0.4))
+                            Text(toastLook.personality)
+                                .pocketHUDFont(10.5, weight: .medium)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: 26)
+                        .background(Color.black.opacity(0.62), in: Capsule())
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                    }
                 }
                 .overlay {
                     HorizonLevelOverlay()
                 }
 
             VStack(spacing: 0) {
-                // Optional inline EV slider — only expands when user taps ±EV
+                // Optional inline EV slider — only appears when user taps ±EV
                 if showExposureSlider && !isRecordingVideo {
                     inlineExposureSlider
-                        .padding(.horizontal, 24)
-                        .padding(.top, 10)
-                        .padding(.bottom, 2)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .padding(.horizontal, 28)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                        .transition(.opacity)
                 }
 
-                // Tier 1: Clean Leica/iOS-style mode strip (EV left · PHOTO/VIDEO center · FX right)
-                cleanModeDeck
-                    .padding(.horizontal, 18)
-                    .padding(.top, 16)
-                    .padding(.bottom, 16)
+                // Row 1: Pure typography-only Film Wheel (Apple Camera mode-wheel restraint)
+                if !isRecordingVideo {
+                    FilmQuickDial(
+                        selectedLook: $selectedLook,
+                        isFullUnlocked: isFullUnlocked,
+                        onSelect: { look in
+                            triggerFilmToast(look)
+                        },
+                        onOpenCabinet: {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                showExposureSlider = false
+                                isCameraDrawerOpen = true
+                            }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        }
+                    )
+                    .padding(.top, 10)
+                }
 
-                // Tier 2: Breathable golden-triangle shutter row
+                // Row 2: Golden Triangle — Roll (left) · Physical Shutter (center) · Hero Camera Body (right)
                 ShutterControls(thumbnail: lastThumbnail,
                                 rollCount: rollCount,
                                 look: selectedLook,
@@ -113,25 +157,60 @@ struct CameraChrome: View {
                                     UISelectionFeedbackGenerator().selectionChanged()
                                 },
                                 onShutter: onShutter)
+                    .padding(.top, 6)
+
+                // Whisper-quiet bottom utility row: ±EV (left) · PHOTO / VIDEO (center) · FX (right)
+                if !isRecordingVideo {
+                    ZStack {
+                        HStack {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    showExposureSlider.toggle()
+                                }
+                            } label: {
+                                let evActive = showExposureSlider || abs(exposureBias) > 0.05
+                                Text(evActive ? String(format: "%+.1f", exposureBias) : "±EV")
+                                    .pocketHUDFont(10, weight: .semibold, design: .monospaced)
+                                    .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.45))
+                                    .frame(minWidth: 44, minHeight: 28, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Exposure compensation")
+
+                            Spacer(minLength: 0)
+
+                            Button(action: onOpenRecipeStudio) {
+                                Text(activeRecipeName?.uppercased() ?? "FX")
+                                    .pocketHUDFont(10, weight: .semibold, design: .monospaced)
+                                    .tracking(0.6)
+                                    .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.45))
+                                    .lineLimit(1)
+                                    .frame(minWidth: 44, minHeight: 28, alignment: .trailing)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Film Recipes & FX")
+                        }
+                        .padding(.horizontal, 26)
+
+                        HStack(spacing: 28) {
+                            modeTab("PHOTO", active: !isVideoMode, color: CameraTheme.accent) {
+                                withAnimation(.easeOut(duration: 0.16)) { isVideoMode = false }
+                            }
+                            modeTab("VIDEO", active: isVideoMode, color: CameraTheme.record) {
+                                withAnimation(.easeOut(duration: 0.16)) { isVideoMode = true }
+                            }
+                        }
+                    }
+                    .padding(.top, 2)
+                    .padding(.bottom, 6)
+                }
             }
-            .padding(.top, 2)
-            .padding(.bottom, 10)
+            .padding(.bottom, 8)
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial)
-            .background(CameraTheme.metallicPanel)
-            .overlay(alignment: .top) {
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(0.20),
-                        CameraTheme.accent.opacity(0.18),
-                        Color.white.opacity(0.06),
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(height: 0.75)
-            }
+            .background(Color.black)
         }
         .disabled(isCapturing)
         .fullScreenCover(isPresented: Binding(
@@ -162,50 +241,106 @@ struct CameraChrome: View {
                 .frame(height: 24)
                 .background(CameraTheme.record.opacity(0.92), in: Capsule())
             } else if isVideoMode {
-                Button(action: onToggleVideoQuality) {
-                    Text(videoQuality.label)
-                        .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
-                        .tracking(0.6)
-                        .foregroundStyle(videoQuality == .cinema24 ? Color.white : CameraTheme.accent)
-                        .padding(.horizontal, 10)
-                        .frame(height: 24)
-                        .background(
-                            videoQuality == .cinema24
-                                ? AnyShapeStyle(CameraTheme.emberGradient)
-                                : AnyShapeStyle(Color.black.opacity(0.48)),
-                            in: Capsule()
-                        )
-                        .overlay { Capsule().stroke(Color.white.opacity(videoQuality == .cinema24 ? 0.28 : 0.15), lineWidth: 0.75) }
-                }
-                .buttonStyle(.plain)
-            } else {
-                Button {
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        showLiveHistogram.toggle()
-                    }
-                    UISelectionFeedbackGenerator().selectionChanged()
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(isProRAWActive ? "RAW · P3" : "P3")
+                HStack(spacing: 6) {
+                    Button(action: onToggleVideoQuality) {
+                        Text(videoQuality.label)
                             .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
-                            .tracking(0.8)
-                            .foregroundStyle(isProRAWActive ? CameraTheme.accentGold : CameraTheme.ink.opacity(0.88))
-                        if showLiveHistogram {
-                            LiveHistogramOverlay()
+                            .tracking(0.6)
+                            .foregroundStyle(videoQuality == .cinema24 ? Color.white : CameraTheme.accent)
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                            .background(
+                                videoQuality == .cinema24
+                                    ? AnyShapeStyle(CameraTheme.emberGradient)
+                                    : AnyShapeStyle(Color.black.opacity(0.48)),
+                                in: Capsule()
+                            )
+                            .overlay { Capsule().stroke(Color.white.opacity(videoQuality == .cinema24 ? 0.28 : 0.15), lineWidth: 0.75) }
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onToggleVideoStabilization) {
+                        HStack(spacing: 4) {
+                            Image(systemName: videoStabilizationEnabled ? "figure.walk" : "hand.raised")
+                                .pocketHUDFont(8.5, weight: .bold)
+                            Text(videoStabilizationEnabled ? "STAB" : "OFF")
+                                .pocketHUDFont(8, weight: .bold, design: .monospaced)
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(videoStabilizationEnabled ? CameraTheme.accentGold : CameraTheme.muted)
+                        .padding(.horizontal, 9)
+                        .frame(height: 24)
+                        .background(Color.black.opacity(0.52), in: Capsule())
+                        .overlay {
+                            Capsule().stroke(
+                                videoStabilizationEnabled ? CameraTheme.accentGold.opacity(0.50) : Color.white.opacity(0.15),
+                                lineWidth: 0.75
+                            )
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .frame(height: 24)
-                    .background(Color.black.opacity(0.56), in: Capsule())
-                    .overlay {
-                        Capsule().stroke(
-                            isProRAWActive ? CameraTheme.accentGold.opacity(0.55) : Color.white.opacity(0.18),
-                            lineWidth: 0.75
-                        )
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Toggle cinema video stabilization")
+                }
+            } else {
+                HStack(spacing: 6) {
+                    if captureMode == .standard {
+                        Button(action: onToggleFilmLivePhoto) {
+                            HStack(spacing: 4) {
+                                Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
+                                    .pocketHUDFont(10, weight: .semibold)
+                                if filmLivePhotoEnabled {
+                                    Text("LIVE")
+                                        .pocketHUDFont(8, weight: .bold, design: .monospaced)
+                                        .tracking(0.6)
+                                }
+                            }
+                            .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accentGold : CameraTheme.ink.opacity(0.68))
+                            .padding(.horizontal, filmLivePhotoEnabled ? 9 : 7)
+                            .frame(height: 24)
+                            .background(
+                                filmLivePhotoEnabled
+                                    ? AnyShapeStyle(CameraTheme.accent.opacity(0.22))
+                                    : AnyShapeStyle(Color.black.opacity(0.38)),
+                                in: Capsule()
+                            )
+                            .overlay {
+                                Capsule().stroke(
+                                    filmLivePhotoEnabled ? CameraTheme.accentGold.opacity(0.60) : Color.white.opacity(0.12),
+                                    lineWidth: 0.65
+                                )
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Toggle Film Live Photo")
+                    }
+
+                    if isProRAWActive || showLiveHistogram {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                showLiveHistogram.toggle()
+                            }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text("RAW")
+                                    .pocketHUDFont(8, weight: .bold, design: .monospaced)
+                                    .tracking(0.8)
+                                    .foregroundStyle(CameraTheme.accentGold.opacity(0.92))
+                                if showLiveHistogram {
+                                    LiveHistogramOverlay()
+                                }
+                            }
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .background(Color.black.opacity(0.42), in: Capsule())
+                            .overlay {
+                                Capsule().stroke(CameraTheme.accentGold.opacity(0.38), lineWidth: 0.65)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Toggle live luminance histogram")
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Toggle live luminance histogram")
             }
         }
     }
@@ -392,6 +527,159 @@ struct CameraChrome: View {
         let total = max(0, Int(seconds))
         return String(format: "%02d:%02d", total / 60, total % 60)
     }
+
+    private func triggerFilmToast(_ look: CCDLook) {
+        filmToastTask?.cancel()
+        withAnimation(.easeOut(duration: 0.16)) {
+            activeFilmToast = look
+        }
+        filmToastTask = Task {
+            try? await Task.sleep(for: .milliseconds(1150))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    activeFilmToast = nil
+                }
+            }
+        }
+    }
+}
+
+/// Apple-minimalist bare-typography film dial with subtle optical scale ticks.
+/// Zero capsules, zero heavy borders — just crisp film codes with a whisper-thin
+/// warm gold dot under the active stock. Flicking updates both viewfinder and
+/// the bottom-right Camera Body live with crisp mechanical haptic detents.
+/// Pure-gesture mechanical camera film dial (Halide / Leica LUX style).
+/// Uses direct `DragGesture` math instead of `ScrollView` so it never locks up,
+/// aligns `G200` dead-center under the orange index tick on pixel 0, fires a
+/// crisp mechanical haptic tick on every body crossed, and supports tap-to-select.
+private struct FilmQuickDial: View {
+    @Binding var selectedLook: CCDLook
+    let isFullUnlocked: Bool
+    let onSelect: (CCDLook) -> Void
+    let onOpenCabinet: () -> Void
+
+    @State private var dragTranslation: CGFloat = 0
+    @State private var dragStartIndex: Int? = nil
+    @State private var lastHapticIndex: Int = 0
+
+    private let itemStep: CGFloat = 62
+
+    private var looks: [CCDLook] {
+        VisibleCameraStore.visibleLooks()
+    }
+
+    var body: some View {
+        let items = looks
+        let selectedIdx = items.firstIndex(of: selectedLook) ?? 0
+        let baseIdx = dragStartIndex ?? selectedIdx
+        let rawOffset = CGFloat(baseIdx) * itemStep - dragTranslation
+        let clampedOffset = min(max(rawOffset, -itemStep * 0.35), CGFloat(max(0, items.count - 1)) * itemStep + itemStep * 0.35)
+        let activeIdx = min(max(Int(round(clampedOffset / itemStep)), 0), max(0, items.count - 1))
+
+        VStack(spacing: 4) {
+            // Precision optical lens-ring tick hairline — dead-center orange index mark
+            HStack(spacing: 6) {
+                ForEach(0..<15, id: \.self) { idx in
+                    Rectangle()
+                        .fill(idx == 7 ? CameraTheme.accent : Color.white.opacity(idx % 2 == 0 ? 0.24 : 0.10))
+                        .frame(width: idx == 7 ? 1.5 : 0.75, height: idx == 7 ? 6 : 3.5)
+                }
+            }
+
+            GeometryReader { geo in
+                let centerX = geo.size.width / 2
+                ZStack {
+                    ForEach(Array(items.enumerated()), id: \.element) { idx, look in
+                        let xPos = centerX + CGFloat(idx) * itemStep - clampedOffset
+                        let dist = abs(xPos - centerX)
+                        if dist < centerX + itemStep {
+                            let isCenter = idx == activeIdx
+                            Text(look.badgeCode)
+                                .pocketHUDFont(isCenter ? 12.5 : 10.5, weight: isCenter ? .bold : .medium, design: .monospaced)
+                                .tracking(0.8)
+                                .foregroundStyle(isCenter ? CameraTheme.accent : Color.white.opacity(max(0.18, 0.50 - Double(dist / centerX) * 0.30)))
+                                .frame(width: itemStep, height: 36)
+                                .position(x: xPos, y: 18)
+                        }
+                    }
+                }
+                .frame(width: geo.size.width, height: 36)
+                .contentShape(Rectangle())
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .black, location: 0.12),
+                            .init(color: .black, location: 0.88),
+                            .init(color: .clear, location: 1.0),
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if dragStartIndex == nil {
+                                dragStartIndex = selectedIdx
+                                lastHapticIndex = selectedIdx
+                            }
+                            dragTranslation = value.translation.width
+                            let start = dragStartIndex ?? selectedIdx
+                            let liveIdx = min(max(Int(round(CGFloat(start) - value.translation.width / itemStep)), 0), max(0, items.count - 1))
+                            if liveIdx != lastHapticIndex {
+                                lastHapticIndex = liveIdx
+                                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.55)
+                                let newLook = items[liveIdx]
+                                if newLook != selectedLook {
+                                    selectedLook = newLook
+                                    onSelect(newLook)
+                                }
+                            }
+                        }
+                        .onEnded { value in
+                            let start = dragStartIndex ?? selectedIdx
+                            if abs(value.translation.width) < 6 {
+                                // Clean tap: tap center to open 22-camera cabinet, or tap side item to select it
+                                let slotDelta = Int(round((value.location.x - centerX) / itemStep))
+                                if slotDelta == 0 {
+                                    dragStartIndex = nil
+                                    dragTranslation = 0
+                                    onOpenCabinet()
+                                } else {
+                                    let targetIdx = min(max(selectedIdx + slotDelta, 0), max(0, items.count - 1))
+                                    let targetLook = items[targetIdx]
+                                    UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.55)
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                        dragStartIndex = nil
+                                        dragTranslation = 0
+                                        selectedLook = targetLook
+                                    }
+                                    onSelect(targetLook)
+                                }
+                            } else {
+                                // Flick with velocity inertia + magnetic snap
+                                let predicted = CGFloat(start) - value.predictedEndTranslation.width / itemStep
+                                let clamped = min(max(Int(round(predicted)), 0), max(0, items.count - 1))
+                                let targetLook = items[clamped]
+                                if targetLook != selectedLook {
+                                    UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.55)
+                                }
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+                                    dragStartIndex = nil
+                                    dragTranslation = 0
+                                    selectedLook = targetLook
+                                }
+                                onSelect(targetLook)
+                            }
+                        }
+                )
+            }
+            .frame(height: 36)
+        }
+        .frame(height: 46)
+    }
 }
 
 private struct CompactExposureControl: View {
@@ -472,54 +760,113 @@ private struct TopControls: View {
     let flashMode: AVCaptureDevice.FlashMode
     let isFlashAvailable: Bool
     let isFrontCamera: Bool
+    let isVideoMode: Bool
+    let isRecordingVideo: Bool
+    let recordingDuration: TimeInterval
+    let videoQuality: CCDVideoQuality
+    let videoStabilizationEnabled: Bool
+    let filmLivePhotoEnabled: Bool
+    let exposureBias: Float
+    @Binding var showExposureSlider: Bool
+    let hasActiveFX: Bool
     let onFlash: () -> Void
     let onSwitchCamera: () -> Void
+    let onToggleVideoQuality: () -> Void
+    let onToggleVideoStabilization: () -> Void
+    let onToggleFilmLivePhoto: () -> Void
+    let onOpenRecipeStudio: () -> Void
     let onSettings: () -> Void
     @State private var showCaptureModes = false
 
     var body: some View {
-        // The row has to span the full width: `ViewThatFits` measured the ideal
-        // width with `fixedSize`, so on a wide iPhone the toolbar collapsed to
-        // its content and floated in the middle of the screen instead of
-        // pinning the tools to the right edge.
-        controls
-            .padding(.horizontal, 14)
-            .padding(.top, 5)
-            .sheet(isPresented: $showCaptureModes) {
-                CaptureModePicker(selection: $captureMode, timerMode: $timerMode) {
-                    showCaptureModes = false
+        ZStack {
+            if isRecordingVideo {
+                HStack(spacing: 6) {
+                    Circle().fill(CameraTheme.record).frame(width: 7, height: 7)
+                    Text(formattedDuration(recordingDuration))
+                        .pocketHUDFont(13, weight: .semibold, design: .monospaced)
+                        .foregroundStyle(.white)
                 }
-                .presentationDetents([.height(430)])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(CameraTheme.panel)
+            } else {
+                HStack(spacing: 6) {
+                    // Left (2 clean icons): Flash · LIVE (or STAB/24P in video)
+                    Button(action: onFlash) {
+                        Image(systemName: flashSymbol)
+                            .pocketHUDFont(16, weight: .medium)
+                            .foregroundStyle(flashIsActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                            .frame(width: 38, height: 38)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.35)
+                    .disabled(!(isFlashAvailable && captureMode == .standard))
+                    .accessibilityLabel(isFrontCamera ? "Screen fill light, \(flashLabel)" : "Flash, \(flashLabel)")
+
+                    if isVideoMode {
+                        Button(action: onToggleVideoStabilization) {
+                            Image(systemName: videoStabilizationEnabled ? "figure.walk" : "hand.raised")
+                                .pocketHUDFont(15, weight: .medium)
+                                .foregroundStyle(videoStabilizationEnabled ? CameraTheme.accent : Color.white.opacity(0.55))
+                                .frame(width: 38, height: 38)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Toggle cinema video stabilization")
+
+                        Button(action: onToggleVideoQuality) {
+                            Text(videoQuality.label)
+                                .pocketHUDFont(10, weight: .bold, design: .monospaced)
+                                .foregroundStyle(videoQuality == .cinema24 ? CameraTheme.accent : Color.white.opacity(0.75))
+                                .padding(.horizontal, 6)
+                                .frame(height: 38)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button(action: onToggleFilmLivePhoto) {
+                            Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
+                                .pocketHUDFont(16, weight: .medium)
+                                .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.65))
+                                .frame(width: 38, height: 38)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Toggle Film Live Photo")
+                    }
+
+                    Spacer(minLength: 0)
+
+                    // Right (3 clean icons): Flip · Import · More/Settings
+                    squareTool("arrow.triangle.2.circlepath", label: "Switch camera", action: onSwitchCamera)
+                    importTool
+                    squareTool("ellipsis.circle", label: "Open camera settings", action: onSettings)
+                }
             }
+        }
+        .frame(height: 40)
+        .padding(.horizontal, 12)
+        .padding(.top, 2)
+        .background(Color.black)
+        .sheet(isPresented: $showCaptureModes) {
+            CaptureModePicker(selection: $captureMode, timerMode: $timerMode) {
+                showCaptureModes = false
+            }
+            .presentationDetents([.height(430)])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CameraTheme.panel)
+        }
     }
 
-    private var controls: some View {
-        HStack(spacing: 8) {
-            flashButton
-            captureModeButton
-            Spacer(minLength: 0)
-            HStack(spacing: 2) {
-                squareTool("camera.rotate.fill", label: "Switch camera", action: onSwitchCamera)
-                importTool
-                squareTool("slider.horizontal.3", label: "Open camera settings", action: onSettings)
-            }
-            .padding(.horizontal, 6)
-            .frame(height: 36)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay { Capsule().stroke(CameraTheme.glassBorder, lineWidth: 0.85) }
-        }
+    private func formattedDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
     private var importTool: some View {
         PhotosPicker(selection: $pickedItem, matching: .images) {
-            // The PhotosPicker label closure is nonisolated; constructing a
-            // small View keeps the MainActor-isolated `pocketHUDFont` call out
-            // of it (Swift 6 warning).
             HUDIcon(systemName: "photo.on.rectangle")
-                .foregroundStyle(CameraTheme.ink.opacity(0.92))
-                .frame(width: 36, height: 36, alignment: .center)
+                .foregroundStyle(Color.white.opacity(0.86))
+                .frame(width: 38, height: 38, alignment: .center)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -844,45 +1191,30 @@ private struct ShutterControls: View {
     @State private var tiltUI = DeviceTiltUI.shared
 
     var body: some View {
-        // The shutter sits in a ZStack, not between the side controls: the
-        // roll well and the camera chip are different widths, so an HStack put
-        // the shutter off centre.
         ZStack {
             HStack(spacing: 0) {
                 Button(action: onRoll) {
-                    ZStack(alignment: .topTrailing) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                .fill(CameraTheme.cameraWell)
-                            if let thumbnail {
-                                Image(uiImage: thumbnail)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 54, height: 54)
-                                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            } else {
-                                Image(systemName: "film.stack")
-                                    .font(.system(size: 19, weight: .semibold))
-                                    .foregroundStyle(CameraTheme.ink.opacity(0.85))
-                            }
-                        }
-                        .frame(width: 58, height: 58)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
-                        }
-
-                        if rollCount > 0 {
-                            Text(rollCount, format: .number)
-                                .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, 5)
-                                .frame(minWidth: 18, minHeight: 18)
-                                .background(CameraTheme.accent, in: Capsule())
-                                .offset(x: 5, y: -5)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.08))
+                        if let thumbnail {
+                            Image(uiImage: thumbnail)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 54, height: 54)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        } else {
+                            Image(systemName: "photo")
+                                .font(.system(size: 19, weight: .regular))
+                                .foregroundStyle(Color.white.opacity(0.65))
                         }
                     }
-                    .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
+                    .frame(width: 54, height: 54)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.14), lineWidth: 0.65)
+                    }
+                    .contentShape(Rectangle())
                     .rotationEffect(.degrees(tiltUI.rotationDegrees))
                     .animation(.easeInOut(duration: 0.24), value: tiltUI.rotationDegrees)
                 }
@@ -891,78 +1223,85 @@ private struct ShutterControls: View {
 
                 Spacer(minLength: 0)
 
+                // Borderless floating Hero Camera Body — balanced in height (54pt) with Roll thumbnail
                 let isLocked = !ProductAccess.canUse(look, isFullUnlocked: isFullUnlocked)
                 let remaining = PurchaseStore.shared.remainingFreeSaves(for: look)
                 Button(action: onToggleCameraDrawer) {
-                    VStack(spacing: 4) {
-                        ZStack(alignment: .topTrailing) {
-                            CameraBodyThumbnail(look: look)
-                                .frame(width: 56, height: 26)
-                            if isLocked {
-                                Text(remaining > 0 ? "\(remaining)" : "★")
-                                    .pocketHUDFont(7, weight: .bold, design: .monospaced)
-                                    .foregroundStyle(Color.white)
-                                    .padding(.horizontal, 4)
-                                    .frame(height: 13)
-                                    .background(CameraTheme.accent, in: Capsule())
-                            }
+                    ZStack(alignment: .topTrailing) {
+                        CameraBodyThumbnail(look: look)
+                            .frame(width: 66, height: 42)
+                            .id(look)
+                            .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                        if isLocked {
+                            Text(remaining > 0 ? "\(remaining)" : "PRO")
+                                .pocketHUDFont(6.5, weight: .bold, design: .monospaced)
+                                .foregroundStyle(remaining > 0 ? Color.black : CameraTheme.accent)
+                                .padding(.horizontal, 4)
+                                .frame(height: 13)
+                                .background(
+                                    remaining > 0 ? CameraTheme.accent : Color.black.opacity(0.88),
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    if remaining == 0 {
+                                        Capsule().stroke(CameraTheme.accent.opacity(0.65), lineWidth: 0.6)
+                                    }
+                                }
+                                .offset(x: 4, y: -4)
                         }
-                        HStack(spacing: 3) {
-                            Circle()
-                                .fill(CameraTheme.color(for: look.accent))
-                                .frame(width: 5, height: 5)
-                            Text(look.badgeCode)
-                                .pocketHUDFont(10, weight: .bold, design: .monospaced)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .foregroundStyle(CameraTheme.ink)
-                            Image(systemName: isCameraDrawerOpen ? "chevron.down" : "chevron.up")
-                                .pocketHUDFont(7.5, weight: .bold)
-                                .foregroundStyle(CameraTheme.accent)
-                        }
-                        .padding(.horizontal, 4)
                     }
-                    .frame(width: 78, height: 58)
-                    .background(
-                        .ultraThinMaterial,
-                        in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                            .stroke(
-                                isCameraDrawerOpen ? AnyShapeStyle(CameraTheme.emberGradient) : AnyShapeStyle(CameraTheme.glassBorder),
-                                lineWidth: isCameraDrawerOpen ? 1.6 : 0.9
-                            )
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
+                    .frame(width: 68, height: 54)
+                    .contentShape(Rectangle())
                     .rotationEffect(.degrees(tiltUI.rotationDegrees))
                     .animation(.easeInOut(duration: 0.24), value: tiltUI.rotationDegrees)
                 }
                 .buttonStyle(.plain)
                 .disabled(isRecordingVideo)
+                .opacity(isRecordingVideo ? 0.35 : 1)
                 .accessibilityLabel("Current camera \(look.badgeCode), tap to switch cameras")
             }
 
             Button(action: onShutter) {
                 ZStack {
-                    // Clean Apple/Leica minimalist shutter ring + tactile solid plunger
+                    // Refined brushed-metal outer rim + warm ivory optical shutter plunger
                     Circle()
-                        .stroke(Color.white.opacity(0.88), lineWidth: 3)
+                        .stroke(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.95),
+                                    Color(red: 0.78, green: 0.76, blue: 0.72),
+                                    Color.white.opacity(0.60)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 3.0
+                        )
                         .frame(width: 74, height: 74)
+
                     if isVideoMode {
-                        RoundedRectangle(cornerRadius: isRecordingVideo ? 8 : 30, style: .continuous)
+                        RoundedRectangle(cornerRadius: isRecordingVideo ? 7 : 29, style: .continuous)
                             .fill(CameraTheme.record)
-                            .frame(width: isRecordingVideo ? 28 : 60, height: isRecordingVideo ? 28 : 60)
-                            .animation(.easeOut(duration: 0.16), value: isRecordingVideo)
+                            .frame(width: isRecordingVideo ? 28 : 58, height: isRecordingVideo ? 28 : 58)
+                            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isRecordingVideo)
                     } else {
                         Circle()
-                            .fill(Color(red: 0.98, green: 0.97, blue: 0.95))
-                            .frame(width: 60, height: 60)
-                            .scaleEffect(isCapturing ? 0.88 : 1)
-                            .animation(.easeOut(duration: 0.12), value: isCapturing)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.99, green: 0.98, blue: 0.95),
+                                        Color(red: 0.92, green: 0.90, blue: 0.86)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 59, height: 59)
+                            .scaleEffect(isCapturing ? 0.86 : 1.0)
+                            .animation(.spring(response: 0.14, dampingFraction: 0.75), value: isCapturing)
                     }
                 }
-                .frame(width: CameraTheme.hit + 36, height: 84)
+                .frame(width: CameraTheme.hit + 36, height: 82)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -970,9 +1309,8 @@ private struct ShutterControls: View {
             .accessibilityLabel(isVideoMode ? (isRecordingVideo ? "Stop recording" : "Start recording") : "Take photo")
             .accessibilityHint(isCapturing ? "Capture in progress" : "Double tap to capture")
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 4)
-        .padding(.bottom, 18)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 4)
     }
 }
 

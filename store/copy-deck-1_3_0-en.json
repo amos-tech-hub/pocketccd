@@ -1,0 +1,76 @@
+{
+  "approved": true,
+  "locale": "en",
+  "app": {
+    "name": "Aurel",
+    "icon": "Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+  },
+  "brand": {
+    "bg_top": "#F7F4EE",
+    "bg_bottom": "#ECE6DC",
+    "ink": "#111114",
+    "sub": "#55524C",
+    "accent": "#D85A26"
+  },
+  "creative": {
+    "header": {
+      "headline": "Feels like 35mm.",
+      "subtitle": "22 iconic film & cinema cameras on iPhone",
+      "pill": "DISPLAY P3 · 24FPS · LIVE",
+      "left": "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+      "right": "store/captures-1_3_0/iphone/02-cameras.png",
+      "visual": "New C2 brushed-silver icon and Aurel wordmark in safe area, flanked by G200 sunlit viewfinder and 22-camera collector cabinet"
+    },
+    "search": {
+      "title": "Aurel",
+      "subtitle": "35mm film, 24fps cinema & classic cameras",
+      "pill": "5 FREE FOREVER · NO ACCOUNT",
+      "shots": [
+        "store/captures-1_3_0/iphone/03-onboarding.png",
+        "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+        "store/captures-1_3_0/iphone/02-cameras.png"
+      ],
+      "visual": "C2 icon, title, subtitle, and 3-device fan showing 3-card onboarding, G200 sunlit viewfinder, and 22-camera cabinet"
+    }
+  },
+  "screens": {
+    "iphone": [
+      {
+        "title": "Real 35mm, straight out",
+        "subtitle": "Clean skin, luminous light, no AI look",
+        "visual": "v1.3.0 minimalist black viewfinder on G200 with magnetic dial centered and sunlit Paris cafe shot",
+        "raw": "store/captures-1_3_0/iphone/01-camera-sunlit.png"
+      },
+      {
+        "title": "22 iconic camera bodies",
+        "subtitle": "35mm film, 250D cinema, mono & instant",
+        "visual": "v1.3.0 studio-lit 22-camera collector cabinet with flagship bodies first, no prices",
+        "raw": "store/captures-1_3_0/iphone/02-cameras.png"
+      },
+      {
+        "title": "One frame, three moods",
+        "subtitle": "Flick the dial to switch film live",
+        "visual": "v1.3.0 sunlit 3-card interactive film comparison deck (S9, G200, M1)",
+        "raw": "store/captures-1_3_0/iphone/03-onboarding.png"
+      },
+      {
+        "title": "Live film & 24P cinema",
+        "subtitle": "Living moments with sound, stabilized",
+        "visual": "v1.3.0 minimalist viewfinder with warm architectural Display P3 film render",
+        "raw": "store/captures-1_3_0/iphone/04-camera-cinema.png"
+      },
+      {
+        "title": "Atmospheric night light",
+        "subtitle": "Creamy highlights and detailed shadows",
+        "visual": "v1.3.0 viewfinder showcasing teal-shadow & warm-lamp cinema render",
+        "raw": "store/captures-1_3_0/iphone/05-camera-night.png"
+      },
+      {
+        "title": "Private by design",
+        "subtitle": "5 cameras free forever, no sign-up",
+        "visual": "Clean darkroom Roll gallery showing 9 real film frames, zero account or cloud",
+        "raw": "store/captures/iphone/04-roll-real.png"
+      }
+    ]
+  }
+}

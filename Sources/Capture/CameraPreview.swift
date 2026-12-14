@@ -200,6 +200,11 @@ final class PreviewView: UIView, MTKViewDelegate {
             let mtk = MTKView(frame: frame, device: device)
             mtk.framebufferOnly = false
             mtk.colorPixelFormat = .bgra8Unorm
+            if let metalLayer = mtk.layer as? CAMetalLayer {
+                // Match the Display P3 gamut used by still captures (`wideGamut: true`)
+                // so live viewfinder reds, golds, and film greens are 1:1 WYSIWYG.
+                metalLayer.colorspace = ImagingColorPipeline.displayP3
+            }
             mtk.isPaused = true
             mtk.enableSetNeedsDisplay = false
             mtk.clearColor = MTLClearColor(red: 0.043, green: 0.047, blue: 0.039, alpha: 1)
@@ -258,7 +263,7 @@ final class PreviewView: UIView, MTKViewDelegate {
             cameraLayer.isHidden = true
             metalView.draw()
         } else if let fallbackImageView {
-            if let cgImage = ImagingColorPipeline.displayImage(image, using: ciContext) {
+            if let cgImage = ImagingColorPipeline.displayImage(image, using: ciContext, wideGamut: true) {
                 fallbackImageView.image = UIImage(cgImage: cgImage)
                 cameraLayer.isHidden = true
                 onComplete(cgImage.width, cgImage.height)
@@ -315,12 +320,13 @@ final class PreviewView: UIView, MTKViewDelegate {
         if offsetX > 0.5 || offsetY > 0.5 {
             output = output.composited(over: CIImage(color: Self.backdropColor).cropped(to: targetBounds))
         }
+        let previewColorSpace = (view.layer as? CAMetalLayer)?.colorspace ?? ImagingColorPipeline.displayP3
         ciContext.render(
             output,
             to: drawable.texture,
             commandBuffer: commandBuffer,
             bounds: targetBounds,
-            colorSpace: ImagingColorPipeline.output
+            colorSpace: previewColorSpace
         )
         let width = drawable.texture.width
         let height = drawable.texture.height

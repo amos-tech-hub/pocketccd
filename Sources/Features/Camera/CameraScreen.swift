@@ -38,9 +38,11 @@ struct CameraScreen: View {
     @AppStorage("selfieFillColor") private var selfieFillColorRaw = SelfieFillColor.warm.rawValue
     @AppStorage("lightLeakEnabled") private var lightLeakEnabled = false
     @AppStorage("starburstEnabled") private var starburstEnabled = false
-    @AppStorage("shareFrameStyle") private var shareFrameStyleRaw = ShareFrameStyle.gallery.rawValue
+    @AppStorage("shareFrameStyle") private var shareFrameStyleRaw = ShareFrameStyle.none.rawValue
     @AppStorage("shareBorderEnabled") private var shareBorderEnabled = true
     @AppStorage("ccdVideoQuality") private var videoQualityRaw = CCDVideoQuality.hd1080.rawValue
+    @AppStorage("videoStabilizationEnabled") private var videoStabilizationEnabled = true
+    @AppStorage("filmLivePhotoEnabled") private var filmLivePhotoEnabled = false
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
     @State private var isVideoMode = false
     @State private var recordedVideoURL: URL?
@@ -78,6 +80,8 @@ struct CameraScreen: View {
     @State private var focusDismissTask: Task<Void, Never>?
     @State private var isDraggingViewfinderEV = false
     @State private var shutterFlash = false
+    @State private var filmWhisperText: String?
+    @State private var filmWhisperTask: Task<Void, Never>?
     @State private var selfieFillLight: (screen: UIScreen, brightness: CGFloat)?
     @State private var timerMode = CaptureTimer.off
     @State private var countdown: Int?
@@ -125,7 +129,7 @@ struct CameraScreen: View {
 
     private var shareFrameStyleBinding: Binding<ShareFrameStyle> {
         Binding(
-            get: { ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .gallery },
+            get: { ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .none },
             set: { shareFrameStyleRaw = $0.rawValue }
         )
     }
@@ -193,7 +197,7 @@ struct CameraScreen: View {
 
     var body: some View {
         ZStack {
-            AurelAmbientBackground(intensity: 0.78)
+            Color.black.ignoresSafeArea()
 
             if camera.issue == .permissionDenied {
                 CameraPermissionView()
@@ -220,6 +224,8 @@ struct CameraScreen: View {
                     isRecordingVideo: camera.isRecordingVideo,
                     recordingDuration: camera.videoRecordingDuration,
                     videoQuality: videoQuality,
+                    videoStabilizationEnabled: videoStabilizationEnabled,
+                    filmLivePhotoEnabled: filmLivePhotoEnabled,
                     isProRAWActive: camera.isProRAWActive,
                     selfieFillColor: selfieFillColor,
                     hasActiveFX: entitledRecipe != nil || entitledLightLeak || entitledStarburst,
@@ -229,6 +235,17 @@ struct CameraScreen: View {
                     onLockedLook: { paywallSource = .camera; showUpgrade = true },
                     onToggleVideoQuality: {
                         videoQualityRaw = videoQuality.next.rawValue
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    },
+                    onToggleVideoStabilization: {
+                        videoStabilizationEnabled.toggle()
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        showToast(videoStabilizationEnabled ? "Cinema stabilization on" : "Stabilization off")
+                    },
+                    onToggleFilmLivePhoto: {
+                        filmLivePhotoEnabled.toggle()
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        showToast(filmLivePhotoEnabled ? "Film Live Photo on" : "Film Live Photo off")
                     },
                     onSelectSelfieFill: { color in
                         selfieFillColorRaw = color.rawValue
@@ -283,10 +300,48 @@ struct CameraScreen: View {
                 .padding(.horizontal, 16)
             }
 
-            (selfieFillLight != nil ? selfieFillColor.swiftUIColor : Color.white)
-                .opacity(selfieFillLight != nil ? 1 : (shutterFlash ? 0.82 : 0))
+            if let whisper = filmWhisperText, !isVideoMode {
+                VStack {
+                    Text(verbatim: whisper)
+                        .pocketHUDFont(9.5, weight: .bold, design: .monospaced)
+                        .tracking(1.6)
+                        .foregroundStyle(CameraTheme.accentGold)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay {
+                            Capsule().stroke(CameraTheme.accent.opacity(0.32), lineWidth: 0.75)
+                        }
+                        .shadow(color: .black.opacity(0.32), radius: 12, y: 4)
+                        .padding(.top, 118)
+                    Spacer()
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                .allowsHitTesting(false)
+            }
+
+            if selfieFillLight != nil {
+                selfieFillColor.swiftUIColor
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            } else {
+                // 35mm darkroom shutter curtain blink with warm crimson-amber light-leak edge breath
+                ZStack {
+                    Color.black.opacity(shutterFlash ? 0.72 : 0)
+                    RadialGradient(
+                        colors: [
+                            Color.clear,
+                            Color(red: 0.94, green: 0.34, blue: 0.16).opacity(shutterFlash ? 0.34 : 0),
+                            Color(red: 0.72, green: 0.12, blue: 0.18).opacity(shutterFlash ? 0.42 : 0),
+                        ],
+                        center: .center,
+                        startRadius: 110,
+                        endRadius: 480
+                    )
+                }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
+            }
 
             HardwareShutterView(isEnabled: !camera.isCapturing && captureProgress == nil && countdown == nil) {
                 beginCapture()
@@ -361,7 +416,21 @@ struct CameraScreen: View {
             if configured {
                 scheduleCaptureGuideIfReady()
                 syncIdleTimer()
+                camera.setVideoStabilization(enabled: isVideoMode && videoStabilizationEnabled)
+                triggerFilmWhisper()
             }
+        }
+        .onChange(of: selectedLook) { _, _ in
+            triggerFilmWhisper()
+        }
+        .onChange(of: isVideoMode) { _, video in
+            camera.setVideoStabilization(enabled: video && videoStabilizationEnabled)
+        }
+        .onChange(of: videoStabilizationEnabled) { _, enabled in
+            camera.setVideoStabilization(enabled: isVideoMode && enabled)
+        }
+        .onChange(of: camera.cameraPosition) { _, _ in
+            camera.setVideoStabilization(enabled: isVideoMode && videoStabilizationEnabled)
         }
         .onChange(of: gestureShutterEnabled) { _, _ in updateGestureDetection() }
         .onChange(of: timerMode) { _, _ in updateGestureDetection() }
@@ -427,7 +496,7 @@ struct CameraScreen: View {
             // a paid camera may still be selected; fall back to a free camera.
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
-            if !unlocked && !selectedLook.isFree { selectedLook = .amber }
+            if !unlocked && !selectedLook.isFree { selectedLook = ShootingIdentity.defaultLook }
         }
         .onChange(of: selectedLook) { previous, look in
             ShootingIdentity.remember(look: look)
@@ -691,7 +760,7 @@ struct CameraScreen: View {
         // A refund or a revoked family share removes the entitlement, so a
         // stored paid body must not survive into this launch.
         if !purchaseStore.isFullUnlocked && !selectedLook.isFree {
-            selectedLook = .amber
+            selectedLook = ShootingIdentity.defaultLook
         }
         if camera.isFlashAvailable {
             camera.flashMode = ShootingIdentity.flash()
@@ -846,7 +915,7 @@ struct CameraScreen: View {
                     dateStamp: dateStampEnabled
                 )
                 if !started && scenePhase == .active {
-                    showToast("Couldn’t start CCD video recording.")
+                    showToast("Couldn’t start cinema video recording.")
                 }
             }
         }
@@ -858,7 +927,7 @@ struct CameraScreen: View {
         Task { @MainActor in
             guard camera.isRecordingVideo else { return }
             guard let url = await camera.stopCCDVideoRecording() else {
-                statusMessage = "Couldn’t finish CCD video recording."
+                statusMessage = "Couldn’t finish cinema video recording."
                 return
             }
             recordedVideoURL = url
@@ -884,12 +953,16 @@ struct CameraScreen: View {
         guard !blockIfStorageCritical() else { return }
         guard !rollIsFullInsteadOfCapture() else { return }
         isProcessingCapture = true
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        ShutterSoundPlayer.shared.play(for: selectedLook, flashed: camera.flashMode == .on || displayedFlashMode == .on)
-        withAnimation(.easeOut(duration: 0.08)) { shutterFlash = true }
+        triggerBodyShutterHaptic(for: selectedLook)
+        let suppressesShutterAudio = captureMode == .moment
+            || (captureMode == .standard && filmLivePhotoEnabled && !isTrialLook)
+        if !suppressesShutterAudio {
+            ShutterSoundPlayer.shared.play(for: selectedLook, flashed: camera.flashMode == .on || displayedFlashMode == .on)
+        }
+        withAnimation(.easeOut(duration: 0.06)) { shutterFlash = true }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(90))
-            withAnimation(.easeIn(duration: 0.16)) { shutterFlash = false }
+            try? await Task.sleep(for: .milliseconds(85))
+            withAnimation(.easeInOut(duration: 0.18)) { shutterFlash = false }
         }
         let isTrial = !purchaseStore.canCaptureFull(selectedLook)
         let fastBackgroundPath = captureMode == .standard && purchaseStore.canUse(selectedLook) && (!capturePreviewEnabled || delayedRollEnabled)
@@ -923,11 +996,23 @@ struct CameraScreen: View {
         let stamp = dateStampEnabled
         let hasHardwareFlash = camera.cameraPosition == .back && camera.isFlashAvailable
         let useSelfieFill = camera.cameraPosition == .front && displayedFlashMode == .on
+        let wantsFilmLive = filmLivePhotoEnabled && !isTrialLook
         inFlightRollWrites += 1
 
         Task {
             var exposureReleased = false
+            var startedLiveClip = false
             do {
+                if wantsFilmLive {
+                    startedLiveClip = await camera.startCCDVideoRecording(
+                        quality: .hd1080,
+                        aspectRatio: ratio,
+                        dateStamp: stamp
+                    )
+                    if startedLiveClip {
+                        try? await Task.sleep(for: .milliseconds(280))
+                    }
+                }
                 let photo: CapturedPhoto
                 if useSelfieFill && beginSelfieFillLight() {
                     defer { endSelfieFillLight() }
@@ -937,6 +1022,14 @@ struct CameraScreen: View {
                 } else {
                     photo = try await camera.capture(flashMode: nil)
                 }
+
+                var liveVideoURL: URL?
+                if startedLiveClip {
+                    try? await Task.sleep(for: .milliseconds(900))
+                    liveVideoURL = await camera.stopCCDVideoRecording()
+                    startedLiveClip = false
+                }
+
                 // Hardware exposure is complete; unlock the shutter immediately
                 // while rendering and disk writes finish in the background.
                 isProcessingCapture = false
@@ -964,10 +1057,24 @@ struct CameraScreen: View {
                 ) else { throw CameraIssue.captureFailed }
 
                 let frame = CapturedFrame(image: rendered, role: .standard, assessment: .empty, metadata: photo.metadata)
-                let result = CaptureResult(mode: .standard, camera: look, createdAt: capturedAt, frames: [frame], suggestedIndex: 0, recipeName: recipe?.name)
+                let result = CaptureResult(
+                    mode: .standard,
+                    camera: look,
+                    createdAt: capturedAt,
+                    frames: [frame],
+                    suggestedIndex: 0,
+                    momentVideoURL: liveVideoURL,
+                    recipeName: recipe?.name,
+                    isFilmLivePhoto: liveVideoURL != nil
+                )
                 await presentResult(result, wasTrial: false)
                 inFlightRollWrites = max(0, inFlightRollWrites - 1)
             } catch {
+                if startedLiveClip {
+                    if let orphan = await camera.stopCCDVideoRecording() {
+                        try? FileManager.default.removeItem(at: orphan)
+                    }
+                }
                 if !exposureReleased { isProcessingCapture = false }
                 inFlightRollWrites = max(0, inFlightRollWrites - 1)
                 statusMessage = "Couldn’t take this photo."
@@ -1508,7 +1615,7 @@ struct CameraScreen: View {
         let effectiveStyle: ShareFrameStyle = rawResult.camera == .instant ? .polaroid : selectedStyle
         let activeRecipe = recipeStore.activeRecipe
         let result: CaptureResult
-        if shareBorderEnabled, effectiveStyle != .none, !rawResult.hasBakedFrame {
+        if shareBorderEnabled, effectiveStyle != .none, !rawResult.hasBakedFrame, !rawResult.isFilmLivePhoto {
             let framedFrames = await Task.detached(priority: .userInitiated) {
                 rawResult.frames.map { frame -> CapturedFrame in
                     let framed: UIImage
@@ -1576,11 +1683,26 @@ struct CameraScreen: View {
 
         if presentation.isAutoSaving {
             let save = Task { @MainActor in
-                let saved = await camera.save(
-                    result.suggestedFrame.image,
-                    capturedAt: result.createdAt,
-                    metadata: result.suggestedFrame.metadata
-                )
+                let saved: Bool
+                if result.isFilmLivePhoto, let liveURL = result.momentVideoURL {
+                    saved = await camera.saveLivePhoto(
+                        image: result.suggestedFrame.image,
+                        videoURL: liveURL,
+                        capturedAt: result.createdAt
+                    )
+                    if !shouldShowPreview {
+                        try? FileManager.default.removeItem(at: liveURL)
+                    }
+                    if saved {
+                        showToast("Saved Film Live Photo")
+                    }
+                } else {
+                    saved = await camera.save(
+                        result.suggestedFrame.image,
+                        capturedAt: result.createdAt,
+                        metadata: result.suggestedFrame.metadata
+                    )
+                }
                 if saved { consumeFreeSaveIfNeeded(for: result) }
                 presentation.wasSaved = saved
                 presentation.isAutoSaving = false
@@ -1725,6 +1847,59 @@ struct CameraScreen: View {
             }
         }
         return receipt.isComplete
+    }
+
+    private func triggerFilmWhisper() {
+        filmWhisperTask?.cancel()
+        let nextFrame = min(rollStore.entries.count + 1, rollCapacity)
+        let text = "\(selectedLook.badgeCode)  ·  FRAME \(String(format: "%02d", nextFrame)) / \(rollCapacity)"
+        withAnimation(.easeOut(duration: 0.22)) {
+            filmWhisperText = text
+        }
+        filmWhisperTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1600))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.35)) {
+                filmWhisperText = nil
+            }
+        }
+    }
+
+    /// Tailored mechanical haptic signature per camera body category:
+    /// rangefinder curtain, medium-format mirror slap, instant film ejection, or crisp CCD snap.
+    private func triggerBodyShutterHaptic(for look: CCDLook) {
+        switch look {
+        case .leica, .fujiNeg, .fujiReala, .street, .mono:
+            let gen = UIImpactFeedbackGenerator(style: .light)
+            gen.prepare()
+            gen.impactOccurred(intensity: 0.85)
+        case .medium, .seagull, .kodak645, .nostalgic, .portrait:
+            let heavy = UIImpactFeedbackGenerator(style: .heavy)
+            heavy.prepare()
+            heavy.impactOccurred(intensity: 0.90)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(50))
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.55)
+            }
+        case .instant:
+            let click = UIImpactFeedbackGenerator(style: .medium)
+            click.prepare()
+            click.impactOccurred(intensity: 0.85)
+            Task { @MainActor in
+                for delayMs in [115, 180, 245] {
+                    try? await Task.sleep(for: .milliseconds(delayMs == 115 ? 115 : 65))
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.42)
+                }
+            }
+        default:
+            let rigid = UIImpactFeedbackGenerator(style: .rigid)
+            rigid.prepare()
+            rigid.impactOccurred(intensity: 0.78)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(36))
+                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.45)
+            }
+        }
     }
 
     private func showToast(_ message: LocalizedStringResource) {

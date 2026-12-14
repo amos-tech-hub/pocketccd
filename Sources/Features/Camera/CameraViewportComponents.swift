@@ -138,11 +138,11 @@ struct CameraViewport: View {
                                         UISelectionFeedbackGenerator().selectionChanged()
                                     } label: {
                                         Text(verbatim: lens.rawValue)
-                                            .pocketHUDFont(9, weight: .bold, design: .monospaced)
-                                            .foregroundStyle(isSelected ? Color.white : CameraTheme.ink)
+                                            .pocketHUDFont(9.5, weight: isSelected ? .bold : .medium, design: .monospaced)
+                                            .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.66))
                                             .frame(minWidth: 34, minHeight: 24)
                                             .padding(.horizontal, 5)
-                                            .background(isSelected ? CameraTheme.accent : Color.clear, in: Capsule())
+                                            .background(isSelected ? Color.white.opacity(0.24) : Color.clear, in: Capsule())
                                             .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)

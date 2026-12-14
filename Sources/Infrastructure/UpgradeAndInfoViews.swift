@@ -28,7 +28,7 @@ struct UpgradeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                CameraTheme.background.ignoresSafeArea()
+                AurelAmbientBackground(intensity: 1.05)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         PaywallHeroPreview(
@@ -45,10 +45,10 @@ struct UpgradeView: View {
                         .frame(maxWidth: .infinity)
 
                         PocketPageTitle(
-                            title: "Unlock the Full CCD Studio",
+                            title: "Make Every Shot Feel Like Real Film",
                             subtitle: store.isEligibleForYearlyFreeTrial && store.yearlyFreeTrialDays != nil
-                                ? "Shoot unlimited photos & CCD video across all \(CCDLook.allCases.count) bodies, custom recipes, and vintage frames — free to try for \(store.yearlyFreeTrialDays ?? 3) days, or unlock forever."
-                                : "Shoot unlimited photos & CCD video across all \(CCDLook.allCases.count) bodies, custom recipes, and vintage frames — yearly or one-time lifetime unlock."
+                                ? "Unlock all \(CCDLook.allCases.count) film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — free for \(store.yearlyFreeTrialDays ?? 3) days, or own it forever."
+                                : "Unlock all \(CCDLook.allCases.count) film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — yearly or pay once, own forever."
                         )
 
                         if !store.isFullUnlocked {
@@ -57,37 +57,23 @@ struct UpgradeView: View {
 
                         PocketGroup("INCLUDED IN AUREL FULL") {
                             PocketLabeledRow(
-                                title: "All \(CCDLook.allCases.count) Iconic CCD & Film Bodies",
-                                detail: "Classic CCDs, medium-format colour, street negative, cinema moods & instant film — plus future bodies.",
+                                title: "All \(CCDLook.allCases.count) Film, Cinema & Classic Cameras",
+                                detail: "35mm negatives, daylight cinema, medium-format portraits, monochrome street & instant film — plus every future camera.",
                                 symbol: "camera.filters",
                                 showsChevron: false
                             )
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 0.75)
                             PocketLabeledRow(
-                                title: "Unsharpened ProRAW & Digital Negatives",
-                                detail: "Organic optical texture with zero iPhone over-sharpening, plus re-developable negatives.",
-                                symbol: "camera.aperture",
-                                showsChevron: false
-                            )
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 0.75)
-                            PocketLabeledRow(
-                                title: "Real-Time CCD Video (1080P & 480P DV)",
-                                detail: "Record live-graded retro clips with classic date stamp and zero post-editing.",
+                                title: "Stabilized 24fps Cinema & Film Live Photos",
+                                detail: "Record stabilized 35mm cinema clips and living film moments with sound — zero post-editing.",
                                 symbol: "video.fill",
                                 showsChevron: false
                             )
                             Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 0.75)
                             PocketLabeledRow(
-                                title: "Recipe Studio, Optical FX & QR Cards",
-                                detail: "Craft custom looks with light leak & starburst, and share scannable recipe cards.",
+                                title: "Custom Film Recipes & Scannable QR Cards",
+                                detail: "Craft your own signature look with subtle light leaks and share scannable recipe cards with friends.",
                                 symbol: "slider.horizontal.3",
-                                showsChevron: false
-                            )
-                            Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 0.75)
-                            PocketLabeledRow(
-                                title: "Vintage Share Frames & Family Sharing",
-                                detail: "Instant, 35mm film strip & Digicam borders, full-res export, and Apple Family Sharing.",
-                                symbol: "photo.artframe",
                                 showsChevron: false
                             )
                         }

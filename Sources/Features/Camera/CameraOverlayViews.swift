@@ -150,7 +150,7 @@ struct CameraPermissionView: View {
             Text("Aurel needs the camera")
                 .pocketFont(26, weight: .bold)
                 .foregroundStyle(CameraTheme.ink)
-            Text("Allow camera access in Settings to take CCD photos. Nothing leaves the phone.")
+            Text("Allow camera access in Settings to start shooting with Aurel. Nothing leaves your iPhone.")
                 .pocketFont(13)
                 .foregroundStyle(CameraTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)

@@ -44,7 +44,7 @@ enum ImagingColorPipeline {
         guard let cg = upright.cgImage else { return nil }
         if (cg.colorSpace?.name == output.name || cg.colorSpace?.name == displayP3.name),
            cg.bitsPerComponent == 8 { return upright }
-        guard let converted = displayImage(CIImage(cgImage: cg), using: exportContext) else { return nil }
+        guard let converted = displayImage(CIImage(cgImage: cg), using: exportContext, wideGamut: true) else { return nil }
         return UIImage(cgImage: converted, scale: upright.scale, orientation: .up)
     }
 
@@ -544,31 +544,50 @@ enum PocketDateStamp {
 enum DateStampRenderer {
     static func addStamp(to image: UIImage, camera: CCDLook, date: Date,
                          stampFormat: DateStampFormat = .dayMonthYear) -> UIImage {
-        // `UIGraphicsImageRenderer(size:)` defaults to the screen scale (3 on
-        // iPhone), while rendered captures carry scale 1. Without pinning the
-        // format scale the stamp upscaled a 12 MP photo to ~109 MP (~439 MB per
-        // frame) and three-frame modes held >1 GB, which triggered jetsam.
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = max(image.scale, 1)
-        format.opaque = false
-        format.preferredRange = .automatic
-        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
-        return renderer.image { context in
-            image.draw(in: CGRect(origin: .zero, size: image.size))
-
-            let text = stampFormat.text(for: date)
-            let fontSize = max(14, image.size.width * 0.022)
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold),
-                .foregroundColor: stampColor(camera),
-                .shadow: shadow
-            ]
-            let size = text.size(withAttributes: attributes)
-            let margin = image.size.width * 0.045
-            text.draw(at: CGPoint(x: image.size.width - size.width - margin,
-                                  y: image.size.height - size.height - margin),
-                      withAttributes: attributes)
+        // Render into an 8-bit Display P3 CGContext matching the capture's pixel
+        // dimensions (scale 1) instead of `UIGraphicsImageRenderer(.automatic)`,
+        // which allocated 16-bit extended-sRGB (~96 MB) and later caused
+        // `exportImage` to downgrade Display P3 stills back to sRGB.
+        let scale = max(image.scale, 1)
+        let width = max(Int(round(image.size.width * scale)), 1)
+        let height = max(Int(round(image.size.height * scale)), 1)
+        let colorSpace = image.cgImage?.colorSpace ?? ImagingColorPipeline.displayP3
+        let targetCS = (colorSpace.model == .rgb) ? colorSpace : ImagingColorPipeline.displayP3
+        guard let ctx = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: targetCS,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return image
         }
+
+        // Flip to UIKit top-left coordinates for `UIImage.draw` & `NSString.draw`.
+        ctx.translateBy(x: 0, y: CGFloat(height))
+        ctx.scaleBy(x: scale, y: -scale)
+
+        UIGraphicsPushContext(ctx)
+        image.draw(in: CGRect(origin: .zero, size: image.size))
+
+        let text = stampFormat.text(for: date)
+        let fontSize = max(14, image.size.width * 0.022)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold),
+            .foregroundColor: stampColor(camera),
+            .shadow: shadow
+        ]
+        let size = text.size(withAttributes: attributes)
+        let margin = image.size.width * 0.045
+        text.draw(at: CGPoint(x: image.size.width - size.width - margin,
+                              y: image.size.height - size.height - margin),
+                  withAttributes: attributes)
+        UIGraphicsPopContext()
+
+        guard let outCG = ctx.makeImage() else { return image }
+        return UIImage(cgImage: outCG, scale: scale, orientation: .up)
     }
 
     private static func stampColor(_ camera: CCDLook) -> UIColor {

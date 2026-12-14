@@ -7,6 +7,9 @@
     "-2" : {
       "shouldTranslate" : false
     },
+    "·" : {
+      "shouldTranslate" : false
+    },
     "’26 11 20" : {
       "shouldTranslate" : false
     },
@@ -102,6 +105,9 @@
         }
       }
     },
+    "%@" : {
+      "shouldTranslate" : false
+    },
     "%@  ·  %@  ·  %lld/24" : {
       "localizations" : {
         "de" : {
@@ -162,7 +168,8 @@
             "value" : "%1$@ · %2$@"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "%@ · %lld free saves left" : {
       "extractionState" : "stale",
@@ -326,6 +333,7 @@
       }
     },
     "%lld calibrated" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -424,6 +432,58 @@
         }
       }
     },
+    "%lld cameras" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Kameras"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cameras"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cámaras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台のカメラ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld câmeras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台機身"
+          }
+        }
+      }
+    },
     "%lld captures" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -478,6 +538,7 @@
       }
     },
     "%lld classic camera bodies — one always fits your eye. Fast even on older iPhones, straight out of shutter." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -774,6 +835,7 @@
       }
     },
     "%lld FREE" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -971,6 +1033,59 @@
         }
       }
     },
+    "%lld real cameras" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld echte Kameras"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld real cameras"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cámaras reales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vrais appareils"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台の名機"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld câmeras reais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台经典机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台經典機身"
+          }
+        }
+      }
+    },
     "%lld SELECTED" : {
       "localizations" : {
         "de" : {
@@ -1089,7 +1204,8 @@
             "value" : "•"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "+" : {
       "localizations" : {
@@ -1111,12 +1227,10 @@
             "value" : "+"
           }
         }
-      }
-    },
-    "+2" : {
+      },
       "shouldTranslate" : false
     },
-    "★" : {
+    "+2" : {
       "shouldTranslate" : false
     },
     "1 FRAME · ONE EVENING" : {
@@ -1172,7 +1286,56 @@
       }
     },
     "1-inch pocket gimbal cinema camera" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1-Zoll-Pocket-Gimbal-Kinokamera"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1-inch pocket gimbal cinema camera"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámara de cine de bolsillo de 1 pulgada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caméra cinéma de poche 1 pouce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1インチポケットジンバルカメラ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câmera de cinema de bolso de 1 polegada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1英寸口袋云台电影机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1吋口袋雲台電影機"
+          }
+        }
+      }
     },
     "1:1 · anywhere" : {
       "localizations" : {
@@ -1336,7 +1499,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3 TAGE GRATIS · DANN %@/JAHR"
+            "value" : "3 TAGE GRATIS · DANACH %@/JAHR"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 DAYS FREE · THEN %@/YR"
           }
         },
         "es" : {
@@ -1354,7 +1523,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3 日間無料 · その後 %@/年"
+            "value" : "3日間無料・その後 %@/年"
           }
         },
         "pt-BR" : {
@@ -1366,13 +1535,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前 3 天免费 · 之后 %@/年"
+            "value" : "免费试用 3 天 · 之后 %@/年"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前 3 天免費 · 之後 %@/年"
+            "value" : "免費試用 3 天 · 之後 %@/年"
           }
         }
       }
@@ -1715,6 +1884,7 @@
       }
     },
     "5 free bodies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1756,6 +1926,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 台免費機身"
+          }
+        }
+      }
+    },
+    "5 free forever" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 dauerhaft gratis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 free forever"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 gratis para siempre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 gratuits à vie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5台ずっと無料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 grátis para sempre"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 台永久免费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 台永久免費"
           }
         }
       }
@@ -2163,7 +2385,113 @@
     "20 11 21:34" : {
       "shouldTranslate" : false
     },
+    "22 iconic 35mm film & cinema cameras. Natural skin, luminous light, straight from the shutter." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 ikonische 35mm-Film- & Kinokameras. Natürliche Haut, klares Licht — direkt aus dem Auslöser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 iconic 35mm film & cinema cameras. Natural skin, luminous light, straight from the shutter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 cámaras clásicas de película 35mm y cine. Piel natural y luz limpia al instante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 appareils film 35mm & cinéma cultes. Peau naturelle, lumière limpide dès le déclenchement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22台の35mmフィルム＆シネマ名機。自然な肌と澄んだ光を、シャッターひとつでそのまま。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 câmeras icônicas de filme 35mm e cinema. Pele natural e luz limpa direto do obturador."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 台经典 35mm 胶片与电影机身。肤色通透，光影自然，按下快门即刻成片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 台經典 35mm 底片與電影機身。膚色通透，光影自然，按下快門即刻成片。"
+          }
+        }
+      }
+    },
+    "22 iconic film, cinema & CCD cameras. Natural skin, luminous light, straight from the shutter." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 ikonische Film-, Kino- & CCD-Kameras. Natürliche Haut, klares Licht — direkt aus dem Auslöser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 iconic film, cinema & CCD cameras. Natural skin, luminous light, straight from the shutter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 cámaras clásicas de película, cine y CCD. Piel natural y luz limpia al instante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 appareils film, cinéma & CCD cultes. Peau naturelle, lumière limpide dès le déclenchement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22台のフィルム・シネマ・CCD名機。自然な肌と澄んだ光を、シャッターひとつでそのまま。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 câmeras icônicas de filme, cinema e CCD. Pele natural e luz limpa direto do obturador."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 台经典胶片、电影与复古 CCD 机身。肤色通透，光影自然，按下快门即刻成片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22 台經典底片、電影與復古 CCD 機身。膚色通透，光影自然，按下快門即刻成片。"
+          }
+        }
+      }
+    },
     "24-patch ColorChecker" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2313,6 +2641,61 @@
         }
       }
     },
+    "24P Cinema" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24P-Kino"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24P Cinema"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cine 24P"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinéma 24P"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24Pシネマ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinema 24P"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24P 电影"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24P 電影"
+          }
+        }
+      }
+    },
+    "35MM · P3" : {
+      "shouldTranslate" : false
+    },
     "35mm Film" : {
       "localizations" : {
         "de" : {
@@ -2355,6 +2738,216 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "35mm 底片"
+          }
+        }
+      }
+    },
+    "35mm film strips, instant frames, full-res export, and one purchase shared with your family." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm-Filmstreifen, Sofortbildrahmen, volle Auflösung und ein Kauf für die ganze Familie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm film strips, instant frames, full-res export, and one purchase shared with your family."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiras 35mm, marcos instantáneos, exportación completa y una compra compartida en familia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandes 35mm, cadres instantanés, export haute résolution et un achat partagé en famille."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mmフィルム枠、インスタント枠、フル解像度書き出し。1度の購入で家族と共有。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiras 35mm, molduras instantâneas, exportação máxima e uma compra compartilhada em família."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 胶卷齿孔框、拍立得相框、全分辨率无损导出，一次购买全家共享。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 底片齒孔框、拍立得相框、全解析度無損匯出，一次購買全家共享。"
+          }
+        }
+      }
+    },
+    "35mm negatives, daylight cinema, medium-format portraits, monochrome street & instant film — plus every future camera." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm-Negative, Tageslicht-Kino, Mittelformat-Porträts, Schwarzweiß & Sofortbild — plus jede zukünftige Kamera."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm negatives, daylight cinema, medium-format portraits, monochrome street & instant film — plus every future camera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negativos 35mm, cine diurno, retratos formato medio, monocromo e instantánea — además de futuras cámaras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatifs 35mm, cinéma diurne, portraits moyen format, noir et blanc et instantané — plus tous les futurs appareils."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mmネガ、昼のシネマ、中判ポートレート、モノクロ、インスタントまで。今後の新機種もすべて追加。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negativos 35mm, cinema diurno, retratos médio formato, P&B e instantânea — além de todas as futuras câmeras."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 负片、日光电影感、中画幅人像、黑白扫街与拍立得——并免费包含未来新增的所有机身。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 負片、日光電影感、中片幅人像、黑白街拍與拍立得——並免費包含未來新增的所有機身。"
+          }
+        }
+      }
+    },
+    "35mm negatives, medium-format portraits, monochrome street, instant film & retro CCDs — plus every future camera." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm-Negative, Mittelformat-Porträts, Schwarzweiß, Sofortbild & Retro-CCDs — plus jede zukünftige Kamera."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm negatives, medium-format portraits, monochrome street, instant film & retro CCDs — plus every future camera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negativos 35mm, retratos formato medio, monocromo, instantánea y CCD retro — además de futuras cámaras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatifs 35mm, portraits moyen format, noir et blanc, instantané et CCD rétro — plus tous les futurs appareils."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mmネガ、中判ポートレート、モノクロ、インスタント、レトロCCDまで。今後の新機種もすべて追加。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negativos 35mm, retratos médio formato, P&B, instantânea e CCDs retrô — além de todas as futuras câmeras."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 负片、中画幅人像、黑白扫街、拍立得与复古 CCD——并免费包含未来新增的所有机身。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 負片、中片幅人像、黑白街拍、拍立得與復古 CCD——並免費包含未來新增的所有機身。"
+          }
+        }
+      }
+    },
+    "100% private" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 % privat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% private"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 % privado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 % privé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100%プライベート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% privado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% 本地隐私"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% 本地隱私"
           }
         }
       }
@@ -3917,12 +4510,94 @@
         }
       }
     },
+    "Airy teal shadows and creamy highlights for cafés, streets, and sun" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luftige Petrol-Schatten und cremige Lichter für Cafés, Straßen & Sonne"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Airy teal shadows and creamy highlights for cafés, streets, and sun"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras verde azuladas y luces cremosas para cafés, calles y sol"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres bleu-vert aériennes et lumières crémeuses pour cafés et rues"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軽やかな青緑の影とクリーミーなハイライト、カフェや街角に最適"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras azul-petróleo leves e luzes cremosas para cafés e ruas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透青绿暗部与奶油暖高光，咖啡店、扫街与午后阳光百搭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透青綠暗部與奶油暖高光，咖啡店、街拍與午後陽光百搭"
+          }
+        }
+      }
+    },
     "ALL" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ALLE"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ALL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TODOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TOUS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TODOS"
           }
         },
         "zh-Hans" : {
@@ -3939,7 +4614,60 @@
         }
       }
     },
+    "All %lld Film, Cinema & Classic Cameras" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Film-, Kino- & Klassikerkameras"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld Film, Cinema & Classic Cameras"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las %lld cámaras de película, cine y clásicas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %lld appareils film, cinéma & classiques"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全%lld台のフィルム・シネマ・名機カメラ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas as %lld câmeras de filme, cinema e clássicas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部 %lld 台胶片、电影与经典机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部 %lld 台底片、電影與經典機身"
+          }
+        }
+      }
+    },
     "All %lld Iconic CCD & Film Bodies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4086,6 +4814,7 @@
       }
     },
     "all pro bodies ready" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4127,6 +4856,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部專業機身已就緒"
+          }
+        }
+      }
+    },
+    "all pro cameras ready" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alle Pro-Kameras bereit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "all pro cameras ready"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "todas las cámaras listas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tous les appareils pro prêts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのプロ機が利用可能"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "todas as câmeras prontas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部专业机身已就绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部專業機身已就緒"
+          }
+        }
+      }
+    },
+    "Allow camera access in Settings to start shooting with Aurel. Nothing leaves your iPhone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube den Kamerazugriff in den Einstellungen, um mit Aurel zu fotografieren. Nichts verlässt dein iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow camera access in Settings to start shooting with Aurel. Nothing leaves your iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso a la cámara en Configuración para empezar a disparar con Aurel. Nada sale de tu iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez l’accès à l’appareil photo dans Réglages pour photographier avec Aurel. Rien ne quitte votre iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurelで撮影するには「設定」でカメラへのアクセスを許可してください。データはiPhone外へ送信されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o acesso à câmera nos Ajustes para fotografar com o Aurel. Nada sai do seu iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在「设置」中允许相机权限即可使用 Aurel 拍摄，所有照片均留在你的 iPhone 本地。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「設定」中允許相機權限即可使用 Aurel 拍攝，所有照片均留在你的 iPhone 本地。"
           }
         }
       }
@@ -4185,6 +5019,7 @@
       }
     },
     "Allow camera access in Settings to take CCD photos. Nothing leaves the phone." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4445,7 +5280,60 @@
         }
       }
     },
+    "Amber afternoon light, poetic shadows, and slow-living film warmth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bernsteinfarbenes Nachmittagslicht, poetische Schatten und ruhige Wärme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amber afternoon light, poetic shadows, and slow-living film warmth"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luz ámbar de tarde, sombras poéticas y calidez cinematográfica serena"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lumière ambrée d’après-midi, ombres poétiques et chaleur argentique douce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "琥珀色の午後の光と詩的な影、ゆったり流れる時間のフィルム温もり"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luz âmbar da tarde, sombras poéticas e calor de filme sem pressa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "琥珀色午后斜阳与诗意暗部层次，定格慢生活的胶片温度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "琥珀色午後斜陽與詩意暗部層次，定格慢生活的底片溫度"
+          }
+        }
+      }
+    },
     "Amber-lit medium-format negative with rich warmth and poetic shadow depth" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5071,7 +5959,8 @@
             "value" : "AUREL 35MM · %1$@ · %2$@"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Aurel Backup" : {
       "extractionState" : "stale",
@@ -5283,10 +6172,59 @@
       }
     },
     "Aurel Full" : {
-
+      "shouldTranslate" : false
     },
     "Aurel Full unlocked" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full freigeschaltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full unlocked"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full desbloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full débloqué"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full 解放済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full desbloqueado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解锁 Aurel Full"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解鎖 Aurel Full"
+          }
+        }
+      }
     },
     "Aurel needs the camera" : {
       "localizations" : {
@@ -5604,7 +6542,37 @@
     },
     "AUTO" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUTO"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUTO"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUTO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUTO"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "AUTO"
@@ -5783,10 +6751,40 @@
     },
     "BACK" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZURÜCK"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "BACK"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATRÁS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RETOUR"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VOLTAR"
           }
         },
         "zh-Hans" : {
@@ -6530,6 +7528,7 @@
       }
     },
     "Bright compact CCD skin, clear daylight blues and crisp nostalgic snap" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6577,6 +7576,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清透微粉卡片機膚色，明快藍天與俐落日常直出"
+          }
+        }
+      }
+    },
+    "Bright, effortless portraits and clear blue skies straight from your pocket" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helle, mühelose Porträts und klarer blauer Himmel direkt aus der Tasche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bright, effortless portraits and clear blue skies straight from your pocket"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retratos luminosos y cielos azules limpios directo desde tu bolsillo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portraits lumineux et ciels bleus limpides, prêts dès le déclenchement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明るく自然なポートレートと澄んだ青空、ポケットからそのまま一枚"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retratos luminosos e céus azuis limpos direto do seu bolso"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明亮元气的人像肤色与澄澈晴空蓝，随手一按即出片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明亮元氣的人像膚色與澄澈晴空藍，隨手一按即出片"
           }
         }
       }
@@ -8412,7 +9463,8 @@
             "value" : "CCD"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "CCD bodies" : {
       "extractionState" : "stale",
@@ -8468,6 +9520,7 @@
       }
     },
     "CCD REC · %@ · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8520,6 +9573,7 @@
       }
     },
     "CCD Video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8776,6 +9830,7 @@
       }
     },
     "Checking purchases" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9031,6 +10086,9 @@
           }
         }
       }
+    },
+    "CINE REC · %@ · %@" : {
+      "shouldTranslate" : false
     },
     "CINEMA" : {
       "localizations" : {
@@ -9333,11 +10391,109 @@
         }
       }
     },
-    "Classic 6×6 twin-lens warmth with lifted matte shadows and vintage corner glow" : {
-
+    "Cinema stabilization on" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kino-Stabilisierung an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinema stabilization on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estabilización de cine activada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilisation cinéma activée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シネマ手ぶれ補正オン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estabilização de cinema ativada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影级防抖已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電影級防震已開啟"
+          }
+        }
+      }
     },
     "Classic 6×6 vintage grain" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassisches 6×6-Vintage-Korn"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic 6×6 vintage grain"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grano vintage 6×6 clásico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grain vintage 6×6 classique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラシック6×6の味わい深い粒子"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grão vintage 6×6 clássico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典 6×6 复古颗粒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經典 6×6 復古顆粒"
+          }
+        }
+      }
     },
     "Classic 200-speed warm color negative" : {
       "localizations" : {
@@ -9438,6 +10594,7 @@
       }
     },
     "Classic CCDs, medium-format colour, street negative, cinema moods & instant film — plus future bodies." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9589,7 +10746,56 @@
       }
     },
     "Classic German rangefinder body" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassisches deutsches Messsuchergehäuse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic German rangefinder body"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuerpo telemétrico alemán clásico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boîtier télémétrique allemand classique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラシックドイツ製レンジファインダー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corpo telemétrico alemão clássico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典德系旁轴机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經典德系旁軸機身"
+          }
+        }
+      }
     },
     "Classic M" : {
       "extractionState" : "stale",
@@ -9836,7 +11042,56 @@
       }
     },
     "Clean 1-inch sensor" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klarer 1-Zoll-Sensor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean 1-inch sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor limpio de 1 pulgada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capteur 1 pouce limpide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリアな1インチセンサー描写"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor limpo de 1 polegada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "纯净 1 英寸大底质感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "純淨 1 吋大底質感"
+          }
+        }
+      }
     },
     "Clean bright compact shadows" : {
       "localizations" : {
@@ -9880,6 +11135,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乾淨通透的隨身機暗部"
+          }
+        }
+      }
+    },
+    "Clean daylight cinema — calm, airy, never greasy, made for cafés and coast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klares Tageslicht-Kino — ruhig, luftig, nie überladen, perfekt für Cafés & Küste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean daylight cinema — calm, airy, never greasy, made for cafés and coast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cine de luz diurna limpio y sereno, nunca pesado, ideal para cafés y costa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinéma diurne épuré — calme, aérien, jamais lourd, idéal pour cafés et côte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澄んで控えめな昼のシネマ調。重くならず、カフェや海辺に最適"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinema diurno limpo e leve, nunca pesado, feito para cafés e litoral"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "干净克制的日光电影感——通透不油腻，咖啡店、海边与城市阳光绝配"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乾淨克制的日光電影感——通透不油膩，咖啡店、海邊與城市陽光絕配"
           }
         }
       }
@@ -9982,6 +11289,58 @@
         }
       }
     },
+    "Clean luminous skin, crisp azure skies, and effortless everyday clarity" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klare, leuchtende Haut, frisches Azurblau und mühelose Alltagsschärfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean luminous skin, crisp azure skies, and effortless everyday clarity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel luminosa y limpia, cielos azul intenso y claridad natural cada día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peau lumineuse et nette, ciels azur limpides et clarté naturelle au quotidien"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澄んで明るい肌と鮮やかな青空、毎日気負わず撮れる透明感"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele limpa e luminosa, céus azul-celeste e clareza leve para todo dia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透亮干净的瓷感肤色与清澈蔚蓝天空，日常随手拍的轻松高级感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透亮乾淨的瓷感膚色與清澈蔚藍天空，日常隨手拍的輕鬆高級感"
+          }
+        }
+      }
+    },
     "Clean modern sensor" : {
       "localizations" : {
         "de" : {
@@ -10035,10 +11394,108 @@
       }
     },
     "Clean open gimbal shadow detail" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klare, offene Schattenzeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean open gimbal shadow detail"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras limpias y abiertas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres ouvertes et détaillées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抜けの良い開放的な暗部階調"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras limpas e abertas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透舒展的暗部层次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透舒展的暗部層次"
+          }
+        }
+      }
     },
     "Clean porcelain skin & azure sky" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klare Porzellanhaut & Azurblau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean porcelain skin & azure sky"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel limpia y cielo azul intenso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peau lumineuse et ciel azur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透明感のある肌と澄んだ青空"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele luminosa e céu azul-celeste"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透瓷感肤色与蔚蓝天空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清透瓷感膚色與蔚藍天空"
+          }
+        }
+      }
     },
     "CLEAR" : {
       "localizations" : {
@@ -11594,6 +13051,42 @@
     },
     "COOL" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KÜHL"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COOL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FRÍO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FROID"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クール"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FRIO"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11856,7 +13349,60 @@
         }
       }
     },
+    "Cool, clear daylight blues with a fresh early-2000s pocket snap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kühles, klares Tageslichtblau mit frischem 2000er-Schnappschuss-Charme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cool, clear daylight blues with a fresh early-2000s pocket snap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azules frescos y limpios con el encanto espontáneo de los 2000"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleus frais et limpides, l’esprit vif des compacts des années 2000"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澄んだ青と爽やかな抜け感、2000年代初頭のスナップの空気"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azuis frescos e limpos com o clique espontâneo dos anos 2000"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清冷通透的日光蓝调，还原千禧年初口袋机随手拍的清脆感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清冷通透的日光藍調，還原千禧年初口袋機隨手拍的清脆感"
+          }
+        }
+      }
+    },
     "Cool, crisp early-digital JPEG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12117,10 +13663,161 @@
       }
     },
     "Couldn’t delete photo" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto konnte nicht gelöscht werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t delete photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo eliminar la foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer la photo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を削除できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível excluir a foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法刪除照片"
+          }
+        }
+      }
     },
     "Couldn’t finish CCD video recording." : {
-
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoaufnahme konnte nicht abgeschlossen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t finish CCD video recording."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo finalizar la grabación de video."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de terminer l’enregistrement vidéo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の録画を完了できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível concluir a gravação do vídeo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法完成视频录制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法完成影片錄製。"
+          }
+        }
+      }
+    },
+    "Couldn’t finish cinema video recording." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kino-Videoaufnahme konnte nicht abgeschlossen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t finish cinema video recording."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo finalizar la grabación de cine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de terminer l’enregistrement cinéma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シネマ動画の録画を完了できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível concluir a gravação de cinema."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法完成电影录像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法完成電影錄影。"
+          }
+        }
+      }
     },
     "Couldn’t import recipe" : {
       "localizations" : {
@@ -12534,6 +14231,7 @@
       }
     },
     "Couldn’t start CCD video recording." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12575,6 +14273,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法開始 CCD 影片錄製。"
+          }
+        }
+      }
+    },
+    "Couldn’t start cinema video recording." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kino-Videoaufnahme konnte nicht gestartet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t start cinema video recording."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar la grabación de cine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de démarrer l’enregistrement cinéma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シネマ動画の録画を開始できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível iniciar a gravação de cinema."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法开始电影录像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開始電影錄影。"
           }
         }
       }
@@ -12632,6 +14382,7 @@
       }
     },
     "Craft custom looks with light leak & starburst, and share scannable recipe cards." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12673,6 +14424,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自由自訂色調、漏光與星芒，產生專屬 QR Code 配方卡一鍵分享。"
+          }
+        }
+      }
+    },
+    "Craft your own signature look with subtle light leaks and share scannable recipe cards with friends." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestalte deinen eigenen Look mit sanften Lichtlecks und teile QR-Rezeptkarten mit Freunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Craft your own signature look with subtle light leaks and share scannable recipe cards with friends."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea tu estilo propio con sutiles fugas de luz y compártelo con tarjetas QR."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez votre signature avec de subtiles fuites de lumière et partagez-la par carte QR."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分だけの色味と淡い光漏れを作り、QRカードで友だちとすぐ共有。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie seu visual exclusivo com leves vazamentos de luz e compartilhe via cartão QR."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调制你的专属胶片色调与柔和漏光，生成二维码配方卡一键分享给好友。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調製你的專屬底片色調與柔和漏光，產生二維碼配方卡一鍵分享給好友。"
           }
         }
       }
@@ -12730,7 +14533,56 @@
       }
     },
     "Creamy golden vintage highlights" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cremig-goldene Vintage-Lichter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creamy golden vintage highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luces vintage doradas y cremosas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hautes lumières dorées et crémeuses"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーミーで温かな黄金色のハイライト"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altas luzes douradas e cremosas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油暖金复古高光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油暖金復古高光"
+          }
+        }
+      }
     },
     "Creamy highlight shoulder" : {
       "localizations" : {
@@ -12826,6 +14678,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "柔和低反差拍立得褪色感"
+          }
+        }
+      }
+    },
+    "Creamy portrait skin, deep sky blues, and rich medium-format warmth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cremige Porträthaut, tiefes Himmelsblau und satte Mittelformat-Wärme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creamy portrait skin, deep sky blues, and rich medium-format warmth"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel cremosa, azules profundos y rica calidez de formato medio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peau crémeuse, bleus de ciel profonds et richesse chaleureuse moyen format"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーミーな人肌と深い空の青、豊かで温かな中判の質感"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele cremosa, azuis profundos e calor rico de médio formato"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油般细腻的人像肤色、深邃晴空蓝，浓郁醇厚的中画幅暖调"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奶油般細膩的人像膚色、深邃晴空藍，濃郁醇厚的中片幅暖調"
           }
         }
       }
@@ -13133,6 +15037,58 @@
         }
       }
     },
+    "Crisp night flash, deep velvet shadows, and late-night party energy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knackiger Nachtblitz, samtige Schatten und echte Late-Night-Energie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crisp night flash, deep velvet shadows, and late-night party energy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash nocturno nítido, sombras aterciopeladas y pura energía de fiesta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash de nuit incisif, ombres veloutées et énergie de fin de soirée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キレのある夜間フラッシュと深い黒、深夜パーティーの臨場感"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash noturno marcante, sombras aveludadas e energia de festa à noite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "干脆利落的夜景直闪、丝绒深黑暗部，满溢深夜派对情绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "俐落鮮明的夜景直閃、絲絨深黑暗部，滿溢深夜派對氛圍"
+          }
+        }
+      }
+    },
     "Current camera %@, tap to switch cameras" : {
       "localizations" : {
         "de" : {
@@ -13285,6 +15241,58 @@
         }
       }
     },
+    "Custom Film Recipes & Scannable QR Cards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Filmrezepte & scanbare QR-Karten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Film Recipes & Scannable QR Cards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recetas de película propias y tarjetas QR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recettes argentiques & cartes QR à partager"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタムフィルムレシピ＆QRシェアカード"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receitas de filme próprias e cartões QR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自制胶片配方与可扫码分享卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂底片配方與可掃碼分享卡"
+          }
+        }
+      }
+    },
     "Daily · Daylight" : {
       "localizations" : {
         "de" : {
@@ -13339,10 +15347,40 @@
     },
     "DATA" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DATEN"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "DATA"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DATOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "INFOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DADOS"
           }
         },
         "zh-Hans" : {
@@ -13859,6 +15897,7 @@
       }
     },
     "Deep cool shadows and refined filmic teal-blue atmosphere" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14002,11 +16041,109 @@
         }
       }
     },
-    "Deep obsidian blacks, oil-rich reds and blues, strong optical micro-contrast" : {
-
+    "Deep obsidian blacks, rich reds and blues, and unmistakable rangefinder presence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefes Obsidianschwarz, satte Rot- und Blautöne, unverkennbare Messsucher-Präsenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep obsidian blacks, rich reds and blues, and unmistakable rangefinder presence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negros obsidiana profundos, rojos y azules ricos con presencia telemétrica"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noirs obsidienne profonds, rouges et bleus denses, présence télémétrique unique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深い黒曜石の黒と濃密な赤・青、レンジファインダーならではの存在感"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretos obsidiana profundos, vermelhos e azuis ricos com presença clássica"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深邃黑曜石暗部与油润红蓝发色，一眼可辨的旁轴德味质感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深邃黑曜石暗部與油潤紅藍發色，一眼可辨的旁軸德味質感"
+          }
+        }
+      }
     },
     "Deep obsidian rangefinder blacks" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefes Obsidianschwarz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep obsidian rangefinder blacks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negros obsidiana profundos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noirs obsidienne profonds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深い黒曜石のようなレンジファインダーの黒"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretos obsidiana profundos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深邃黑曜石旁轴暗部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深邃黑曜石旁軸暗部"
+          }
+        }
+      }
     },
     "Delayed development" : {
       "extractionState" : "stale",
@@ -15143,10 +17280,40 @@
     },
     "DONE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FERTIG"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "DONE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LISTO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
         "zh-Hans" : {
@@ -15315,6 +17482,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖曳滑桿微調色調，輕點「儲存配方」即可套用到拍攝。"
+          }
+        }
+      }
+    },
+    "Dreamy faded blacks and soft cream tones like an instant print in your hand" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verträumt aufgehelltes Schwarz und sanfte Cremetöne wie ein Sofortbild"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dreamy faded blacks and soft cream tones like an instant print in your hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negros suavemente deslavados y tonos crema como una foto instantánea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noirs légèrement délavés et tons crème doux, comme un tirage instantané"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淡く沈む黒と優しいクリーム調、手に取るインスタント写真のような風合い"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretos suavemente desbotados e tons creme como uma foto instantânea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微褪的梦幻暗部与柔和奶油色调，像刚显影的掌中拍立得相纸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微褪的夢幻暗部與柔和奶油色調，像剛顯影的掌中拍立得相紙"
           }
         }
       }
@@ -16916,6 +19135,7 @@
       }
     },
     "Faithful documentary film with true skin and crisp tonal separation" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17065,9 +19285,91 @@
         }
       }
     },
+    "feels like 35mm." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fühlt sich an wie 35mm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "feels like 35mm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se siente como 35mm."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’âme du 35mm."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本物の35mmフィルム体験。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "com alma de 35mm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍出真实的 35mm 胶片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍出真實的 35mm 底片。"
+          }
+        }
+      }
+    },
     "FILL" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUFH."
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RELL."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILL"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補助光"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "FILL"
@@ -17089,10 +19391,40 @@
     },
     "FILM" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILM"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "FILM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FILME"
           }
         },
         "zh-Hans" : {
@@ -17160,6 +19492,113 @@
           }
         }
       }
+    },
+    "Film Live Photo off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film-Live-Photo aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Live Photo off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de película desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo argentique désactivé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム Live Photos オフ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de filme desativado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶片实况拍照已关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片原況照片已關閉"
+          }
+        }
+      }
+    },
+    "Film Live Photo on" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film-Live-Photo an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Live Photo on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de película activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo argentique activé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム Live Photos オン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de filme ativado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶片实况拍照已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片原況照片已開啟"
+          }
+        }
+      }
+    },
+    "Film Recipes & FX" : {
+
     },
     "Film Teal" : {
       "extractionState" : "stale",
@@ -17266,7 +19705,61 @@
         }
       }
     },
+    "film, cinema & CCD" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film, Kino & CCD"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "film, cinema & CCD"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "película, cine y CCD"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "film, cinéma & CCD"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム・シネマ・CCD"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "filme, cinema e CCD"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶片 · 电影 · CCD"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片 · 電影 · CCD"
+          }
+        }
+      }
+    },
     "find your body." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18564,6 +21057,42 @@
     },
     "FREE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GRATIS"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FREE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GRATIS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GRATUIT"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GRÁTIS"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18634,7 +21163,37 @@
     "FULL" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VOLL"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FULL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FULL"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FULL"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フル"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "FULL"
@@ -18927,6 +21486,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "G200 · 黃金 200"
+          }
+        }
+      }
+    },
+    "Gallery Borders & Apple Family Sharing" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galerierahmen & Apple Familienfreigabe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gallery Borders & Apple Family Sharing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcos de galería y En familia de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadres galerie & Partage familial Apple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ギャラリー枠＆Appleファミリー共有"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Molduras de galeria e Compartilhamento Familiar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画廊相框与 Apple 家人共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫廊相框與 Apple 家人共享"
           }
         }
       }
@@ -19511,6 +22123,7 @@
       }
     },
     "Golden-hour 200-speed color negative with sunny amber warmth and nostalgic film grain" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20312,6 +22925,7 @@
       }
     },
     "Hard flash, black background, party light" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21546,7 +24160,56 @@
       }
     },
     "INCLUDED IN AUREL FULL" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IN AUREL FULL ENTHALTEN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "INCLUDED IN AUREL FULL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "INCLUIDO EN AUREL FULL"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "INCLUS DANS AUREL FULL"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL FULL に含まれる機能"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "INCLUÍDO NO AUREL FULL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL FULL 全部权益"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUREL FULL 全部權益"
+          }
+        }
+      }
     },
     "INCLUDED IN AUREL PRO" : {
       "extractionState" : "stale",
@@ -22219,6 +24882,7 @@
       }
     },
     "Instant, 35mm film strip & Digicam borders, full-res export, and Apple Family Sharing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22284,7 +24948,8 @@
             "value" : "ISO"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "IX8 · IX8 Flash" : {
       "localizations" : {
@@ -22885,6 +25550,7 @@
       }
     },
     "Leave your camera," : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23075,6 +25741,7 @@
       }
     },
     "Lifted violet-blue blacks and creamy vintage instant-film fade" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23173,7 +25840,56 @@
       }
     },
     "Lifted warm 6×6 twin-lens shadows" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanft angehobene warme 6×6-Schatten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifted warm 6×6 twin-lens shadows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras cálidas 6×6 suavemente elevadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres 6×6 chaudes légèrement relevées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やわらかく持ち上げた6×6の温かな影"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras quentes 6×6 suavemente elevadas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微提的 6×6 暖调双反暗部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微提的 6×6 暖調雙反暗部"
+          }
+        }
+      }
     },
     "Light" : {
       "extractionState" : "manual",
@@ -23426,6 +26142,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "像底片一樣，每張照片都保留相機未處理的原始檔。之後可以用另一台相機重新沖洗，也能用新的調校重跑舊照片。檔案只留在這台 iPhone 上。"
+          }
+        }
+      }
+    },
+    "LIVE" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实况"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "實況"
           }
         }
       }
@@ -24051,9 +26819,6 @@
         }
       }
     },
-    "Luminous clean skin, crisp azure skies and smooth 1-inch gimbal cinema color" : {
-
-    },
     "Luminous mist highlight glow" : {
       "localizations" : {
         "de" : {
@@ -24107,6 +26872,7 @@
       }
     },
     "Luminous translucent skin, airy soft shadows and gentle mist glow" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24246,6 +27012,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "德味旁軸"
+          }
+        }
+      }
+    },
+    "Make Every Shot Feel Like Real Film" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Foto wie auf echtem Film"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Every Shot Feel Like Real Film"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz que cada foto se sienta como película real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donnez à chaque cliché l’âme d’un vrai film"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのシャッターを、本物のフィルム体験に"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça cada clique parecer filme de verdade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让每一次快门，都有真实胶片的质感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓每一次快門，都有真實底片的質感"
           }
         }
       }
@@ -24821,6 +27639,7 @@
       }
     },
     "Medium-format CCD portrait back with creamy skin, deep blues and silky highlights" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24925,6 +27744,7 @@
       }
     },
     "Medium-format-inspired colour, silky highlights and true-to-life skin" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25082,7 +27902,37 @@
     },
     "MIX" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIX"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIX"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIX"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIX"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ミックス"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MIX"
@@ -25299,6 +28149,7 @@
       }
     },
     "Moody cinema green shadows with clean, restrained skin tones" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25350,12 +28201,146 @@
         }
       }
     },
+    "Moody emerald shadows and subtle red glow for dusk and neon nights" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaragdfarbene Schatten und sanftes rotes Leuchten für Dämmerung & Neon"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moody emerald shadows and subtle red glow for dusk and neon nights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras esmeralda y sutil halo rojo para atardeceres y noches de neón"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres émeraude et halo rouge subtil pour le crépuscule et les néons"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エメラルドの影とほのかな赤の滲み、夕暮れとネオンの夜のために"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras esmeralda e brilho vermelho sutil para entardecer e néon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影感翡翠暗部与克制暖红光晕，专为黄昏蓝调与霓虹夜色而生"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電影感翡翠暗部與克制暖紅光暈，專為黃昏藍調與霓虹夜色而生"
+          }
+        }
+      }
+    },
+    "Moody streetlamps, quiet green shadows, no flash needed for night walks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmungsvolle Straßenlaternen, ruhige Grüntöne für Nachtspaziergänge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moody streetlamps, quiet green shadows, no flash needed for night walks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farolas cálidas, sombras verdes serenas y atmósfera de paseo nocturno"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lampadaires feutrés, ombres vertes calmes pour vos balades nocturnes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街灯のにじみと静かな緑の影、夜の散歩に寄り添う空気感"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postes iluminados, sombras esverdeadas e clima de caminhada noturna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "氤氲路灯光晕与静谧暗绿阴影，专为城市夜游而生"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "氤氳路燈光暈與靜謐暗綠陰影，專為城市夜遊而生"
+          }
+        }
+      }
+    },
     "MORE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MEHR"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MORE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MÁS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAIS"
           }
         },
         "zh-Hans" : {
@@ -25622,6 +28607,7 @@
       }
     },
     "Muted urban negative with clean greys and understated contrast" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25693,7 +28679,8 @@
             "value" : "不可用"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Name this roll" : {
       "localizations" : {
@@ -25743,6 +28730,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為這卷照片取個名字"
+          }
+        }
+      }
+    },
+    "Natural skin tones, creamy highlights & authentic silver-halide grain — straight out of the shutter." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürliche Hauttöne, cremige Lichter & authentisches Silberkorn — direkt aus dem Auslöser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural skin tones, creamy highlights & authentic silver-halide grain — straight out of the shutter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonos de piel naturales, luces cremosas y grano argéntico real al instante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teints naturels, lumières crémeuses et vrai grain argentique dès la prise de vue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自然な肌色、なめらかなハイライト、繊細な銀塩粒子を撮って出しで。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tons de pele naturais, luzes cremosas e grão argêntico real direto da câmera."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自然通透肤色、奶油高光过渡与细腻银盐颗粒——按下快门即刻直出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自然通透膚色、奶油高光過渡與細膩銀鹽顆粒——按下快門即刻直出。"
           }
         }
       }
@@ -26061,6 +29101,7 @@
       }
     },
     "Neutral black and white, gentle highlights, detailed shadows" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26322,6 +29363,42 @@
     },
     "NEW" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NEU"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NEW"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NUEVO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOUV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新着"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOVO"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26795,7 +29872,61 @@
         }
       }
     },
+    "no account, no cloud" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Konto, keine Cloud"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no account, no cloud"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin cuenta ni nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sans compte ni cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録不要・クラウドなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem conta, sem nuvem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免登录，零云端上传"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免登入，零雲端上傳"
+          }
+        }
+      }
+    },
     "no account, no upload" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27413,10 +30544,40 @@
     },
     "NONE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OHNE"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "NONE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NINGUNO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUCUN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NENHUM"
           }
         },
         "zh-Hans" : {
@@ -27947,10 +31108,40 @@
     },
     "NOTE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOTIZ"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "NOTE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOTA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOTE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOTA"
           }
         },
         "zh-Hans" : {
@@ -28021,7 +31212,37 @@
     },
     "OFF" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AUS"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OFF"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NON"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OFF"
@@ -28043,7 +31264,37 @@
     },
     "OK" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
@@ -28117,7 +31368,37 @@
     },
     "ON" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EIN"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ON"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SÍ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OUI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ON"
@@ -28138,6 +31419,7 @@
       }
     },
     "On device" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28445,6 +31727,7 @@
       }
     },
     "One camera, one color" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29048,7 +32331,11 @@
         }
       }
     },
+    "Open Aurel straight into live 24fps 35mm cinema video mode." : {
+
+    },
     "Open Aurel straight into live 1080P / 480P retro video mode." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29403,6 +32690,59 @@
         }
       }
     },
+    "Open the Camera" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the Camera"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la cámara"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’appareil"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラを開く"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir a câmera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开相机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟相機"
+          }
+        }
+      }
+    },
     "Open-hand shutter" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -29457,6 +32797,7 @@
       }
     },
     "Opens straight into the camera" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29705,6 +33046,7 @@
       }
     },
     "Organic optical texture with zero iPhone over-sharpening, plus re-developable negatives." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29960,9 +33302,6 @@
         }
       }
     },
-    "P3" : {
-
-    },
     "P3 · P3 Mist" : {
       "localizations" : {
         "de" : {
@@ -30057,10 +33396,40 @@
     },
     "PAIR" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PAAR"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "PAIR"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PAR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PAIRE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペア"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PAR"
           }
         },
         "zh-Hans" : {
@@ -33681,6 +37050,7 @@
       }
     },
     "Punchy classic negative with rich greens, warm highlights and film bite" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33732,8 +37102,109 @@
         }
       }
     },
+    "Punchy greens, warm sunlit highlights, and unmistakable 35mm film character" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satte Grüntöne, warme Sonnenlichter und unverkennbarer 35mm-Charakter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punchy greens, warm sunlit highlights, and unmistakable 35mm film character"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verdes intensos, luces cálidas y carácter inconfundible de película 35mm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verts profonds, lumières dorées et caractère 35mm immédiatement reconnaissable"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深みのある緑と温かなハイライト、ひと目でわかる35mmフィルムの個性"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verdes marcantes, luzes quentes e caráter inconfundível de filme 35mm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浓郁松绿、明快暖高光，一眼入魂的经典 35mm 负片质感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "濃郁松綠、明快暖高光，一眼入魂的經典 35mm 負片質感"
+          }
+        }
+      }
+    },
     "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Full." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käufe werden über Apple abgewickelt. Aurel prüft den Status nur zum Freischalten von Aurel Full."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Full."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las compras las procesa Apple. Aurel solo lee tu licencia actual para desbloquear Aurel Full."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les achats sont traités par Apple. Aurel vérifie uniquement vos droits pour débloquer Aurel Full."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入はAppleにより処理されます。AurelはAurel Fullの解放にのみ購入状態を確認します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As compras são processadas pela Apple. O Aurel só verifica o direito para liberar o Aurel Full."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "购买由 Apple 安全处理。Aurel 仅读取当前购买凭证以解锁 Aurel Full。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購買由 Apple 安全處理。Aurel 僅讀取目前購買憑證以解鎖 Aurel Full。"
+          }
+        }
+      }
     },
     "Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Pro." : {
       "extractionState" : "stale",
@@ -33784,6 +37255,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買由 Apple 處理。Aurel 僅讀取當前權益以解鎖 Aurel Pro。"
+          }
+        }
+      }
+    },
+    "Quiet, understated street contrast with clean greys and raw city mood" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhiger, subtiler Street-Kontrast mit klaren Grautönen und urbaner Tiefe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiet, understated street contrast with clean greys and raw city mood"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraste urbano sobrio, grises limpios y carácter callejero puro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraste urbain sobre, gris limpides et atmosphère de rue authentique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控えめで静かなストリートコントラスト、澄んだグレーと都会の余韻"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraste urbano discreto, cinzas limpos e clima autêntico de rua"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "克制沉静的扫街影调，干净高级灰与直击人心的城市情绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "克制沉靜的街拍影調，乾淨高級灰與直擊人心的城市情緒"
           }
         }
       }
@@ -33984,7 +37507,7 @@
         }
       }
     },
-    "RAW · P3" : {
+    "RAW" : {
 
     },
     "RAW · P3 pill" : {
@@ -34242,6 +37765,59 @@
         }
       }
     },
+    "Real 35mm film, 24fps cinema & classic cameras — straight from the shutter. No filter packs, no editing, no accounts." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echter 35mm-Film, 24fps-Kino & Klassiker — direkt aus dem Auslöser. Keine Filterpakete, kein Bearbeiten, kein Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real 35mm film, 24fps cinema & classic cameras — straight from the shutter. No filter packs, no editing, no accounts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Película 35mm real, cine a 24fps y cámaras clásicas al instante. Sin filtros, sin edición, sin cuentas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrai film 35mm, cinéma 24 ips et appareils cultes dès le déclenchement. Sans filtres, sans retouche, sans compte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本物の35mmフィルム、24fpsシネマ、名機の描写をシャッターひとつで。加工も編集もアカウントも不要。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filme 35mm real, cinema 24fps e câmeras clássicas direto do obturador. Sem filtros, sem edição, sem conta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实 35mm 胶片、24帧电影与经典相机——按下快门即刻成片。无滤镜套壳，无需后期，无需注册。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真實 35mm 底片、24幀電影與經典相機——按下快門即刻成片。無濾鏡套殼，無需後製，無需註冊。"
+          }
+        }
+      }
+    },
     "Real camera color," : {
       "extractionState" : "stale",
       "localizations" : {
@@ -34290,6 +37866,7 @@
       }
     },
     "Real-Time CCD Video (1080P & 480P DV)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34683,6 +38260,7 @@
       }
     },
     "Recipe Studio, Optical FX & QR Cards" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34774,7 +38352,60 @@
         }
       }
     },
+    "Record 24P Cinema" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24P-Kino aufnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record 24P Cinema"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar cine 24P"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmer en cinéma 24P"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24Pシネマを録画"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravar cinema 24P"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄 24P 电影录像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍攝 24P 電影錄影"
+          }
+        }
+      }
+    },
     "Record CCD Video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34821,6 +38452,7 @@
       }
     },
     "Record live-graded retro clips with classic date stamp and zero post-editing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34862,6 +38494,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所見即所得即時調色錄影，自帶復古日期浮水印，無需後期。"
+          }
+        }
+      }
+    },
+    "Record stabilized 35mm cinema clips and living film moments with sound — zero post-editing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilisierte 35mm-Kinoclips und lebendige Filmmomente mit Ton — ganz ohne Nachbearbeitung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record stabilized 35mm cinema clips and living film moments with sound — zero post-editing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graba clips de cine 35mm estabilizados y momentos vivos con sonido, sin editar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmez en 35mm stabilisé et capturez des moments vivants avec son, sans montage."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手ぶれを抑えた35mmシネマ動画も音付きフィルム写真も、編集なしでそのまま。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grave clipes 35mm estabilizados e momentos vivos com som, sem precisar editar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随手拍出防抖 35mm 电影感短片与有声动态胶片，零后期剪辑。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隨手拍出防手震 35mm 電影感短片與有聲動態底片，零後製剪輯。"
           }
         }
       }
@@ -36148,7 +39832,56 @@
       }
     },
     "Rich red & cobalt optical balance" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sattes Rot & Kobaltblau im Gleichgewicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rich red & cobalt optical balance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrio óptico de rojos ricos y azul cobalto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équilibre optique rouge profond et cobalt"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豊かな赤とコバルトブルーの光学バランス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilíbrio óptico de vermelho rico e azul cobalto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浓郁红调与钴蓝光学平衡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "濃郁紅調與鈷藍光學平衡"
+          }
+        }
+      }
     },
     "ROLL ACTIONS" : {
       "localizations" : {
@@ -36518,6 +40251,42 @@
     },
     "ROSE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ROSÉ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ROSE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ROSA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ROSÉ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローズ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ROSÉ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36724,6 +40493,7 @@
       }
     },
     "Same night frame on A7, N2 and M1" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36776,6 +40546,7 @@
       }
     },
     "Same photo, only the body changed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36828,6 +40599,7 @@
       }
     },
     "Sample frame" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37816,6 +41588,58 @@
         }
       }
     },
+    "Saved Film Live Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film-Live-Photo gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved Film Live Photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de película guardado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo argentique enregistré"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム Live Photo を保存しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de filme salvo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存胶片实况照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存底片原況照片"
+          }
+        }
+      }
+    },
     "Saved to Photos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38236,7 +42060,56 @@
       }
     },
     "Sculpted luminous optical highlights" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plastische, leuchtende Lichter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sculpted luminous optical highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luces ópticas esculpidas y luminosas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hautes lumières sculptées et lumineuses"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立体感のある澄んだ光学ハイライト"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altas luzes esculpidas e luminosas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立体通透的光学高光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立體通透的光學高光"
+          }
+        }
+      }
     },
     "SELECT" : {
       "localizations" : {
@@ -38706,7 +42579,37 @@
     },
     "SEQ" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SERIE"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SEQ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SEC"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SÉQ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連写"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "SEQ"
@@ -40171,6 +44074,7 @@
       }
     },
     "Shoot unlimited photos & CCD video across all %lld bodies, custom recipes, and vintage frames — free to try for %lld days, or unlock forever." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40323,6 +44227,7 @@
       }
     },
     "Shoot your first photo on A7" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40636,6 +44541,58 @@
         }
       }
     },
+    "Shot on iPhone," : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem iPhone,"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shot on iPhone,"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho con iPhone,"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris à l’iPhone,"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneで撮る、"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feito no iPhone,"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 iPhone，"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 iPhone，"
+          }
+        }
+      }
+    },
     "Show original" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40842,6 +44799,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快門聲"
+          }
+        }
+      }
+    },
+    "Silky light, effortless skin, and calm medium-format depth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seidiges Licht, mühelose Hauttöne und ruhige Mittelformat-Tiefe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silky light, effortless skin, and calm medium-format depth"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luz sedosa, piel natural y profundidad serena de formato medio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lumière soyeuse, peau naturelle et profondeur sereine moyen format"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絹のようになめらかな光と自然な肌、中判ならではの静かな奥行き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luz sedosa, pele natural e profundidade serena de médio formato"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丝滑柔和的高光、自然通透的肤色，自带中画幅的从容立体感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絲滑柔和的高光、自然通透的膚色，自帶中片幅的從容立體感"
           }
         }
       }
@@ -41260,7 +45269,56 @@
       }
     },
     "Smooth HDR cinema highlights" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiche Kino-Lichter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth HDR cinema highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luces de cine suaves y fluidas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hautes lumières cinéma fluides"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なめらかなシネマハイライト"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altas luzes de cinema suaves"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔滑平顺的电影高光过渡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔滑平順的電影高光過渡"
+          }
+        }
+      }
     },
     "SODIUM NIGHT" : {
       "extractionState" : "stale",
@@ -41368,6 +45426,7 @@
       }
     },
     "Sodium street light, no flash, green shadows" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41831,7 +45890,60 @@
         }
       }
     },
+    "Soft rosy skin and gentle studio light made for close-up portraits" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanft rosige Haut und weiches Studiolicht für intime Porträts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft rosy skin and gentle studio light made for close-up portraits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel suavemente rosada y luz delicada ideal para primeros planos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teint doucement rosé et lumière de studio tendre pour les portraits"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほんのり血色のある柔らかな肌、クローズアップのための優しい光"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele levemente rosada e luz suave pensada para retratos de perto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白里透红的柔润肤色与细腻影棚光线，专为近景人像打磨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白裡透紅的柔潤膚色與細膩影棚光線，專為近景人像打磨"
+          }
+        }
+      }
+    },
     "Soft rosy studio skin with gentle tonal roll-off" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42236,6 +46348,162 @@
         }
       }
     },
+    "STAB" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STAB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STAB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESTAB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STAB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手ぶれ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESTAB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防抖"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防震"
+          }
+        }
+      }
+    },
+    "Stabilization off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilisierung aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilization off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estabilización desactivada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilisation désactivée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手ぶれ補正オフ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estabilização desativada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频防抖已关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片防震已關閉"
+          }
+        }
+      }
+    },
+    "Stabilized 24fps Cinema & Film Live Photos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilisiertes 24fps-Kino & Film Live Photos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabilized 24fps Cinema & Film Live Photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cine 24fps estabilizado y Live Photos de película"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinéma 24 ips stabilisé & Live Photos film"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手ぶれ補正24fpsシネマ＆フィルムLive Photo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinema 24fps estabilizado e Live Photos de filme"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防抖 24帧电影录像与实况胶片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防手震 24幀電影錄影與實況底片"
+          }
+        }
+      }
+    },
     "Standard" : {
       "localizations" : {
         "de" : {
@@ -42392,43 +46660,49 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld-TAGE-TEST STARTEN"
+            "value" : "%lld-TAGE-TESTVERSION STARTEN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "START %lld-DAY FREE TRIAL"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INICIAR PRUEBA GRATIS DE %lld DÍAS"
+            "value" : "EMPEZAR PRUEBA GRATIS DE %lld DÍAS"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DÉMARRER %lld JOURS GRATUITS"
+            "value" : "ESSAI GRATUIT DE %lld JOURS"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 日間無料トライアル開始"
+            "value" : "%lld日間の無料トライアルを開始"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INICIAR TESTE DE %lld DIAS"
+            "value" : "INICIAR TESTE GRÁTIS DE %lld DIAS"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开始 %lld 天免费试用"
+            "value" : "开启 %lld 天免费试用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始 %lld 天免費試用"
+            "value" : "開啟 %lld 天免費試用"
           }
         }
       }
@@ -42631,6 +46905,58 @@
         }
       }
     },
+    "Start Shooting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loslegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Shooting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar a disparar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影をはじめる"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começar a fotografar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始拍摄"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始拍攝"
+          }
+        }
+      }
+    },
     "START SHOOTING" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -42686,10 +47012,40 @@
     },
     "STD" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STD"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "STD"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EST."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STD"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PADRÃO"
           }
         },
         "zh-Hans" : {
@@ -43850,6 +48206,58 @@
         }
       }
     },
+    "Sunny golden-hour warmth, glowing skin, and classic 35mm weekend memories" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonnige Goldene-Stunde-Wärme, strahlende Haut und klassische 35mm-Erinnerungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunny golden-hour warmth, glowing skin, and classic 35mm weekend memories"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calidez de hora dorada, piel radiante y recuerdos clásicos en 35mm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaleur ensoleillée, peau éclatante et souvenirs de week-end en 35mm"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陽だまりの温かさと輝く肌、週末の思い出を包むクラシック35mm"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calor de fim de tarde, pele radiante e memórias clássicas em 35mm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明媚暖阳、发光好气色与经典 35mm 颗粒，留住每个周末的美好记忆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明媚暖陽、發光好氣色與經典 35mm 顆粒，留住每個週末的美好記憶"
+          }
+        }
+      }
+    },
     "Switch camera" : {
       "localizations" : {
         "de" : {
@@ -44780,6 +49188,7 @@
       }
     },
     "Teal shadows, warm creamy highlights, wide film latitude" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46340,6 +50749,58 @@
         }
       }
     },
+    "Timeless silver monochrome with clean highlights and soulful shadow detail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitloses Silber-Schwarzweiß mit klaren Lichtern und gefühlvoller Schattenzeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeless silver monochrome with clean highlights and soulful shadow detail"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanco y negro argéntico atemporal con luces limpias y sombras llenas de alma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noir et blanc argentique intemporel, lumières pures et ombres expressives"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時代を超える銀塩モノクロ、澄んだハイライトと豊かな階調の影"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preto e branco argêntico atemporal com luzes limpas e sombras cheias de alma"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典耐看的银盐黑白，高光通透干净，暗部饱含情绪与细节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經典耐看的銀鹽黑白，高光通透乾淨，暗部飽含情緒與細節"
+          }
+        }
+      }
+    },
     "TIMER %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -46498,8 +50959,213 @@
         }
       }
     },
+    "Toggle cinema video stabilization" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kino-Videostabilisierung umschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle cinema video stabilization"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar estabilización de cine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer/désactiver la stabilisation cinéma"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シネマ動画の手ぶれ補正を切り替え"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar estabilização de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换电影录像防抖"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換電影錄影防手震"
+          }
+        }
+      }
+    },
+    "Toggle Film Live Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Live Photo umschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Film Live Photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar Live Photo de película"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer/désactiver Live Photo film"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムLive Photoを切り替え"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar Live Photo de filme"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换实况胶片拍照"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換實況底片拍照"
+          }
+        }
+      }
+    },
     "Toggle live luminance histogram" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Helligkeitshistogramm umschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle live luminance histogram"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar histograma en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher/masquer l’histogramme en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ輝度ヒストグラムを切り替え"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar histograma ao vivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换实时亮度直方图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換即時亮度直方圖"
+          }
+        }
+      }
+    },
+    "Translucent glowing skin, dreamy soft light, and gentle morning mist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leuchtend zarte Haut, verträumtes Licht und sanfter Morgennebel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translucent glowing skin, dreamy soft light, and gentle morning mist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel luminosa y traslúcida, luz de ensueño y suave bruma matinal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peau lumineuse et translucide, lumière douce et brume matinale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透き通るような肌とやわらかな光、朝の霧のような繊細な輝き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele luminosa e translúcida, luz suave e bruma delicada da manhã"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透发光的清透肤质，包裹着柔美晨雾与梦幻高光光晕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通透發光的清透膚質，包裹著柔美晨霧與夢幻高光光暈"
+          }
+        }
+      }
     },
     "Translucent portrait compact" : {
       "localizations" : {
@@ -46806,6 +51472,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試用照片不會儲存，升級後可保留。"
+          }
+        }
+      }
+    },
+    "True Film Texture, Zero AI Oversharpening" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echte Filmtextur, null KI-Überschärfung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "True Film Texture, Zero AI Oversharpening"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textura de película real, cero sobreenfoque IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraie texture argentique, zéro sur-netteté IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本物のフィルム質感、AI過補正なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textura real de filme, zero nitidez artificial"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实胶片质感，告别 AI 过度锐化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真實底片質感，告別 AI 過度銳化"
+          }
+        }
+      }
+    },
+    "True-to-life documentary color with honest skin and crisp daylight clarity" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ehrliche Dokumentarfarben, natürliche Haut und klare Tageslichtzeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "True-to-life documentary color with honest skin and crisp daylight clarity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color documental fiel, piel honesta y claridad nítida a plena luz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleurs documentaires fidèles, peau sincère et clarté diurne limpide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありのままを写すドキュメンタリー発色、自然な肌とクリアな日中描写"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores documentais fiéis, pele natural e clareza nítida à luz do dia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实耐看的纪实色彩，还原自然肤色与清澈通透的日光层次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真實耐看的紀實色彩，還原自然膚色與清澈通透的日光層次"
           }
         }
       }
@@ -47121,6 +51892,42 @@
     },
     "TUNE" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FEIN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TUNE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AJUSTE"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RÉGLER"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調整"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AJUSTE"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47491,7 +52298,56 @@
       }
     },
     "Ultra-fine full-frame grain" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultrafeines Vollformat-Korn"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-fine full-frame grain"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grano de formato completo ultrafino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grain plein format ultra-fin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "きめ細かなフルサイズ粒子"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grão full-frame ultrafino"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超细腻全画幅银盐微粒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超細膩全片幅銀鹽微粒"
+          }
+        }
+      }
     },
     "Ultra-fine micro grain" : {
       "localizations" : {
@@ -47644,7 +52500,61 @@
         }
       }
     },
+    "unlimited full-res" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volle Auflösung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unlimited full-res"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resolución completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pleine résolution"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無制限フル解像度"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resolução máxima"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不限次原画质导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不限次原畫質匯出"
+          }
+        }
+      }
+    },
     "unlimited JPEG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47830,6 +52740,111 @@
         }
       }
     },
+    "Unlock all %lld film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — free for %lld days, or own it forever." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Film- & Kinokameras, Film Live Photos, eigene Rezepte & Rahmen — %lld Tage gratis testen oder dauerhaft besitzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unlock all %1$lld film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — free for %2$lld days, or own it forever."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea las %lld cámaras de película y cine, Live Photos, recetas y marcos — %lld días gratis o tuyo para siempre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquez les %lld appareils film & cinéma, Live Photos argentiques, recettes et cadres — %lld jours gratuits ou achat définitif."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全%lld台のフィルム＆シネマカメラ、フィルムLive Photo、カスタムレシピ、フレームを解放。%lld日間無料、または買い切りで永久に。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueie todas as %lld câmeras de filme e cinema, Live Photos, receitas e molduras — %lld dias grátis ou seu para sempre."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁全部 %lld 台胶片与电影机身、实况胶片、自制配方与画廊相框——享 %lld 天免费试用，或一次买断永久拥有。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖全部 %lld 台底片與電影機身、實況底片、自訂配方與畫廊相框——享 %lld 天免費試用，或一次買斷永久擁有。"
+          }
+        }
+      }
+    },
+    "Unlock all %lld film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — yearly or pay once, own forever." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Film- & Kinokameras, Film Live Photos, eigene Rezepte & Rahmen — jährlich oder einmal zahlen, für immer behalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock all %lld film & cinema cameras, Film Live Photos, custom recipes, and gallery frames — yearly or pay once, own forever."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea las %lld cámaras de película y cine, Live Photos, recetas y marcos — anual o pago único para siempre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquez les %lld appareils film & cinéma, Live Photos argentiques, recettes et cadres — à l’année ou achat à vie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全%lld台のフィルム＆シネマカメラ、フィルムLive Photo、カスタムレシピ、フレームを解放。年額または買い切りで永久に。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueie todas as %lld câmeras de filme e cinema, Live Photos, receitas e molduras — anual ou pague uma vez e tenha para sempre."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁全部 %lld 台胶片与电影机身、实况胶片、自制配方与画廊相框——支持按年订阅或一次买断永久拥有。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖全部 %lld 台底片與電影機身、實況底片、自訂配方與畫廊相框——支援年訂或一次買斷永久擁有。"
+          }
+        }
+      }
+    },
     "Unlock All 8 Cameras" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -47935,7 +52950,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DAUERHAFT FREISCHALTEN · %@"
+            "value" : "FÜR IMMER FREISCHALTEN · %@"
           }
         },
         "en" : {
@@ -47959,30 +52974,31 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "永久アンロック · %@"
+            "value" : "買い切りで永久に解放 · %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VITALÍCIO · %@"
+            "value" : "DESBLOQUEAR PARA SEMPRE · %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "永久解锁 · %@"
+            "value" : "一次买断永久拥有 · %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "永久解鎖 · %@"
+            "value" : "一次買斷永久擁有 · %@"
           }
         }
       }
     },
     "Unlock the Full CCD Studio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48036,6 +53052,12 @@
             "value" : "JÄHRLICH FREISCHALTEN · %@"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UNLOCK YEARLY · %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -48057,7 +53079,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PLANO ANUAL · %@"
+            "value" : "DESBLOQUEAR ANUAL · %@"
           }
         },
         "zh-Hans" : {
@@ -48179,6 +53201,7 @@
       }
     },
     "Unsharpened ProRAW & Digital Negatives" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48835,7 +53858,56 @@
       }
     },
     "Vintage 6×6 twin-lens reflex" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vintage 6×6 Zweiäugige Spiegelreflex"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vintage 6×6 twin-lens reflex"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réflex clásica de doble objetivo 6×6"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflex bi-objectif vintage 6×6"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビンテージ6×6二眼レフ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câmera clássica bi-objetiva 6×6"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复古 6×6 双反相机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復古 6×6 雙反相機"
+          }
+        }
+      }
     },
     "Vintage instant print camera" : {
       "localizations" : {
@@ -48884,6 +53956,7 @@
       }
     },
     "Vintage Share Frames & Family Sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49272,10 +54345,40 @@
     },
     "WARM" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WARM"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "WARM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CÁLIDO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CHAUD"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウォーム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QUENTE"
           }
         },
         "zh-Hans" : {
@@ -49288,6 +54391,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暖色"
+          }
+        }
+      }
+    },
+    "Warm 6×6 vintage charm with soft matte shadows and gentle corner glow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warmer 6×6-Vintage-Charme mit sanften matten Schatten und zartem Randglanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm 6×6 vintage charm with soft matte shadows and gentle corner glow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encanto vintage 6×6 cálido con sombras mate suaves y brillo en las esquinas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charme vintage 6×6 chaleureux, ombres mates douces et lueur aux coins"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "温かな6×6のレトロな魅力、やわらかなマットの影と優しい周辺の光"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charme vintage 6×6 quente com sombras foscas e brilho suave nas bordas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复古 6×6 暖调韵味，柔和哑光暗部与温柔的边缘微光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復古 6×6 暖調韻味，柔和霧面暗部與溫柔的邊緣微光"
           }
         }
       }
@@ -49740,6 +54895,7 @@
       }
     },
     "Warm skin and family-trip color" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49843,8 +54999,109 @@
         }
       }
     },
+    "Warm sunlit skin and golden-hour nostalgia for everyday trips" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warme, sonnige Hauttöne und Goldene-Stunde-Nostalgie für jeden Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm sunlit skin and golden-hour nostalgia for everyday trips"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piel cálida bajo el sol y nostalgia de hora dorada para tus viajes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peau dorée par le soleil et nostalgie d’heure dorée au quotidien"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太陽を浴びた温かな肌色、旅の夕暮れのような懐かしさ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pele iluminada pelo sol e nostalgia de hora dourada no dia a dia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "温暖透亮的阳光肤色，自带旅行黄金时刻的怀旧温度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "溫暖透亮的陽光膚色，自帶旅行黃金時刻的懷舊溫度"
+          }
+        }
+      }
+    },
     "Warm vintage emulsion balance" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warme Vintage-Emulsionsbalance"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm vintage emulsion balance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrio cálido de emulsión vintage"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équilibre d’émulsion vintage chaleureux"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "温かなビンテージ乳剤バランス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilíbrio quente de emulsão vintage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "温暖柔和的复古乳剂色彩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "溫暖柔和的復古乳劑色彩"
+          }
+        }
+      }
     },
     "WARMTH" : {
       "localizations" : {
@@ -50150,6 +55407,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "白色衣物"
+          }
+        }
+      }
+    },
+    "without the AI look." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ohne den KI-Look."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "without the AI look."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin el look artificial."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sans l’effet IA."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI加工っぽさから解放。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem cara de IA."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告别数码塑料感。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告別數碼塑膠感。"
           }
         }
       }
@@ -50677,6 +55987,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第一次拍攝"
+          }
+        }
+      }
+    },
+    "Your iPhone," : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein iPhone,"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone,"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu iPhone,"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre iPhone,"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのiPhoneを、"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu iPhone,"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 iPhone，"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 iPhone，"
           }
         }
       }

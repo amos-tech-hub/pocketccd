@@ -442,7 +442,7 @@ final class CameraController: NSObject {
         orientation: CGImagePropertyOrientation
     ) -> UIImage? {
         let source = CIImage(cvPixelBuffer: buffer).oriented(orientation)
-        guard let cgImage = ImagingColorPipeline.displayImage(source, using: captureContext) else { return nil }
+        guard let cgImage = ImagingColorPipeline.displayImage(source, using: captureContext, wideGamut: true) else { return nil }
         return UIImage(cgImage: cgImage)
     }
 
@@ -491,7 +491,7 @@ final class CameraController: NSObject {
         let canUseBayerRAW = isProRAWActive
             && !useAppleProRAW
             && !proModeEnabled
-            && resolvedFlashMode == .off
+            && !expectsFlash
             && isPhysicalBackWide
             && zoomFactor <= 1.02
         let settings: AVCapturePhotoSettings
@@ -609,6 +609,11 @@ final class CameraController: NSObject {
                    connection.isVideoRotationAngleSupported(rotationAngle) {
                     connection.videoRotationAngle = rotationAngle
                 }
+                if #available(iOS 18.0, *), photoOutput.isShutterSoundSuppressionSupported {
+                    settings.isShutterSoundSuppressionEnabled = true
+                } else if self.videoRecorder.isRecording {
+                    self.videoRecorder.suppressAudio(for: 0.25)
+                }
                 photoOutput.capturePhoto(with: settings, delegate: self)
             }
         }
@@ -708,6 +713,9 @@ final class CameraController: NSObject {
                     }
                     let when = DispatchTime.now() + delay
                     self.sessionQueue.asyncAfter(deadline: when) {
+                        if #available(iOS 18.0, *), photoOutput.isShutterSoundSuppressionSupported {
+                            setting.isShutterSoundSuppressionEnabled = true
+                        }
                         photoOutput.capturePhoto(with: setting, delegate: self)
                     }
                 }
@@ -1599,30 +1607,65 @@ final class CameraController: NSObject {
         formatMax >= target ? target : nil
     }
 
+    /// WYSIWYG RAW decode contract shared between Zero-ISP 12-bit Bayer RAW
+    /// and ProRAW so midtone/shadow brightness aligns with the live viewfinder
+    /// while keeping local Smart HDR (`localToneMapAmount`) and AI sharpening at zero.
+    struct RAWDecodeProfile: Equatable, Sendable {
+        let sharpnessAmount: Float
+        let luminanceNoiseReductionAmount: Float
+        let colorNoiseReductionAmount: Float?
+        let boostAmount: Float?
+        let boostShadowAmount: Float?
+        let localToneMapAmount: Float
+    }
+
+    nonisolated static func rawDecodeProfile(isBayerRAW: Bool) -> RAWDecodeProfile {
+        if isBayerRAW {
+            return RAWDecodeProfile(
+                sharpnessAmount: 0.0,
+                luminanceNoiseReductionAmount: 0.24,
+                colorNoiseReductionAmount: 0.85,
+                boostAmount: 0.58,
+                boostShadowAmount: 0.28,
+                localToneMapAmount: 0.0
+            )
+        }
+        return RAWDecodeProfile(
+            sharpnessAmount: 0.14,
+            luminanceNoiseReductionAmount: 0.06,
+            colorNoiseReductionAmount: nil,
+            boostAmount: nil,
+            boostShadowAmount: nil,
+            localToneMapAmount: 0.55
+        )
+    }
+
     /// Decodes Apple ProRAW or Zero-ISP 12-bit Bayer RAW DNG directly into
     /// 16-bit extended-linear RGBAh so highlight headroom (>1.0) and smooth
     /// shadow gradations flow losslessly into `CCDLook.render()` without Apple
     /// Deep Fusion oversharpening.
     nonisolated private static func decodedProRAW(from data: Data, isBayerRAW: Bool = false) -> UIImage? {
         guard let rawFilter = CIRAWFilter(imageData: data, identifierHint: nil) else { return nil }
-        if isBayerRAW {
-            rawFilter.sharpnessAmount = 0.0
-            rawFilter.luminanceNoiseReductionAmount = 0.16
-            rawFilter.colorNoiseReductionAmount = 0.48
-            rawFilter.boostAmount = 0.25
-            rawFilter.boostShadowAmount = 0.12
-            rawFilter.localToneMapAmount = 0.0
-        } else {
-            rawFilter.sharpnessAmount = 0.18
-            rawFilter.luminanceNoiseReductionAmount = 0.06
-            rawFilter.localToneMapAmount = 0.75
+        let profile = rawDecodeProfile(isBayerRAW: isBayerRAW)
+        rawFilter.sharpnessAmount = profile.sharpnessAmount
+        rawFilter.luminanceNoiseReductionAmount = profile.luminanceNoiseReductionAmount
+        if let colorNR = profile.colorNoiseReductionAmount {
+            rawFilter.colorNoiseReductionAmount = colorNR
         }
+        if let boost = profile.boostAmount {
+            rawFilter.boostAmount = boost
+        }
+        if let boostShadow = profile.boostShadowAmount {
+            rawFilter.boostShadowAmount = boostShadow
+        }
+        rawFilter.localToneMapAmount = profile.localToneMapAmount
+        let constrained = DeviceMemoryTier.isConstrainedMemory
         guard let output = rawFilter.outputImage,
               let cg = captureContext.createCGImage(
                   output,
                   from: output.extent,
-                  format: .RGBAh,
-                  colorSpace: ImagingColorPipeline.working
+                  format: constrained ? .RGBA8 : .RGBAh,
+                  colorSpace: constrained ? ImagingColorPipeline.displayP3 : ImagingColorPipeline.working
               ) else {
             return nil
         }
@@ -1631,6 +1674,41 @@ final class CameraController: NSObject {
 
     func cancelPendingVideoStart() {
         videoStartCancelled = true
+    }
+
+    /// Enables hardware cinema video stabilization (`cinematicExtendedEnhanced` → `cinematicExtended` → `cinematic`)
+    /// during VIDEO mode and turns it off in PHOTO mode so still framing stays zero-latency and uncropped.
+    func setVideoStabilization(enabled: Bool) {
+        sessionQueue.async { [session, videoOutput, movieOutput] in
+            guard let deviceInput = session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first(where: { $0.device.hasMediaType(.video) }) else {
+                return
+            }
+            let mode: AVCaptureVideoStabilizationMode = enabled
+                ? Self.bestVideoStabilizationMode(for: deviceInput.device)
+                : .off
+            for connection in [videoOutput.connection(with: .video), movieOutput.connection(with: .video)].compactMap({ $0 }) {
+                if connection.isVideoStabilizationSupported {
+                    connection.preferredVideoStabilizationMode = mode
+                }
+            }
+        }
+    }
+
+    nonisolated private static func bestVideoStabilizationMode(for device: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
+        let format = device.activeFormat
+        if #available(iOS 18.0, *), format.isVideoStabilizationModeSupported(.cinematicExtendedEnhanced) {
+            return .cinematicExtendedEnhanced
+        }
+        if format.isVideoStabilizationModeSupported(.cinematicExtended) {
+            return .cinematicExtended
+        }
+        if format.isVideoStabilizationModeSupported(.cinematic) {
+            return .cinematic
+        }
+        if format.isVideoStabilizationModeSupported(.standard) {
+            return .standard
+        }
+        return .auto
     }
 
     func startCCDVideoRecording(

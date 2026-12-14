@@ -854,7 +854,7 @@ struct RecordedVideoReviewSheet: View {
                         HStack {
                             Text(quality == .cinema24
                                  ? "AUREL 35MM · \(look.badgeCode) · \(quality.label)"
-                                 : "CCD REC · \(look.badgeCode) · \(quality.label)")
+                                 : "CINE REC · \(look.badgeCode) · \(quality.label)")
                                 .pocketFont(9, weight: .bold, design: .monospaced)
                                 .tracking(1.2)
                                 .foregroundStyle(CameraTheme.accent)

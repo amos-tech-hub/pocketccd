@@ -232,9 +232,9 @@ struct ShootDirectFlashIntent: AppIntent {
 }
 
 struct RecordCCDVideoIntent: AppIntent {
-    static let title: LocalizedStringResource = "Record CCD Video"
+    static let title: LocalizedStringResource = "Record 24P Cinema"
     static let description = IntentDescription(
-        "Open Aurel straight into live 1080P / 480P retro video mode."
+        "Open Aurel straight into live 24fps 35mm cinema video mode."
     )
     static let openAppWhenRun: Bool = true
 
@@ -271,10 +271,10 @@ struct PocketCCDShortcutsProvider: AppShortcutsProvider {
         AppShortcut(
             intent: RecordCCDVideoIntent(),
             phrases: [
-                "Record CCD video in \(.applicationName)",
-                "Shoot retro video in \(.applicationName)",
+                "Record cinema video in \(.applicationName)",
+                "Shoot 35mm video in \(.applicationName)",
             ],
-            shortTitle: "CCD Video",
+            shortTitle: "24P Cinema",
             systemImageName: "video.fill"
         )
     }

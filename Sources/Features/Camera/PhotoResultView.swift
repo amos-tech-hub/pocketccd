@@ -51,6 +51,7 @@ struct PhotoResultView: View {
     /// lost for good, so it asks first.
     @State private var clipSaved = false
     @State private var confirmUnsavedClip = false
+    @State private var printRevealed = false
 
     init(
         result: CaptureResult,
@@ -117,6 +118,13 @@ struct PhotoResultView: View {
                             .stroke(Color.white.opacity(0.12), lineWidth: 1)
                     }
                     .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
+                    .opacity(printRevealed ? 1 : 0.12)
+                    .scaleEffect(printRevealed ? 1.0 : 0.985)
+                    .onAppear {
+                        withAnimation(.easeOut(duration: 0.42)) {
+                            printRevealed = true
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 16)
@@ -634,8 +642,8 @@ struct PhotoResultView: View {
                 image = stampedForSharing(image, camera: result.camera, date: result.createdAt)
             }
             if shareBorderEnabled && !result.hasBakedFrame {
-                let rawStyle = UserDefaults.standard.string(forKey: "shareFrameStyle") ?? ShareFrameStyle.gallery.rawValue
-                let preferred = ShareFrameStyle(rawValue: rawStyle) ?? .gallery
+                let rawStyle = UserDefaults.standard.string(forKey: "shareFrameStyle") ?? ShareFrameStyle.none.rawValue
+                let preferred = ShareFrameStyle(rawValue: rawStyle) ?? .none
                 let style: ShareFrameStyle = result.camera == .instant ? .polaroid : preferred
                 image = StylizedFrameRenderer.render(
                     image,

@@ -1,0 +1,97 @@
+{
+  "locale": "zh-Hans",
+  "canvases": {
+    "header": [
+      3840,
+      1646
+    ],
+    "search": [
+      1920,
+      1280
+    ],
+    "iphone": [
+      1206,
+      2622
+    ],
+    "duo-outer": [
+      1398,
+      2034
+    ],
+    "duo-inner": [
+      2853,
+      2007
+    ],
+    "ipad": [
+      2064,
+      2752
+    ]
+  },
+  "assets": [
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/01-camera-sunlit.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "50b794b9c3eeed6d551ddbe2ee7a9d8afa82153d39682d67d70dbfaf58484907",
+      "title": "按下快门就是 35mm 胶片",
+      "subtitle": "通透肤色、自然光影，告别数码锐化",
+      "visual": "1.3.0 极简纯黑取景器：G200 磁吸滚轮居中 + 右下角机身 + 巴黎咖啡馆实拍"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/02-cameras.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "848605714748dcc738b2635f4694c113943e092d1ae33194054dc07c97052eb7",
+      "title": "22 台经典胶片与电影机身",
+      "subtitle": "35mm 负片、日光电影、黑白与拍立得",
+      "visual": "1.3.0 棚拍微光 22 台纯机身展柜，王牌机身置顶，无价格"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/03-onboarding.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "9683fcfd50633bebed8f6cdf353735d7816e56390d8df9bd1032ec21bc4f80ba",
+      "title": "同一瞬间，三种电影氛围",
+      "subtitle": "拨动胶片滚轮，实时切换影调",
+      "visual": "1.3.0 阳光 3 卡交互胶片对比（S9 / G200 / M1）"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/04-camera-cinema.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "2c7a6755baca5a7680695d30ef6e41d435cd2f721a06e0e5465381e33971d9f0",
+      "title": "实况胶片与 24 帧电影",
+      "subtitle": "一键拍动态有声胶片与防抖短片",
+      "visual": "1.3.0 极简取景器展示通透 Display P3 室内光影实拍"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/05-camera-night.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "33977e827ab3f395f2b00bc43eb7c639006712c842ad914f2024b53a6b86850c",
+      "title": "细腻暗光与奶油高光",
+      "subtitle": "清冷暗部层次与温暖胶片光晕",
+      "visual": "1.3.0 极简取景器展示青调暗部与暖光实拍"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/zh-Hans/06-roll-real.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "904bc16fafe4705ad025fa9ab682e84480b309f64e7c001130d515d0ce437c10",
+      "title": "100% 本地，零账号追踪",
+      "subtitle": "5 台永久免费，照片全部留在手机",
+      "visual": "极简暗房相册展示 9 张真实胶片实拍"
+    }
+  ]
+}

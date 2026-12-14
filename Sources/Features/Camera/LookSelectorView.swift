@@ -15,16 +15,16 @@ enum VisibleCameraStore {
     }
 
     static let flagshipOrder: [CCDLook] = [
-        // 8 Iconic Bodies first
-        .fujiNeg, .street, .kodakGold, .medium, .leica, .pocket4, .filmLook, .seagull,
-        // CCD classics (with free A70 & IX8 right up front)
-        .amber, .party, .chrome, .night, .compact, .glow,
-        // Film & B&W
+        // 8 Flagship Film, Cinema & Iconic Bodies first (G200 leads)
+        .kodakGold, .filmLook, .fujiNeg, .leica, .medium, .street, .pocket4, .seagull,
+        // 35mm Film & B&W
         .negative, .fujiReala, .nostalgic, .mono,
+        // Cinema & Instant
+        .cinema, .instant,
         // Portrait & Studio
         .portrait, .kodak645,
-        // Cinema & Instant
-        .cinema, .instant
+        // Heritage Retro Digital (secondary)
+        .amber, .party, .chrome, .night, .compact, .glow
     ]
 
     static func visibleLooks(defaults: UserDefaults = .standard) -> [CCDLook] {
@@ -55,7 +55,7 @@ struct LookSelector: View {
     }
 
     private var sections: [(category: CCDLook.Category, looks: [CCDLook])] {
-        let categories: [CCDLook.Category] = [.iconic, .ccd, .film, .studio, .cinema, .instant]
+        let categories: [CCDLook.Category] = [.iconic, .film, .cinema, .studio, .instant, .ccd]
         let filtered = (!isManaging && selectedCategory != nil) ? [selectedCategory!] : categories
         return filtered.compactMap { category in
             let allInCategory = VisibleCameraStore.flagshipOrder.filter { $0.category == category }
@@ -392,7 +392,7 @@ struct LookSelector: View {
             VStack(spacing: compact ? 6 : 10) {
                 HStack(alignment: .top) {
                     Text(look.badgeCode)
-                        .pocketHUDFont(compact ? 10.5 : 11.5, weight: .bold, design: .monospaced)
+                        .pocketHUDFont(compact ? 10 : 11, weight: .bold, design: .monospaced)
                         .tracking(0.6)
                         .foregroundStyle(isSelected && !isManaging ? CameraTheme.accent : CameraTheme.muted)
                         .padding(.top, 1)
@@ -403,7 +403,7 @@ struct LookSelector: View {
                         ZStack {
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .fill(isVisible ? CameraTheme.accent : Color.white.opacity(0.08))
-                                .frame(width: 20, height: 20)
+                                .frame(width: 19, height: 19)
                                 .overlay {
                                     if !isVisible {
                                         RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -412,29 +412,29 @@ struct LookSelector: View {
                                 }
                             if isVisible {
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.black)
                             }
                         }
                     } else if isSelected {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            Circle()
                                 .fill(CameraTheme.accent)
-                                .frame(width: 20, height: 20)
+                                .frame(width: 19, height: 19)
                             Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.black)
                         }
                     } else if isLocked {
                         let remaining = PurchaseStore.shared.remainingFreeSaves(for: look)
-                        Text(remaining > 0 ? "\(remaining) FREE" : "PRO")
+                        Text(remaining > 0 ? "\(remaining)" : "PRO")
                             .pocketHUDFont(6.5, weight: .bold, design: .monospaced)
                             .tracking(0.4)
                             .foregroundStyle(remaining > 0 ? Color.black : CameraTheme.accent)
                             .padding(.horizontal, 5)
                             .frame(height: 15)
                             .background(
-                                remaining > 0 ? CameraTheme.accent : Color.black.opacity(0.72),
+                                remaining > 0 ? CameraTheme.accent : Color.black.opacity(0.75),
                                 in: Capsule()
                             )
                             .overlay {
@@ -444,23 +444,22 @@ struct LookSelector: View {
                             }
                     }
                 }
-                .frame(height: 20)
+                .frame(height: 19)
 
+                // Pure studio-lit Camera Body centerpiece
                 ZStack {
-                    // Subtle warm studio spotlight behind each transparent camera body
-                    // so obsidian & silver hardware gleams inside its glass showcase.
                     RadialGradient(
                         colors: [
-                            (isSelected && !isManaging ? CameraTheme.accent : Color.white).opacity(isSelected && !isManaging ? 0.22 : 0.10),
+                            (isSelected && !isManaging ? CameraTheme.accent : Color.white).opacity(isSelected && !isManaging ? 0.24 : 0.10),
                             Color.clear,
                         ],
                         center: .center,
                         startRadius: 2,
-                        endRadius: compact ? 28 : 38
+                        endRadius: compact ? 28 : 42
                     )
                     CameraBodyThumbnail(look: look)
                         .frame(maxWidth: .infinity)
-                        .frame(height: compact ? 38 : 48)
+                        .frame(height: compact ? 42 : 54)
                 }
                 .opacity(isManaging && !isVisible ? 0.35 : 1.0)
 
@@ -474,35 +473,29 @@ struct LookSelector: View {
                         )
                     if !compact {
                         Text(look.sceneHint)
-                            .pocketFont(9.5, weight: .medium)
+                            .pocketFont(9, weight: .medium)
                             .foregroundStyle(CameraTheme.muted.opacity(0.85))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
                 }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 10)
+            .padding(.vertical, compact ? 8 : 11)
             .frame(maxWidth: .infinity)
-            .background(
-                .ultraThinMaterial,
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
-            .background(
-                CameraTheme.cameraWell.opacity(isSelected && !isManaging ? 0.45 : 0.28),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
+            .background(CameraTheme.cameraWell.opacity(isSelected && !isManaging ? 0.72 : 0.48))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(
                         !isManaging && isSelected ? AnyShapeStyle(CameraTheme.emberGradient) : AnyShapeStyle(CameraTheme.glassBorder),
-                        lineWidth: !isManaging && isSelected ? 1.6 : 0.85
+                        lineWidth: !isManaging && isSelected ? 1.6 : 0.75
                     )
             }
             .shadow(
-                color: !isManaging && isSelected ? CameraTheme.accent.opacity(0.24) : Color.black.opacity(0.18),
+                color: !isManaging && isSelected ? CameraTheme.accent.opacity(0.28) : Color.black.opacity(0.24),
                 radius: !isManaging && isSelected ? 12 : 6,
                 y: 4
             )
@@ -958,4 +951,5 @@ private struct CompactCameraBodyGraphic: View {
         }
     }
 }
+
 

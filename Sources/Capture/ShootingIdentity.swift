@@ -13,7 +13,7 @@ enum ShootingIdentity {
     static let flashKey = "pocketCCD.identity.flash"
     static let lensKey = "pocketCCD.identity.lens"
 
-    static let defaultLook = CCDLook.amber
+    static let defaultLook = CCDLook.kodakGold
     static let defaultFlash = AVCaptureDevice.FlashMode.auto
     static let defaultLens = CameraLens.wide
 

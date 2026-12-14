@@ -1,0 +1,76 @@
+{
+  "approved": true,
+  "locale": "zh-Hans",
+  "app": {
+    "name": "Aurel",
+    "icon": "Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+  },
+  "brand": {
+    "bg_top": "#F7F4EE",
+    "bg_bottom": "#ECE6DC",
+    "ink": "#111114",
+    "sub": "#55524C",
+    "accent": "#D85A26"
+  },
+  "creative": {
+    "header": {
+      "headline": "按下快门，就是 35mm",
+      "subtitle": "22 台经典胶片与电影机身 · Display P3 直出",
+      "pill": "DISPLAY P3 · 24帧电影 · 实况胶片",
+      "left": "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+      "right": "store/captures-1_3_0/iphone/02-cameras.png",
+      "visual": "新版 C2 银铬图标居中安全区，左右斜放 G200 阳光取景器与 22 台机身展柜"
+    },
+    "search": {
+      "title": "Aurel",
+      "subtitle": "35mm 胶片、24帧电影与经典机身",
+      "pill": "5 台永久免费 · 零账号隐私",
+      "shots": [
+        "store/captures-1_3_0/iphone/03-onboarding.png",
+        "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+        "store/captures-1_3_0/iphone/02-cameras.png"
+      ],
+      "visual": "C2 图标与三台设备扇形展示新引导页、G200 取景器与 22 台机身展柜"
+    }
+  },
+  "screens": {
+    "iphone": [
+      {
+        "title": "按下快门就是 35mm 胶片",
+        "subtitle": "通透肤色、自然光影，告别数码锐化",
+        "visual": "1.3.0 极简纯黑取景器：G200 磁吸滚轮居中 + 右下角机身 + 巴黎咖啡馆实拍",
+        "raw": "store/captures-1_3_0/iphone/01-camera-sunlit.png"
+      },
+      {
+        "title": "22 台经典胶片与电影机身",
+        "subtitle": "35mm 负片、日光电影、黑白与拍立得",
+        "visual": "1.3.0 棚拍微光 22 台纯机身展柜，王牌机身置顶，无价格",
+        "raw": "store/captures-1_3_0/iphone/02-cameras.png"
+      },
+      {
+        "title": "同一瞬间，三种电影氛围",
+        "subtitle": "拨动胶片滚轮，实时切换影调",
+        "visual": "1.3.0 阳光 3 卡交互胶片对比（S9 / G200 / M1）",
+        "raw": "store/captures-1_3_0/iphone/03-onboarding.png"
+      },
+      {
+        "title": "实况胶片与 24 帧电影",
+        "subtitle": "一键拍动态有声胶片与防抖短片",
+        "visual": "1.3.0 极简取景器展示通透 Display P3 室内光影实拍",
+        "raw": "store/captures-1_3_0/iphone/04-camera-cinema.png"
+      },
+      {
+        "title": "细腻暗光与奶油高光",
+        "subtitle": "清冷暗部层次与温暖胶片光晕",
+        "visual": "1.3.0 极简取景器展示青调暗部与暖光实拍",
+        "raw": "store/captures-1_3_0/iphone/05-camera-night.png"
+      },
+      {
+        "title": "100% 本地，零账号追踪",
+        "subtitle": "5 台永久免费，照片全部留在手机",
+        "visual": "极简暗房相册展示 9 张真实胶片实拍",
+        "raw": "store/captures/iphone/04-roll-real.png"
+      }
+    ]
+  }
+}
