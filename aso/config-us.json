@@ -1,0 +1,29 @@
+{
+  "app": {
+    "id": "6834433326",
+    "storefronts": ["us"]
+  },
+  "metadata": {
+    "title": "Aurel: 35mm Analog Film Camera",
+    "subtitle": "RAW, Live Photos & 24fps Cine",
+    "keywords": "grain,recipes,simulation,halation,ccd,digicam,y2k,vintage,retro,disposable,instant,manual,cinema,cam"
+  },
+  "keywords": [
+    {"kw": "35mm film", "group": "core"},
+    {"kw": "35mm camera", "group": "core"},
+    {"kw": "analog film", "group": "core"},
+    {"kw": "analog camera", "group": "core"},
+    {"kw": "film camera", "group": "core"},
+    {"kw": "raw film", "group": "core"},
+    {"kw": "raw camera", "group": "core"},
+    {"kw": "live photo film", "group": "feature"},
+    {"kw": "24fps camera", "group": "feature"},
+    {"kw": "film grain", "group": "feature"},
+    {"kw": "film simulation", "group": "feature"},
+    {"kw": "film recipes", "group": "feature"},
+    {"kw": "halation", "group": "feature"},
+    {"kw": "ccd camera", "group": "heritage"},
+    {"kw": "film ccd", "group": "heritage"},
+    {"kw": "digicam", "group": "heritage"}
+  ]
+}

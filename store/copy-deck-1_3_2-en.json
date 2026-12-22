@@ -1,0 +1,76 @@
+{
+  "approved": true,
+  "locale": "en",
+  "app": {
+    "name": "Aurel",
+    "icon": "Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+  },
+  "brand": {
+    "bg_top": "#F7F4EE",
+    "bg_bottom": "#ECE6DC",
+    "ink": "#111114",
+    "sub": "#55524C",
+    "accent": "#D85A26"
+  },
+  "creative": {
+    "header": {
+      "headline": "No more AI look.",
+      "subtitle": "22 iconic 35mm film & cinema cameras on iPhone",
+      "pill": "5 FREE FOREVER · DISPLAY P3 · LIVE",
+      "left": "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+      "right": "store/captures-1_3_2/iphone/02-cameras.png",
+      "visual": "Brushed-silver icon and Aurel wordmark in safe area, flanked by G200 sunlit viewfinder and v1.3.2 scene-filter camera cabinet"
+    },
+    "search": {
+      "title": "Aurel",
+      "subtitle": "35mm film, 24fps cinema & classic cameras",
+      "pill": "5 FREE FOREVER · NO ACCOUNT",
+      "shots": [
+        "store/captures-1_3_2/iphone/03-three-films.png",
+        "store/captures-1_3_0/iphone/01-camera-sunlit.png",
+        "store/captures-1_3_2/iphone/02-cameras.png"
+      ],
+      "visual": "C2 icon, title, subtitle, and 3-device fan showing 4-film real comparison, G200 sunlit viewfinder, and v1.3.2 scene-filter camera cabinet"
+    }
+  },
+  "screens": {
+    "iphone": [
+      {
+        "title": "No more AI look",
+        "subtitle": "Real 35mm film straight from iPhone",
+        "visual": "Minimalist dark viewfinder on G200 with sunlit Paris cafe portrait",
+        "raw": "store/captures-1_3_0/iphone/01-camera-sunlit.png"
+      },
+      {
+        "title": "Pick by light, fast",
+        "subtitle": "22 film & cinema bodies · scene filter",
+        "visual": "v1.3.2 camera cabinet with Sunny, Snow/Overcast, Portrait, and Night scene quick-filter chips",
+        "raw": "store/captures-1_3_2/iphone/02-cameras.png"
+      },
+      {
+        "title": "Same light, 3 films",
+        "subtitle": "G200 · T3 · GR3 straight from shutter",
+        "visual": "Real iPhone 16 Plus unedited 3-body comparison (G200, T3, GR3) on sunlit hammered tea glass",
+        "raw": "store/captures-1_3_2/iphone/03-three-films.png"
+      },
+      {
+        "title": "Live film & 24P cine",
+        "subtitle": "Living moments with sound, stabilized",
+        "visual": "Minimalist dark viewfinder with warm rainy-night friends cinema render",
+        "raw": "store/captures-1_3_0/iphone/04-camera-cinema.png"
+      },
+      {
+        "title": "Creamy night light",
+        "subtitle": "Warm halation & rich shadow detail",
+        "visual": "Viewfinder showcasing warm candlelit bistro night render",
+        "raw": "store/captures-1_3_0/iphone/05-camera-night.png"
+      },
+      {
+        "title": "5 free forever",
+        "subtitle": "Full resolution · private · no account",
+        "visual": "Clean darkroom Roll gallery showing 9 real film frames, zero account or cloud",
+        "raw": "store/captures/iphone/04-roll-real.png"
+      }
+    ]
+  }
+}

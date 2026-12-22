@@ -1,4 +1,16 @@
+# Aurel store metadata
+
+| Current local release | Source |
+| --- | --- |
+| 1.2.1 (4), eight locales | [Release notes and submission context](ASC_1_2_1.md) |
+| Product identity and capture features | [Implementation status](../../docs/IMPLEMENTATION_STATUS.md) |
+| Purchase and review answers | [Review reference](APP_REVIEW_AND_PRIVACY.md) |
+
+## Archived submission material
+
 # Pocket CCD · App Store Connect Metadata
+
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
 
 Prepared: 2026-11-16 (Asia/Shanghai)  
 Version: 1.0.1 (build 3)  

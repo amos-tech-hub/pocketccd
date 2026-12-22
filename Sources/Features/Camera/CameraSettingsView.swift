@@ -352,6 +352,8 @@ struct CameraSettingsView: View {
                             .buttonStyle(.plain)
                         }
                         SettingsDivider()
+                        NavigationLink { StorageSettingsView() } label: { SettingsLinkRow("Storage", symbol: "internaldrive") }
+                        SettingsDivider()
                         NavigationLink { PocketCameraGuideView() } label: { SettingsLinkRow("Camera Guide", symbol: "book.closed") }
                         SettingsDivider()
                         NavigationLink { PocketPrivacyView() } label: { SettingsLinkRow("Privacy", symbol: "hand.raised") }
@@ -549,6 +551,256 @@ private struct SettingsLinkRow: View {
 
 private struct SettingsDivider: View {
     var body: some View { Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1) }
+}
+
+struct StorageSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var rollStore = RollStore.shared
+    @State private var totalBytes: Int64 = 0
+    @State private var photoCount = 0
+    @State private var tempVideoCount = 0
+    @State private var rawCount = 0
+    @State private var rawBytes: Int64 = 0
+    @State private var confirmDeleteRAW = false
+    @State private var confirmClearAlbum = false
+
+    private var formattedTotal: String {
+        guard totalBytes > 0 else { return "0 KB" }
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useKB, .useMB, .useGB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: totalBytes)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                storageSection(title: "Overview") {
+                    storageMetricRow(
+                        title: "Used space",
+                        symbol: "internaldrive",
+                        value: formattedTotal,
+                        accentValue: true
+                    )
+                    SettingsDivider()
+                    storageMetricRow(
+                        title: "Photos",
+                        symbol: "photo",
+                        value: String(localized: "\(photoCount) photos")
+                    )
+                    SettingsDivider()
+                    storageMetricRow(
+                        title: "Videos & cache",
+                        symbol: "video",
+                        value: "\(tempVideoCount)"
+                    )
+                    SettingsDivider()
+                    storageMetricRow(
+                        title: "RAW files",
+                        symbol: "camera.aperture",
+                        value: String(localized: "\(rawCount) RAW files")
+                    )
+                }
+
+                storageSection(title: "Cleanup") {
+                    Button {
+                        guard rawCount > 0 else { return }
+                        confirmDeleteRAW = true
+                    } label: {
+                        storageActionRow(
+                            title: "Delete all RAW files",
+                            detail: "Only deletes RAW files. Exported photos are not affected.",
+                            enabled: rawCount > 0
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(rawCount == 0)
+
+                    SettingsDivider()
+
+                    Button {
+                        guard totalBytes > 0 || photoCount > 0 || rawCount > 0 || tempVideoCount > 0 else { return }
+                        confirmClearAlbum = true
+                    } label: {
+                        storageActionRow(
+                            title: "Clear Aurel album",
+                            detail: "Deletes all photos and RAW files inside Aurel. Photos saved to the system Photos app will not be deleted.",
+                            enabled: totalBytes > 0 || photoCount > 0 || rawCount > 0 || tempVideoCount > 0
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(totalBytes == 0 && photoCount == 0 && rawCount == 0 && tempVideoCount == 0)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(CameraTheme.background)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top) {
+            ZStack {
+                Text("Storage")
+                    .pocketFont(16, weight: .semibold)
+                    .foregroundStyle(CameraTheme.ink)
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(CameraTheme.ink)
+                            .frame(width: 38, height: 38)
+                            .background(Color.white.opacity(0.10), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back")
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(CameraTheme.background)
+        }
+        .pocketSwipeBack()
+        .task { await refreshStats() }
+        .confirmationDialog(
+            "Delete all RAW files?",
+            isPresented: $confirmDeleteRAW,
+            titleVisibility: .visible
+        ) {
+            Button("Delete all RAW files", role: .destructive) {
+                Task {
+                    await OriginalFrameArchive.shared.removeAll()
+                    await refreshStats()
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Only deletes RAW files. Exported photos are not affected.")
+        }
+        .confirmationDialog(
+            "Clear Aurel album?",
+            isPresented: $confirmClearAlbum,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Aurel album", role: .destructive) {
+                Task {
+                    rollStore.clearAllPhotos()
+                    await OriginalFrameArchive.shared.removeAll()
+                    Self.clearTemporaryMediaCache()
+                    await refreshStats()
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Deletes all photos and RAW files inside Aurel. Photos saved to the system Photos app will not be deleted.")
+        }
+    }
+
+    private func storageSection<Content: View>(
+        title: LocalizedStringKey,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .pocketFont(12.5, weight: .medium)
+                .foregroundStyle(CameraTheme.muted)
+                .padding(.horizontal, 6)
+            VStack(spacing: 0) {
+                content()
+            }
+            .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+            }
+        }
+    }
+
+    private func storageMetricRow(
+        title: LocalizedStringKey,
+        symbol: String,
+        value: String,
+        accentValue: Bool = false
+    ) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundStyle(CameraTheme.muted)
+                .frame(width: 24, alignment: .center)
+            Text(title)
+                .pocketFont(15, weight: .medium)
+                .foregroundStyle(CameraTheme.ink)
+            Spacer(minLength: 12)
+            Text(value)
+                .pocketHUDFont(15, weight: .semibold, design: .rounded)
+                .foregroundStyle(accentValue ? CameraTheme.accent : CameraTheme.ink)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 54)
+    }
+
+    private func storageActionRow(
+        title: LocalizedStringKey,
+        detail: LocalizedStringKey,
+        enabled: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .pocketFont(15, weight: .semibold)
+                .foregroundStyle(enabled ? Color(red: 0.96, green: 0.34, blue: 0.28) : Color(red: 0.96, green: 0.34, blue: 0.28).opacity(0.42))
+            Text(detail)
+                .pocketFont(12.5)
+                .foregroundStyle(CameraTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 15)
+        .contentShape(Rectangle())
+    }
+
+    private func refreshStats() async {
+        let rollUsage = rollStore.storageUsage()
+        let rawStats = await OriginalFrameArchive.shared.stats()
+        let tempStats = Self.temporaryMediaStats()
+        photoCount = rollUsage.photoCount
+        rawCount = rawStats.captures
+        rawBytes = rawStats.bytes
+        tempVideoCount = tempStats.count
+        totalBytes = rollUsage.bytes + rawStats.bytes + tempStats.bytes
+    }
+
+    private static func temporaryMediaStats() -> (count: Int, bytes: Int64) {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        var count = 0
+        var bytes: Int64 = 0
+
+        if let items = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.fileSizeKey]) {
+            for url in items where url.lastPathComponent.hasPrefix("Aurel-REC-") || url.pathExtension.lowercased() == "mov" || url.pathExtension.lowercased() == "mp4" {
+                count += 1
+                bytes += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        let shareDir = tmp.appendingPathComponent("AurelShare", isDirectory: true)
+        if let shares = try? fm.contentsOfDirectory(at: shareDir, includingPropertiesForKeys: [.fileSizeKey]) {
+            for url in shares {
+                bytes += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        return (count, bytes)
+    }
+
+    private static func clearTemporaryMediaCache() {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        if let items = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) {
+            for url in items where url.lastPathComponent.hasPrefix("Aurel-REC-") || url.pathExtension.lowercased() == "mov" || url.pathExtension.lowercased() == "mp4" {
+                try? fm.removeItem(at: url)
+            }
+        }
+        try? fm.removeItem(at: tmp.appendingPathComponent("AurelShare", isDirectory: true))
+    }
 }
 
 private struct ManualCameraControlsView: View {

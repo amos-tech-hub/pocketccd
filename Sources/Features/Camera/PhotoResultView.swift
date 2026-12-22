@@ -52,6 +52,8 @@ struct PhotoResultView: View {
     @State private var clipSaved = false
     @State private var confirmUnsavedClip = false
     @State private var printRevealed = false
+    @State private var isComparingOriginal = false
+    @State private var hasComparedOnce = false
 
     init(
         result: CaptureResult,
@@ -107,7 +109,48 @@ struct PhotoResultView: View {
                                     .scaledToFill()
                             }
                         } else {
-                            ZoomableImage(image: previewImage, onSwipeDownDismiss: { dismiss() })
+                            let displayed = (isComparingOriginal ? selectedFrame.originalImage : nil) ?? previewImage
+                            ZoomableImage(
+                                image: displayed,
+                                onSwipeDownDismiss: { dismiss() },
+                                onComparePressChanged: selectedFrame.originalImage == nil ? nil : { pressing in
+                                    if pressing != isComparingOriginal {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
+                                        isComparingOriginal = pressing
+                                        if pressing { hasComparedOnce = true }
+                                    }
+                                }
+                            )
+                            .overlay(alignment: .bottomLeading) {
+                                if selectedFrame.originalImage != nil {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: isComparingOriginal ? "eye.fill" : "hand.tap")
+                                            .font(.system(size: 10, weight: .semibold))
+                                        Text(isComparingOriginal ? "ORIGINAL" : "HOLD TO COMPARE")
+                                            .pocketFont(9.5, weight: .bold, design: .monospaced)
+                                            .tracking(1.1)
+                                    }
+                                    .foregroundStyle(isComparingOriginal ? Color.black : Color.white.opacity(0.92))
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        isComparingOriginal
+                                            ? AnyShapeStyle(CameraTheme.accent)
+                                            : AnyShapeStyle(.ultraThinMaterial),
+                                        in: Capsule()
+                                    )
+                                    .overlay {
+                                        Capsule().stroke(
+                                            isComparingOriginal ? Color.clear : Color.white.opacity(0.18),
+                                            lineWidth: 0.75
+                                        )
+                                    }
+                                    .opacity(isComparingOriginal ? 1 : (hasComparedOnce ? 0.52 : 0.92))
+                                    .padding(14)
+                                    .allowsHitTesting(false)
+                                    .animation(.easeOut(duration: 0.16), value: isComparingOriginal)
+                                }
+                            }
                         }
                     }
                     .aspectRatio(previewAspect, contentMode: .fit)
@@ -623,10 +666,11 @@ struct PhotoResultView: View {
             date: result.createdAt
         )
         let exported = ImagingColorPipeline.exportImage(card) ?? card
+        let shareAsset: Any = ShareFileExporter.writeJPEG(exported, camera: result.camera, date: result.createdAt, suffix: "Recipe") ?? exported
         if let url = CustomRecipeStore.shareURL(for: recipe) {
-            shareItems = [exported, url]
+            shareItems = [shareAsset, url]
         } else {
-            shareItems = [exported]
+            shareItems = [shareAsset]
         }
         TelemetryService.send("recipeCardSharedFromResult", parameters: ["camera": result.camera.shortName])
         showShareSheet = true
@@ -654,7 +698,8 @@ struct PhotoResultView: View {
                     opticalReadout: selectedFrame.metadata?.opticalReadout
                 )
             }
-            item = ImagingColorPipeline.exportImage(image) ?? image
+            let exported = ImagingColorPipeline.exportImage(image) ?? image
+            item = ShareFileExporter.writeJPEG(exported, camera: result.camera, date: result.createdAt) ?? exported
         }
         shareItems = [item]
         showShareSheet = true

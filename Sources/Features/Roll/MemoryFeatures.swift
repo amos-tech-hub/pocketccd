@@ -191,6 +191,36 @@ final class RollStore {
 
     var isFull: Bool { entries.count >= capacity }
 
+    /// Total photos stored across the active roll and archived rolls, plus on-disk bytes.
+    func storageUsage() -> (photoCount: Int, bytes: Int64) {
+        let count = entries.count + archives.reduce(0) { $0 + $1.entries.count }
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        let bytes = files.reduce(Int64(0)) { total, url in
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            return total + Int64(size)
+        }
+        return (count, bytes)
+    }
+
+    /// Removes all photos and archived rolls stored inside Aurel without touching iOS Photos.
+    func clearAllPhotos() {
+        let fm = FileManager.default
+        let allEntries = entries + archives.flatMap(\.entries)
+        for entry in allEntries {
+            try? fm.removeItem(at: directory.appendingPathComponent(entry.fileName))
+            try? fm.removeItem(at: thumbnailURL(for: entry))
+        }
+        entries = []
+        archives = []
+        currentTitle = ""
+        currentNote = ""
+        defaults.removeObject(forKey: "pocketCCD.roll.title")
+        defaults.removeObject(forKey: "pocketCCD.roll.note")
+        _ = persist()
+        _ = persistArchives()
+    }
+
     /// True when the last `add()` refused a frame because the volume was
     /// critically full. The camera screen turns this into a different message
     /// than "the roll is full".
@@ -216,8 +246,8 @@ final class RollStore {
         let id = UUID()
         let fileName = "\(id.uuidString).jpg"
         let destination = directory.appendingPathComponent(fileName)
-        let written = await Task.detached(priority: .utility) { [image] in
-            guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94) else { return false }
+        let written = await Task.detached(priority: .utility) { [image, metadata] in
+            guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94, metadata: metadata) else { return false }
             do {
                 try data.write(to: destination, options: .atomic)
                 return true

@@ -1,5 +1,7 @@
 # 文案 · 2026-11-19 A7 白天
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../release/ASC_1_2_1.md).
+
 四种发布场景：Instagram 轮播 / X 单发 / 小红书 / Reel。英文给 IG+X，中文给小红书+视频号。
 Hashtag 按平台习惯分两组，别混用。
 

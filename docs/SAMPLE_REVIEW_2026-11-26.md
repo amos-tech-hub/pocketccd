@@ -1,5 +1,7 @@
 # 1126 样张分析（八机身 × 三场景）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 分析对象：`pictures/1126/`，2026-11-26 08:17–08:27 车内连续拍摄，20 张 App 成片（HEIC，4032×3024）
 + 2 张无印章 JPEG 对照（08:23，3:2 与 1.45:1）。
 判定依据：片内日期印章颜色（`CCDLook` → `DateStampRenderer.stampColor`）＋ Lab 区域采样 ＋ 直方图统计 ＋ 1:1 目视。

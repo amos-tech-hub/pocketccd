@@ -1,5 +1,7 @@
 # v1.0.1 提升项实现记录（2026-11-20）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 T1–T9 的落地方式、关键决策与验证状态。真机验收统一放在 T10。
 
 ## T1 预览输出降尺寸

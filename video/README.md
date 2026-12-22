@@ -1,4 +1,6 @@
-# Pocket CCD — launch video (Remotion)
+# Aurel launch videos
+
+The [composition registry](launch/src/Root.tsx) includes Launch (15 s), LaunchShort (9 s), BrandStory (32 s, landscape) and BrandStoryVertical (28 s, portrait). The workflow below describes the original Launch composition.
 
 1080×1920 · 30fps · 15s · H.264 · no audio.
 

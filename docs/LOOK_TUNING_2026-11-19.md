@@ -1,5 +1,7 @@
 # Look 调参记录 · 2026-11-19（C1 / A8）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 依据：`docs/SAMPLE_QUALITY_REVIEW_2026-11-19.md` 的 P1 结论。改动全部在 `CCDLook.swift`，
 新增单测在 `ProductInfrastructureTests.swift` 的 `Look calibration` 套件。
 

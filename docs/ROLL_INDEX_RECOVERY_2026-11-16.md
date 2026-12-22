@@ -1,5 +1,7 @@
 # 胶卷索引自愈（2026-11-16）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 前一份文档（`ORIGINALS_AND_IDENTITY_2026-11-16.md`）补的是「产品说了但代码没做」的欠账。
 这一份补的是**失败路径的欠账**：拍到的帧会因为一次索引写入失败而从产品里消失。
 

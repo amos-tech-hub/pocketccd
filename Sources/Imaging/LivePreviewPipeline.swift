@@ -265,9 +265,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                 longEdge = state.aspectRatio == .sixteenNine ? 1920 : 1440
             }
         } else if DeviceMemoryTier.isConstrainedMemory {
-            longEdge = state.interacting ? 720 : 960
+            longEdge = state.interacting ? 640 : 840
         } else {
-            longEdge = state.interacting ? 900 : 1280
+            longEdge = state.interacting ? 760 : 1080
         }
         let previewScale = min(1, longEdge / max(longestSide, 1))
         let previewSource = previewScale < 1
@@ -282,39 +282,37 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         // color never breathes or shifts mid-take.
         if !isRecordingVideo, now - lastMeteringTime >= 0.5 {
             lastMeteringTime = now
-            let metering = measureScene(previewSource, flashExpected: flash > 0.5)
-            if let measured = metering?.toneAnchor, let previous = toneAnchor {
-                toneAnchor = previous.blended(with: measured, factor: 0.5)
-            } else {
-                toneAnchor = metering?.toneAnchor
-            }
-            if let metering, let device = state.device, let callback = state.meteringHandler {
+            if let device = state.device, let callback = state.meteringHandler,
+               let metering = measureScene(previewSource, flashExpected: flash > 0.5) {
                 let id = device.uniqueID
                 Task { @MainActor in callback(metering, id) }
             }
             refreshDetectedFaces(in: previewSource, look: state.look, revision: state.revision)
         }
         let faceRects = isRecordingVideo ? [] : lock.withLock { detectedFaceRects }
+        let liveEV100: Double? = state.device.flatMap { device in
+            let iso = Double(device.iso)
+            let secs = CMTimeGetSeconds(device.exposureDuration)
+            let f = Double(device.lensAperture)
+            guard iso > 0, secs > 0, f > 0, secs.isFinite else { return nil }
+            return log2((f * f) / secs) - log2(iso / 100.0)
+        }
         let conditions = CaptureImagingConditions(
             iso: state.device.map { Double($0.iso) },
+            ev100: liveEV100,
             allowsSceneWhiteBalance: state.device?.whiteBalanceMode != .locked,
-            toneAnchor: toneAnchor,
+            toneAnchor: nil,
             faceRects: faceRects
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
-        if (!isRecordingVideo && now - lastBalanceSampleTime >= 0.25) || balanceState.value == nil {
-            lastBalanceSampleTime = now
-            _ = balanceState.update(target: conditions.allowsSceneWhiteBalance
-                ? CCDLook.sceneBlueGain(stabilizedSource) : 1, at: now)
-        }
         let baseFiltered = state.look.livePreview(
             stabilizedSource,
             sensor: state.sensor,
             flashStrength: flash,
-            balanceGain: balanceState.value,
+            balanceGain: nil,
             conditions: conditions,
-            effects: isRecordingVideo ? .videoFast : .all
+            effects: isRecordingVideo ? .videoFast : .livePreviewFast
         )
         let filtered = RecipeFXPipeline.apply(
             baseFiltered,
@@ -423,7 +421,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         return SceneMetering(luminance: luminance / count,
                              highlightFraction: highlights / count,
                              flashExpected: flashExpected,
-                             toneAnchor: CCDLook.toneAnchor(fromRGBA8: pixels),
+                             toneAnchor: nil,
                              histogram: normalizedBins)
     }
 

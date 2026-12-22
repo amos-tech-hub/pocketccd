@@ -1,5 +1,7 @@
 # PocketCCD Competitor Matrix
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 Snapshot date: 2026-11-12  
 Primary storefront: United States  
 Primary source: Apple Search/Lookup API and public App Store product pages. Rating counts are storefront-specific snapshots and will change.

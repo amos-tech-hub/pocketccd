@@ -1,5 +1,7 @@
 # 这两个库还能给 Pocket CCD 什么：工程经验清单
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期 2026-11-19。除 3D LUT 外，从 SpektraLab / Silverphase 提炼的可迁移经验。
 每条给：**他们怎么做 → 我们对应的问题 → 可执行动作**。未改代码。
 

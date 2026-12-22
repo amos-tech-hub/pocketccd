@@ -1,4 +1,16 @@
+# Aurel submission pack
+
+| Current local release | Source |
+| --- | --- |
+| 1.2.1 (4), eight locales | [Release notes and submission context](ASC_1_2_1.md) |
+| Product identity and capture features | [Implementation status](../../docs/IMPLEMENTATION_STATUS.md) |
+| Purchase and review answers | [Review reference](APP_REVIEW_AND_PRIVACY.md) |
+
+## Archived submission material
+
 # Pocket CCD · 上架操作包
+
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
 
 生成：2026-11-18 23:25（Asia/Shanghai）
 适用构建：**1.0.0 (1)** · Bundle `work.doublenine.pocketccd` · iPhone only · iOS 17+

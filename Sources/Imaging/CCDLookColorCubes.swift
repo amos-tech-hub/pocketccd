@@ -437,205 +437,46 @@ extension CCDLook {
     /// Daylight skies measured G/B 0.63 against the 0.72–0.85 a film sky
     /// holds: the blue survived the highlight roll-off and the cyan did not.
     /// This table lifts G and B together in the top of the curve, which turns
-    /// the blue towards cyan without touching chroma elsewhere.
-    nonisolated(unsafe) private static var skyTealData: Data?
-    private static let skyTealLock = NSLock()
-
-    private static func skyTealCube() -> Data {
-        skyTealLock.lock()
-        defer { skyTealLock.unlock() }
-        if let skyTealData { return skyTealData }
-        let dimension = 33
-        func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
-            let t = min(max((x - a) / (b - a), 0), 1)
-            return t * t * (3 - 2 * t)
-        }
-        var values = [Float]()
-        values.reserveCapacity(dimension * dimension * dimension * 4)
-        for blue in 0..<dimension {
-            for green in 0..<dimension {
-                for red in 0..<dimension {
-                    let r = Float(red) / Float(dimension - 1)
-                    let g = Float(green) / Float(dimension - 1)
-                    let b = Float(blue) / Float(dimension - 1)
-                    let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                    // Only blue-dominant pixels are sky. Without this gate the
-                    // highlight lift also hit skin sheen and printed green
-                    // patches on foreheads and cheeks.
-                    let skyness = smoothstep(0.0, 0.08, b - r)
-                    let lift = smoothstep(0.12, 0.35, luma) * 0.05 * skyness
-                    values.append(r)
-                    values.append(min(1, g + lift * 0.5))
-                    values.append(min(1, b + lift))
-                    values.append(1)
-                }
-            }
-        }
-        let data = values.withUnsafeBytes { Data($0) }
-        skyTealData = data
-        return data
-    }
-
-    nonisolated(unsafe) private static var toneCubes: [String: Data] = [:]
-    private static let toneCubeLock = NSLock()
-
-    private func toneCube() -> Data {
-        Self.toneCubeLock.lock()
-        defer { Self.toneCubeLock.unlock() }
-        if let cached = Self.toneCubes[rawValue] { return cached }
-
-        let dimension = 65
-        var chain = CIImage(cgImage: Self.toneGrid(dimension: dimension))
-            .applyingFilter("CIExposureAdjust", parameters: [
-                kCIInputEVKey: exposureEV
-            ])
-            .applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: saturation,
-                kCIInputContrastKey: contrast,
-                kCIInputBrightnessKey: brightness
-            ])
-            .applyingFilter("CIToneCurve", parameters: toneCurveParameters)
-        chain = chain.applyingFilter("CIColorClamp", parameters: [
-            "inputMinComponents": CIVector(x: blackClamp, y: blackClamp, z: blackClamp, w: 0),
-            "inputMaxComponents": CIVector(x: whiteClamp, y: whiteClamp, z: whiteClamp, w: 1)
-        ])
-        // Fold the local sky/highlight desaturation into the same table: a
-        // separate runtime pass added a second trilinear sample and moved the
-        // boundary skin tests by 0.1%, which is enough to fail them.
-        chain = chain.applyingFilter("CIColorCube", parameters: [
-            "inputCubeDimension": 33,
-            "inputCubeData": Self.skyDesaturationCube()
-        ])
-        let data = Self.cubeData(from: chain, dimension: dimension)
-        Self.toneCubes[rawValue] = data
-        return data
-    }
-
-    /// Red-fastest, blue-slowest: the order `CIColorCube` reads and the same
-    /// order the shoulder cube already used.
-    ///
-    /// The grid is written in the **linear** working space, because that is
-    /// what `CIColorCube` samples: it linearises its input and indexes the
-    /// table with the linear value. A grid written as sRGB-encoded values
-    /// samples the wrong part of the table — the first attempt at this read
-    /// the midtone card back 12% dark and the amber cast as neutral.
-    private static let linearSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
-
-    private static func toneGrid(dimension: Int) -> CGImage {
-        let width = dimension, height = dimension * dimension
-        var pixels = [UInt16](repeating: 0, count: width * height * 4)
-        func encoded(_ value: Double) -> UInt16 { UInt16((value * 65535).rounded()) }
-        for blue in 0..<dimension {
-            for green in 0..<dimension {
-                for red in 0..<dimension {
-                    let x = red, y = green + blue * dimension
-                    let i = (y * width + x) * 4
-                    pixels[i] = encoded(Double(red) / Double(dimension - 1))
-                    pixels[i + 1] = encoded(Double(green) / Double(dimension - 1))
-                    pixels[i + 2] = encoded(Double(blue) / Double(dimension - 1))
-                    pixels[i + 3] = 65535
-                }
-            }
-        }
-        let data = pixels.withUnsafeBytes { Data($0) }
-        let provider = CGDataProvider(data: data as CFData)!
-        return CGImage(
-            width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64,
-            bytesPerRow: width * 8, space: linearSpace,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
-                .union(.byteOrder16Little),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        )!
-    }
-
-    private static func cubeData(from image: CIImage, dimension: Int) -> Data {
-        let width = dimension, height = dimension * dimension
-        var pixels = [Float](repeating: 0, count: width * height * 4)
-        renderContext.render(
-            image, toBitmap: &pixels, rowBytes: width * 16,
-            bounds: CGRect(x: 0, y: 0, width: width, height: height),
-            format: .RGBAf, colorSpace: linearSpace
-        )
-        var values = [Float]()
-        values.reserveCapacity(dimension * dimension * dimension * 4)
-        for blue in 0..<dimension {
-            for green in 0..<dimension {
-                for red in 0..<dimension {
-                    let x = red, y = green + blue * dimension
-                    let i = (y * width + x) * 4
-                    values.append(pixels[i])
-                    values.append(pixels[i + 1])
-                    values.append(pixels[i + 2])
-                    values.append(1)
-                }
-            }
-        }
-        return values.withUnsafeBytes { Data($0) }
-    }
-
-    /// Local desaturation: the sky and the brightest highlights give up some
-    /// saturation, everything else keeps its colour. A global `saturation`
-    /// reduction was tried and rejected — it moved skin R/G with it and broke
-    /// the sodium-lamp and C1-skin gates. This table keys on blue dominance
-    /// (B > R, which no skin has) and on luminance, so a face cannot be
-    /// touched.
-    nonisolated(unsafe) private static var skyCube: Data?
-    private static let skyCubeLock = NSLock()
-
-    private static func skyDesaturationCube() -> Data {
-        skyCubeLock.lock()
-        defer { skyCubeLock.unlock() }
-        if let skyCube { return skyCube }
-
-        let dimension = 33
-        func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
-            let t = min(max((x - a) / (b - a), 0), 1)
-            return t * t * (3 - 2 * t)
-        }
-        var values = [Float]()
-        values.reserveCapacity(dimension * dimension * dimension * 4)
-        for blue in 0..<dimension {
-            for green in 0..<dimension {
-                for red in 0..<dimension {
-                    let r = Float(red) / Float(dimension - 1)
-                    let g = Float(green) / Float(dimension - 1)
-                    let b = Float(blue) / Float(dimension - 1)
-                    let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                    // Linear: a daylight sky sits around luma 0.10–0.35 with B
-                    // well above R; skin at 0.27 has R above B and stays at 0.
-                    let sky = smoothstep(0.03, 0.15, b - r) * smoothstep(0.08, 0.22, luma)
-                    let highlight = smoothstep(0.55, 0.85, luma) * 0.25
-                    let mask = min(max(sky, highlight), 1)
-                    let keep: Float = 1 - 0.0 * mask
-                    values.append(luma + (r - luma) * keep)
-                    values.append(luma + (g - luma) * keep)
-                    values.append(luma + (b - luma) * keep)
-                    values.append(1)
-                }
-            }
-        }
-        let data = values.withUnsafeBytes { Data($0) }
-        skyCube = data
-        return data
-    }
-
     /// Pre-warm static 3D color cubes for the active camera body (and default A7)
     /// to avoid first-frame hiccups without eagerly inflating all 18 bodies into RAM.
+    /// Shared shoulder configuration used by both `prewarmCubes()` and
+    /// `processed()` so prewarming always hits the exact runtime cache entry.
+    var finishingShoulderConfig: (aesthetic: FilmAestheticProfile, shadowToeFloor: Float) {
+        let a = filmAesthetic
+        guard bundledLUT != nil else { return (a, shadowToeFloor) }
+        return (
+            FilmAestheticProfile(
+                shadowR: a.shadowR,
+                shadowG: a.shadowG,
+                shadowB: a.shadowB,
+                highlightR: a.highlightR * 0.65,
+                highlightG: a.highlightG * 0.65,
+                highlightB: a.highlightB * 0.65,
+                filmContrast: 0.0,
+                midtoneLift: 0.0,
+                hueSignature: a.hueSignature * 0.65
+            ),
+            0.0
+        )
+    }
+
     static func prewarmCubes() {
         let activeLook = ShootingIdentity.look()
-        let initialLooks: [CCDLook] = activeLook == .amber ? [.amber] : [activeLook, .amber]
+        let fallback = ShootingIdentity.defaultLook
+        let initialLooks: [CCDLook] = activeLook == fallback ? [activeLook] : [activeLook, fallback]
         for look in initialLooks {
             if let spec = look.bundledLUT {
                 _ = bundledLUTCube(for: spec, flashed: false)
             } else {
                 _ = cameraCharacterCube(for: look, daylight: false)
             }
+            let shoulderConfig = look.finishingShoulderConfig
             _ = shoulderCube(
                 white: look.whiteClamp,
                 chromaRolloff: look.highlightChromaRolloff,
                 skinProtection: look.skinToneProtection,
-                shadowToeFloor: look.shadowToeFloor,
-                aesthetic: look.filmAesthetic
+                shadowToeFloor: shoulderConfig.shadowToeFloor,
+                aesthetic: shoulderConfig.aesthetic
             )
         }
         _ = skinCleanseCube
@@ -1359,35 +1200,35 @@ extension CCDLook {
         switch self {
         // --- 8 ICONIC FLAGSHIP BODIES ---
         case .fujiNeg:
-            // X100 Neg: Japanese airy Classic Negative — signature emerald-cyan shadows + creamy apricot highlights
-            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.011, shadowB: 0.022,
-                                 highlightR: 0.018, highlightG: 0.008, highlightB: -0.011,
-                                 filmContrast: 0.15, midtoneLift: 0.024, hueSignature: 1.0)
+            // X100 Neg: Japanese Classic Negative NC — deep emerald-cyan shadows + creamy apricot highlights + dense film contrast
+            FilmAestheticProfile(shadowR: -0.032, shadowG: 0.015, shadowB: 0.026,
+                                 highlightR: 0.030, highlightG: 0.013, highlightB: -0.020,
+                                 filmContrast: 0.24, midtoneLift: 0.006, hueSignature: 1.0)
         case .kodakGold:
-            // Gold 200: Flagship golden-hour 35mm — crisp slate-blue shadows + luminous honey sunlight highlights
+            // Gold 200: Flagship golden-hour 35mm — grounded slate shadows + unmistakable Kodak honey-gold highlights & rich warmth
             FilmAestheticProfile(shadowR: -0.014, shadowG: 0.003, shadowB: 0.020,
-                                 highlightR: 0.032, highlightG: 0.015, highlightB: -0.022,
-                                 filmContrast: 0.13, midtoneLift: 0.022, hueSignature: 0.95)
+                                 highlightR: 0.052, highlightG: 0.024, highlightB: -0.042,
+                                 filmContrast: 0.22, midtoneLift: 0.004, hueSignature: 1.0)
         case .street:
-            // GR3 Street: Ricoh GR3 Negative — bold architectural micro-contrast + silver-teal shadows
-            FilmAestheticProfile(shadowR: -0.020, shadowG: 0.005, shadowB: 0.024,
-                                 highlightR: 0.006, highlightG: 0.003, highlightB: -0.003,
-                                 filmContrast: 0.19, midtoneLift: 0.010, hueSignature: 0.95)
+            // GR3 Street: Ricoh GR3 Positive/Negative — bold architectural micro-contrast + silver-teal shadows
+            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.006, shadowB: 0.026,
+                                 highlightR: 0.010, highlightG: 0.005, highlightB: -0.006,
+                                 filmContrast: 0.26, midtoneLift: -0.004, hueSignature: 1.0)
         case .leica:
-            // M11 Classic: sculptural German obsidian depth + luminous ivory highlights
-            FilmAestheticProfile(shadowR: -0.008, shadowG: -0.005, shadowB: 0.006,
-                                 highlightR: 0.011, highlightG: 0.004, highlightB: -0.005,
-                                 filmContrast: 0.21, midtoneLift: -0.016, hueSignature: 0.78)
+            // M11 Classic: sculptural German obsidian depth + luminous ivory highlights + rich primaries
+            FilmAestheticProfile(shadowR: -0.010, shadowG: -0.006, shadowB: 0.008,
+                                 highlightR: 0.018, highlightG: 0.008, highlightB: -0.010,
+                                 filmContrast: 0.28, midtoneLift: -0.020, hueSignature: 0.90)
         case .medium:
-            // X2D Natural: dimensional medium-format air + silky neutral-warm highlight roll-off
-            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.003, shadowB: 0.012,
-                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.006,
-                                 filmContrast: 0.12, midtoneLift: 0.024, hueSignature: 0.70)
+            // X2D Natural: dimensional Hasselblad medium-format depth + silky warm-neutral highlight roll-off
+            FilmAestheticProfile(shadowR: -0.010, shadowG: 0.003, shadowB: 0.014,
+                                 highlightR: 0.020, highlightG: 0.010, highlightB: -0.012,
+                                 filmContrast: 0.20, midtoneLift: 0.004, hueSignature: 0.85)
         case .filmLook:
-            // S9 Cine (250D Daylight Cinema): calm, airy, non-greasy Hollywood daylight movie still
-            FilmAestheticProfile(shadowR: -0.018, shadowG: 0.007, shadowB: 0.022,
-                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.006,
-                                 filmContrast: 0.14, midtoneLift: 0.016, hueSignature: 0.95)
+            // S9 Cine (250D Daylight Cinema): Hollywood daylight movie still — teal shadow depth + warm ivory skin
+            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.010, shadowB: 0.028,
+                                 highlightR: 0.022, highlightG: 0.011, highlightB: -0.014,
+                                 filmContrast: 0.22, midtoneLift: 0.002, hueSignature: 1.0)
         case .pocket4:
             // Pocket 4: crisp, airy modern vlog & effortless everyday clarity (iPhone 5s / gimbal clean)
             FilmAestheticProfile(shadowR: -0.004, shadowG: 0.002, shadowB: 0.008,
@@ -1433,42 +1274,42 @@ extension CCDLook {
 
         // --- 2 STUDIO & PORTRAIT BODIES ---
         case .portrait:
-            // 5D Portrait: rosy classic full-frame portrait — luminous warm-rose skin + clean neutral backdrop
-            FilmAestheticProfile(shadowR: -0.004, shadowG: -0.002, shadowB: 0.006,
-                                 highlightR: 0.014, highlightG: 0.005, highlightB: -0.004,
-                                 filmContrast: 0.08, midtoneLift: 0.022, hueSignature: 0.70)
+            // 5D Portrait: rosy classic full-frame portrait — luminous warm-peach skin + grounded studio depth
+            FilmAestheticProfile(shadowR: -0.004, shadowG: -0.002, shadowB: 0.004,
+                                 highlightR: 0.032, highlightG: 0.012, highlightB: -0.016,
+                                 filmContrast: 0.16, midtoneLift: 0.008, hueSignature: 0.85)
         case .kodak645:
-            // 645D Studio: Kodak CCD medium-format back — creamy studio skin + rich azure skies
-            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.001, shadowB: 0.012,
-                                 highlightR: 0.011, highlightG: 0.006, highlightB: -0.005,
-                                 filmContrast: 0.10, midtoneLift: 0.018, hueSignature: 0.75)
+            // 645D Studio: Kodak CCD medium-format back — creamy warm studio skin + rich dimensional contrast
+            FilmAestheticProfile(shadowR: -0.010, shadowG: 0.001, shadowB: 0.014,
+                                 highlightR: 0.022, highlightG: 0.011, highlightB: -0.012,
+                                 filmContrast: 0.18, midtoneLift: 0.006, hueSignature: 0.85)
 
         // --- 4 FILM, 1 CINEMA, 1 INSTANT ---
         case .negative:
-            // T3 Color: Contax T3 / 35mm point-and-shoot negative — airy cyan shadows + warm nostalgic pop
-            FilmAestheticProfile(shadowR: -0.014, shadowG: 0.006, shadowB: 0.016,
-                                 highlightR: 0.014, highlightG: 0.008, highlightB: -0.008,
-                                 filmContrast: 0.11, midtoneLift: 0.016, hueSignature: 0.92)
+            // T3 Color: Contax T3 / 35mm point-and-shoot negative — crisp cyan shadows + warm nostalgic pop
+            FilmAestheticProfile(shadowR: -0.018, shadowG: 0.008, shadowB: 0.020,
+                                 highlightR: 0.026, highlightG: 0.013, highlightB: -0.018,
+                                 filmContrast: 0.19, midtoneLift: 0.006, hueSignature: 0.96)
         case .fujiReala:
-            // RA True: documentary Reala Ace — faithful neutral whites + crisp natural tonal separation
-            FilmAestheticProfile(shadowR: -0.006, shadowG: 0.003, shadowB: 0.008,
-                                 highlightR: 0.004, highlightG: 0.003, highlightB: -0.002,
-                                 filmContrast: 0.10, midtoneLift: 0.016, hueSignature: 0.70)
+            // RA True: documentary Reala Ace — crisp natural contrast + clean whites + faithful skin
+            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.003, shadowB: 0.010,
+                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.006,
+                                 filmContrast: 0.19, midtoneLift: 0.004, hueSignature: 0.82)
         case .nostalgic:
-            // GFX Amber: Fujifilm Nostalgic Neg — warm amber-peach highlights + deep chocolate-teal shadows
-            FilmAestheticProfile(shadowR: -0.008, shadowG: 0.004, shadowB: 0.012,
-                                 highlightR: 0.020, highlightG: 0.009, highlightB: -0.012,
-                                 filmContrast: 0.10, midtoneLift: 0.014, hueSignature: 0.88)
+            // GFX Amber: Fujifilm Nostalgic Neg — rich amber-peach highlights + deep chocolate-teal shadows
+            FilmAestheticProfile(shadowR: -0.010, shadowG: 0.004, shadowB: 0.014,
+                                 highlightR: 0.036, highlightG: 0.016, highlightB: -0.024,
+                                 filmContrast: 0.18, midtoneLift: 0.004, hueSignature: 0.94)
         case .mono:
             // GRD Mono: crisp silver-gelatin street monochrome — deep obsidian blacks + luminous highlights
             FilmAestheticProfile(shadowR: 0, shadowG: 0, shadowB: 0,
                                  highlightR: 0, highlightG: 0, highlightB: 0,
-                                 filmContrast: 0.18, midtoneLift: 0.0, hueSignature: 0.0)
+                                 filmContrast: 0.24, midtoneLift: -0.004, hueSignature: 0.0)
         case .cinema:
             // 5219 Cine: Vision3 500T -> 2383 Print — classic teal shadows + warm tungsten-gold highlights
-            FilmAestheticProfile(shadowR: -0.024, shadowG: 0.009, shadowB: 0.022,
-                                 highlightR: 0.020, highlightG: 0.011, highlightB: -0.014,
-                                 filmContrast: 0.14, midtoneLift: -0.004, hueSignature: 1.0)
+            FilmAestheticProfile(shadowR: -0.030, shadowG: 0.012, shadowB: 0.028,
+                                 highlightR: 0.032, highlightG: 0.016, highlightB: -0.024,
+                                 filmContrast: 0.22, midtoneLift: -0.008, hueSignature: 1.0)
         case .instant:
             // 600 Instant: vintage Polaroid 600 — dreamy violet-cyan lifted shadows + creamy warm print highlights
             FilmAestheticProfile(shadowR: 0.004, shadowG: -0.002, shadowB: 0.018,
@@ -1515,9 +1356,11 @@ extension CCDLook {
         aesthetic: FilmAestheticProfile = .neutral
     ) -> Data {
         let key = String(
-            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.2f-p3v4",
+            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.3f-%.3f-%.3f-%.3f-%.2f-%.3f-%.2f-p3v5",
             Double(white), Double(chromaRolloff), Double(skinProtection), Double(shadowToeFloor),
-            Double(aesthetic.shadowB), Double(aesthetic.highlightR), Double(aesthetic.filmContrast)
+            Double(aesthetic.shadowR), Double(aesthetic.shadowG), Double(aesthetic.shadowB),
+            Double(aesthetic.highlightR), Double(aesthetic.highlightG), Double(aesthetic.highlightB),
+            Double(aesthetic.filmContrast), Double(aesthetic.midtoneLift), Double(aesthetic.hueSignature)
         )
         shoulderLock.lock()
         defer { shoulderLock.unlock() }

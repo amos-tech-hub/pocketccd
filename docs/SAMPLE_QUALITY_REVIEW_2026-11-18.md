@@ -1,5 +1,7 @@
 # 真机样张质量分析（2026-11-18）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 样本：Adam 的 iPhone 16 Plus 上 PocketCCD 当前胶卷 24 张成片 + 12 组原始帧（36 帧）
 取回方式：`xcrun devicectl device copy from --domain-type appDataContainer`
 分析工具：`Research/originals_report.swift`（原始帧门槛）+ 自写 numpy 指标（成片）

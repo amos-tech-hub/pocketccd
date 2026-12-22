@@ -1,4 +1,6 @@
-# store/ —— 商店素材流水线
+# Aurel 商店素材
+
+当前构建为 1.2.1（4）。[八种语言的版本说明](release/ASC_1_2_1.md)对应本次配方分享与指南更新。[1.2.0 元数据](release/ASC_FIELDS_ALL_1_2_0.md)保留上一版本的各地区字段。下文为既有截图生成流程。
 
 上架文案在 `release/`，图片由 `tools/make_store_screens.py` 从 `captures/iphone/*.png` 生成。
 

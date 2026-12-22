@@ -119,23 +119,72 @@ struct CameraChrome: View {
                         .transition(.opacity)
                 }
 
-                // Row 1: Pure typography-only Film Wheel (Apple Camera mode-wheel restraint)
+                // Row 1: Clean utility bar above shutter — EV pill (left) · FX pill (right)
                 if !isRecordingVideo {
-                    FilmQuickDial(
-                        selectedLook: $selectedLook,
-                        isFullUnlocked: isFullUnlocked,
-                        onSelect: { look in
-                            triggerFilmToast(look)
-                        },
-                        onOpenCabinet: {
-                            withAnimation(.easeOut(duration: 0.18)) {
-                                showExposureSlider = false
-                                isCameraDrawerOpen = true
+                    HStack {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                showExposureSlider.toggle()
                             }
-                            UISelectionFeedbackGenerator().selectionChanged()
+                        } label: {
+                            let evActive = showExposureSlider || abs(exposureBias) > 0.05
+                            HStack(spacing: 4) {
+                                Image(systemName: "plusminus")
+                                    .pocketHUDFont(11, weight: .semibold)
+                                Text(evActive ? String(format: "%+.1f", exposureBias) : "EV")
+                                    .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
+                            }
+                            .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(
+                                Capsule()
+                                    .fill(evActive ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+                                    .overlay(
+                                        Capsule().stroke(
+                                            evActive ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
+                                            lineWidth: 0.6
+                                        )
+                                    )
+                            )
+                            .contentShape(Capsule())
                         }
-                    )
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Exposure compensation")
+
+                        Spacer(minLength: 0)
+
+                        Button(action: onOpenRecipeStudio) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .pocketHUDFont(11, weight: .semibold)
+                                Text(activeRecipeName?.uppercased() ?? "FX")
+                                    .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
+                                    .tracking(0.5)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.86))
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: 112)
+                            .frame(height: 32)
+                            .background(
+                                Capsule()
+                                    .fill(hasActiveFX ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+                                    .overlay(
+                                        Capsule().stroke(
+                                            hasActiveFX ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
+                                            lineWidth: 0.6
+                                        )
+                                    )
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Film Recipes & FX")
+                    }
+                    .padding(.horizontal, 20)
                     .padding(.top, 10)
+                    .padding(.bottom, 2)
                 }
 
                 // Row 2: Golden Triangle — Roll (left) · Physical Shutter (center) · Hero Camera Body (right)
@@ -159,51 +208,17 @@ struct CameraChrome: View {
                                 onShutter: onShutter)
                     .padding(.top, 6)
 
-                // Whisper-quiet bottom utility row: ±EV (left) · PHOTO / VIDEO (center) · FX (right)
+                // Row 3: Pure centered mode switcher (PHOTO / VIDEO)
                 if !isRecordingVideo {
-                    ZStack {
-                        HStack {
-                            Button {
-                                withAnimation(.easeOut(duration: 0.16)) {
-                                    showExposureSlider.toggle()
-                                }
-                            } label: {
-                                let evActive = showExposureSlider || abs(exposureBias) > 0.05
-                                Text(evActive ? String(format: "%+.1f", exposureBias) : "±EV")
-                                    .pocketHUDFont(10, weight: .semibold, design: .monospaced)
-                                    .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.45))
-                                    .frame(minWidth: 44, minHeight: 28, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Exposure compensation")
-
-                            Spacer(minLength: 0)
-
-                            Button(action: onOpenRecipeStudio) {
-                                Text(activeRecipeName?.uppercased() ?? "FX")
-                                    .pocketHUDFont(10, weight: .semibold, design: .monospaced)
-                                    .tracking(0.6)
-                                    .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.45))
-                                    .lineLimit(1)
-                                    .frame(minWidth: 44, minHeight: 28, alignment: .trailing)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Film Recipes & FX")
+                    HStack(spacing: 28) {
+                        modeTab("PHOTO", active: !isVideoMode, color: CameraTheme.accent) {
+                            withAnimation(.easeOut(duration: 0.16)) { isVideoMode = false }
                         }
-                        .padding(.horizontal, 26)
-
-                        HStack(spacing: 28) {
-                            modeTab("PHOTO", active: !isVideoMode, color: CameraTheme.accent) {
-                                withAnimation(.easeOut(duration: 0.16)) { isVideoMode = false }
-                            }
-                            modeTab("VIDEO", active: isVideoMode, color: CameraTheme.record) {
-                                withAnimation(.easeOut(duration: 0.16)) { isVideoMode = true }
-                            }
+                        modeTab("VIDEO", active: isVideoMode, color: CameraTheme.record) {
+                            withAnimation(.easeOut(duration: 0.16)) { isVideoMode = true }
                         }
                     }
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                     .padding(.bottom, 6)
                 }
             }
@@ -788,14 +803,15 @@ private struct TopControls: View {
                         .foregroundStyle(.white)
                 }
             } else {
-                HStack(spacing: 6) {
-                    // Left (2 clean icons): Flash · LIVE (or STAB/24P in video)
+                HStack(spacing: 10) {
+                    // Left (2 tactile buttons): Flash · LIVE (or STAB/24P in video)
                     Button(action: onFlash) {
                         Image(systemName: flashSymbol)
-                            .pocketHUDFont(16, weight: .medium)
-                            .foregroundStyle(flashIsActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                            .pocketHUDFont(18, weight: .semibold)
+                            .foregroundStyle(flashIsActive ? CameraTheme.accent : Color.white.opacity(0.92))
                             .frame(width: 38, height: 38)
-                            .contentShape(Rectangle())
+                            .background(topButtonBackground(active: flashIsActive))
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.35)
@@ -805,30 +821,42 @@ private struct TopControls: View {
                     if isVideoMode {
                         Button(action: onToggleVideoStabilization) {
                             Image(systemName: videoStabilizationEnabled ? "figure.walk" : "hand.raised")
-                                .pocketHUDFont(15, weight: .medium)
-                                .foregroundStyle(videoStabilizationEnabled ? CameraTheme.accent : Color.white.opacity(0.55))
+                                .pocketHUDFont(17, weight: .semibold)
+                                .foregroundStyle(videoStabilizationEnabled ? CameraTheme.accent : Color.white.opacity(0.65))
                                 .frame(width: 38, height: 38)
-                                .contentShape(Rectangle())
+                                .background(topButtonBackground(active: videoStabilizationEnabled))
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Toggle cinema video stabilization")
 
                         Button(action: onToggleVideoQuality) {
                             Text(videoQuality.label)
-                                .pocketHUDFont(10, weight: .bold, design: .monospaced)
-                                .foregroundStyle(videoQuality == .cinema24 ? CameraTheme.accent : Color.white.opacity(0.75))
-                                .padding(.horizontal, 6)
-                                .frame(height: 38)
-                                .contentShape(Rectangle())
+                                .pocketHUDFont(11, weight: .bold, design: .monospaced)
+                                .foregroundStyle(videoQuality == .cinema24 ? CameraTheme.accent : Color.white.opacity(0.82))
+                                .padding(.horizontal, 10)
+                                .frame(height: 36)
+                                .background(
+                                    Capsule()
+                                        .fill(videoQuality == .cinema24 ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+                                        .overlay(
+                                            Capsule().stroke(
+                                                videoQuality == .cinema24 ? CameraTheme.accent.opacity(0.42) : Color.white.opacity(0.12),
+                                                lineWidth: 0.6
+                                            )
+                                        )
+                                )
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     } else {
                         Button(action: onToggleFilmLivePhoto) {
                             Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
-                                .pocketHUDFont(16, weight: .medium)
-                                .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.65))
+                                .pocketHUDFont(18, weight: .semibold)
+                                .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.75))
                                 .frame(width: 38, height: 38)
-                                .contentShape(Rectangle())
+                                .background(topButtonBackground(active: filmLivePhotoEnabled))
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Toggle Film Live Photo")
@@ -836,16 +864,17 @@ private struct TopControls: View {
 
                     Spacer(minLength: 0)
 
-                    // Right (3 clean icons): Flip · Import · More/Settings
+                    // Right (3 tactile buttons): Flip · Import · More/Settings
                     squareTool("arrow.triangle.2.circlepath", label: "Switch camera", action: onSwitchCamera)
                     importTool
-                    squareTool("ellipsis.circle", label: "Open camera settings", action: onSettings)
+                    squareTool("ellipsis", label: "Open camera settings", action: onSettings)
                 }
             }
         }
-        .frame(height: 40)
-        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .padding(.horizontal, 16)
         .padding(.top, 2)
+        .padding(.bottom, 2)
         .background(Color.black)
         .sheet(isPresented: $showCaptureModes) {
             CaptureModePicker(selection: $captureMode, timerMode: $timerMode) {
@@ -864,13 +893,25 @@ private struct TopControls: View {
 
     private var importTool: some View {
         PhotosPicker(selection: $pickedItem, matching: .images) {
-            HUDIcon(systemName: "photo.on.rectangle")
-                .foregroundStyle(Color.white.opacity(0.86))
+            HUDIcon(systemName: "photo.on.rectangle", size: 17.5, weight: .semibold)
+                .foregroundStyle(Color.white.opacity(0.92))
                 .frame(width: 38, height: 38, alignment: .center)
-                .contentShape(Rectangle())
+                .background(topButtonBackground(active: false))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Import photo")
+    }
+
+    nonisolated private func topButtonBackground(active: Bool) -> some View {
+        Circle()
+            .fill(active ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+            .overlay(
+                Circle().stroke(
+                    active ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
+                    lineWidth: 0.6
+                )
+            )
     }
 
     private var flashButton: some View {
@@ -942,9 +983,10 @@ private struct TopControls: View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: symbol)
-                    .pocketHUDFont(15.5, weight: .medium)
+                    .pocketHUDFont(18, weight: .semibold)
                     .foregroundStyle(CameraTheme.ink.opacity(0.92))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
+                    .background(topButtonBackground(active: false))
                 if badge > 0 {
                     Text(badge, format: .number)
                         .pocketHUDFont(7.5, weight: .bold, design: .monospaced)
@@ -954,8 +996,8 @@ private struct TopControls: View {
                         .offset(x: 2, y: -2)
                 }
             }
-            .frame(width: 36, height: 36, alignment: .center)
-            .contentShape(Rectangle())
+            .frame(width: 38, height: 38, alignment: .center)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

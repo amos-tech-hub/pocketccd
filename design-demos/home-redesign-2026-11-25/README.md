@@ -1,5 +1,7 @@
 # 首页改版 · 2026-11-25
 
+> Design reference for the prototype in this directory. See the [current app specification](../../docs/PRODUCT_SPEC.md) for shipped scope.
+
 用户选定方向 **B「一张照片，八种性格」**（原话选项：「B + 直接进相机（推荐）」），已落地到 Swift。
 `before-img-6958.jpg` 是改版前的首启页（用户截图），`implemented/` 是三台模拟器的真机截图。
 

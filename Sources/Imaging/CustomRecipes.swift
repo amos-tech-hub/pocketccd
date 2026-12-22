@@ -383,7 +383,9 @@ enum RecipeFXPipeline {
             lightLeakOverride: lightLeakOverride,
             starburstOverride: starburstOverride
         )
-        guard output !== input, let rendered = ImagingColorPipeline.displayImage(output, using: context) else {
+        let isWideGamut = cg.colorSpace?.name == ImagingColorPipeline.displayP3.name
+        guard output !== input,
+              let rendered = ImagingColorPipeline.displayImage(output, using: context, wideGamut: isWideGamut) else {
             return uiImage
         }
         return UIImage(cgImage: rendered, scale: uiImage.scale, orientation: uiImage.imageOrientation)

@@ -183,7 +183,7 @@ final class DualMemoryController: NSObject, AVCapturePhotoCaptureDelegate, @unch
             guard let image = decoded ?? encoded.flatMap({ UIImage(data: $0) }) else {
                 finish(with: .failure(CameraIssue.captureFailed)); return
             }
-            let captured = CapturedPhoto(image: image, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata))
+            let captured = CapturedPhoto(image: image, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: photo.isRawPhoto))
             if isRear { rearPhoto = captured }
             if isFront { frontPhoto = captured }
             if let rearPhoto, let frontPhoto { finish(with: .success((rearPhoto, frontPhoto))) }

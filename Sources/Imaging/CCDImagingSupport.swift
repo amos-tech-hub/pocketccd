@@ -49,17 +49,33 @@ enum ImagingColorPipeline {
     }
 
     /// Encodes a UIImage to JPEG while strictly preserving its CGImage ICC
-    /// profile (Display P3 or sRGB) via ImageIO instead of stripping wide gamut.
-    static func encodeJPEG(_ image: UIImage, quality: CGFloat = 0.94) -> Data? {
+    /// profile (Display P3 or sRGB) and optional camera EXIF/TIFF/GPS metadata
+    /// via ImageIO so PocketRoll copies remain self-contained and re-renderable.
+    static func encodeJPEG(_ image: UIImage, quality: CGFloat = 0.94, metadata: PhotoFrameMetadata? = nil) -> Data? {
         let upright = image.withOrientationBakedIn()
         guard let cg = upright.cgImage else { return upright.jpegData(compressionQuality: quality) }
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else {
             return upright.jpegData(compressionQuality: quality)
         }
-        let options: [CFString: Any] = [
+        var options: [CFString: Any] = [
             kCGImageDestinationLossyCompressionQuality: quality
         ]
+        if let metadata {
+            if let exifData = metadata.exif,
+               let exifDict = (try? PropertyListSerialization.propertyList(from: exifData, format: nil)) as? [String: Any] {
+                options[kCGImagePropertyExifDictionary] = exifDict
+            }
+            if let tiffData = metadata.tiff,
+               var tiffDict = (try? PropertyListSerialization.propertyList(from: tiffData, format: nil)) as? [String: Any] {
+                tiffDict[kCGImagePropertyTIFFOrientation as String] = 1
+                options[kCGImagePropertyTIFFDictionary] = tiffDict
+            }
+            if let gpsData = metadata.gps,
+               let gpsDict = (try? PropertyListSerialization.propertyList(from: gpsData, format: nil)) as? [String: Any] {
+                options[kCGImagePropertyGPSDictionary] = gpsDict
+            }
+        }
         CGImageDestinationAddImage(dest, cg, options as CFDictionary)
         guard CGImageDestinationFinalize(dest) else {
             return upright.jpegData(compressionQuality: quality)
@@ -184,7 +200,7 @@ struct CaptureImagingConditions: Sendable {
     private var noiseLevel: Double? {
         iso.map { min(max(log2(max($0, 50) / 50) / 5, 0), 1) }
     }
-    var grainScale: CGFloat { noiseLevel.map { CGFloat(0.45 + 0.55 * $0) } ?? 1 }
+    var grainScale: CGFloat { noiseLevel.map { CGFloat(0.75 + 0.25 * $0) } ?? 1 }
     var denoiseScale: Double { noiseLevel.map { 0.65 + 0.70 * $0 } ?? 1 }
     var sharpeningScale: Double { noiseLevel.map { 1 - 0.45 * $0 } ?? 1 }
 }
@@ -574,10 +590,14 @@ enum DateStampRenderer {
 
         let text = stampFormat.text(for: date)
         let fontSize = max(14, image.size.width * 0.022)
+        let stampShadow = NSShadow()
+        stampShadow.shadowColor = UIColor.black.withAlphaComponent(0.78)
+        stampShadow.shadowOffset = CGSize(width: 0, height: max(1.5, fontSize * 0.05))
+        stampShadow.shadowBlurRadius = max(2.5, fontSize * 0.16)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: UIFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold),
             .foregroundColor: stampColor(camera),
-            .shadow: shadow
+            .shadow: stampShadow
         ]
         let size = text.size(withAttributes: attributes)
         let margin = image.size.width * 0.045
@@ -596,7 +616,7 @@ enum DateStampRenderer {
         case .party: UIColor(red: 1, green: 0.30, blue: 0.26, alpha: 0.94)
         case .chrome: UIColor(red: 0.68, green: 0.85, blue: 1, alpha: 0.94)
         case .night: UIColor(red: 0.65, green: 1, blue: 0.74, alpha: 0.94)
-        case .negative: UIColor(red: 0.35, green: 0.95, blue: 0.88, alpha: 0.94)
+        case .negative: UIColor(red: 1.0, green: 0.64, blue: 0.20, alpha: 0.96)
         case .medium: UIColor(red: 1.0, green: 0.56, blue: 0.18, alpha: 0.94)
         case .glow: UIColor(red: 1.0, green: 0.82, blue: 0.88, alpha: 0.94)
         case .compact: UIColor(red: 0.62, green: 0.88, blue: 1.0, alpha: 0.94)
@@ -611,7 +631,7 @@ enum DateStampRenderer {
         case .nostalgic: UIColor(red: 0.98, green: 0.64, blue: 0.32, alpha: 0.94)
         case .leica: UIColor(red: 0.92, green: 0.24, blue: 0.22, alpha: 0.94)
         case .seagull: UIColor(red: 0.96, green: 0.78, blue: 0.44, alpha: 0.94)
-        case .pocket4: UIColor(red: 0.95, green: 0.96, blue: 0.98, alpha: 0.94)
+        case .pocket4: UIColor(red: 1.0, green: 0.78, blue: 0.36, alpha: 0.96)
         case .kodakGold: UIColor(red: 1.0, green: 0.78, blue: 0.22, alpha: 0.94)
         case .mono: UIColor(white: 0.94, alpha: 0.94)
         }

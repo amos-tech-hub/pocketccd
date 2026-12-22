@@ -1,5 +1,7 @@
 # Aurel — App Store Connect Metadata (v1.2.0 · US Photography #1 Positioning · All 8 Locales)
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 Core Brand Positioning (US Photography #1 Flagship Standard):
 - **Zero-ISP 12-bit RAW & Display P3 optics** — bypasses synthetic AI oversharpening and plastic Smart HDR.
 - **22 Calibrated Classic Camera Bodies** — 5 free forever (`A70`, `IX8`, `X100`, `GR3`, `Gold 200`).

@@ -1,5 +1,7 @@
 # 两个 LUT 库的分析：Silverphase / SpektraLab
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期 2026-11-19。目的：Pocket CCD 的 3D LUT 还没做，先看这两个库怎么做、哪些能借。
 **只分析，未改任何代码。**
 

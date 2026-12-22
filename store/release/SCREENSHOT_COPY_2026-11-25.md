@@ -1,5 +1,7 @@
 # 商店截图 · 2026-11-25（en，3 屏 · 三机身对比）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 画布 1206 × 2622（iPhone 6.3"）。三张都沿用 App 首启页的语言：同一晚同一机位的三张真机成片
 并排成三栏，栏内是机身代号 + 性格名，下面是标题。
 生成：`$PY store/tools/make_compare_screens.py --out store/iphone/en`

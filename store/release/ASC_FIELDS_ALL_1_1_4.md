@@ -1,5 +1,7 @@
 # Pocket CCD — App Store Connect Metadata (v1.1.4 · All 8 Locales)
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 Core Brand Line: **Leave your camera at home. 22 classic bodies — one always fits your eye.**
 Positioning Pillars:
 1. New life for older iPhones (fast iOS 17+ live LUT engine)

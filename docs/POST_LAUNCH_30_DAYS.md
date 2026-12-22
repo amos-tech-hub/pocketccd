@@ -1,5 +1,7 @@
 # 上线后 30 天：把「上线」变成「可决策」
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-19 · 前提：v1.0 已上线（$9.99 一次性，A7/A8 免费，C1/N2 属 Full）
 
 ---

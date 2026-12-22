@@ -1,5 +1,7 @@
 # H1 / P3 新增机身审查
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 - 日期：2026-11-25
 - 范围：`POCKET H1`（medium / "Medium Tone"）与 `POCKET P3`（glow / "Soft Glow"）两个新机身的配方、UI、素材、付费门禁、测试与文档
 - 工作树状态：这两个机身的改动**尚未提交**（另一会话写入），审查基于当前工作树
@@ -18,7 +20,7 @@
 | 新机身素材 | ✅ `CameraBodyH1` / `CameraBodyP3` 的 2x/3x PNG 均被 `UIImage(named:)` 命中，无 Asset Catalog 警告 |
 | 样本目测 | H1 比 A7 更中性、绿色更收敛；P3 更亮、略冷、柔光更明显；两者可区分 |
 
-测试期间发现并修正了一个**测试自身的断言 bug**：`LookRenderCheck` 原本要求渲染结果一定是 4:3，但竖拍样本的输出是 3:4，导致 104 条假失败（所有 look 都中招，不是新机身的问题）。已改为接受 4:3 或 3:4（[ProductInfrastructureTests.swift:2184](../ProductInfrastructureTests.swift#L2184)）。这条修正目前也在工作树里、未提交。
+测试期间发现并修正了一个**测试自身的断言 bug**：`LookRenderCheck` 原本要求渲染结果一定是 4:3，但竖拍样本的输出是 3:4，导致 104 条假失败（所有 look 都中招，不是新机身的问题）。已改为接受 4:3 或 3:4（[ProductInfrastructureTests.swift:2184](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/ProductInfrastructureTests.swift#L2184)）。这条修正目前也在工作树里、未提交。
 
 ---
 
@@ -29,8 +31,8 @@
 - **证据**：
   - `calibration/color-science-report.json` 只有 `PocketCCD-A7/A8/C1/N2/N1/M1` 六台，没有 H1/P3。
   - `calibration/manifest.json` 的 charts/cube 也只覆盖旧机身。
-  - [`CalibrationLab.swift:112-142`](../CalibrationLab.swift#L112-L142) 的 `suggestedLook` 不会返回 `.medium` 或 `.glow`，即使用户打开 Pocket Lab，也没有任何场景会引导他用新机身拍校准片。
-  - 测试只更新了付费列表和名字断言（[ProductInfrastructureTests.swift:23](../ProductInfrastructureTests.swift#L23)、[:152](../ProductInfrastructureTests.swift#L152)），没有 H1/P3 的专项验收。
+  - [`CalibrationLab.swift:112-142`](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/CalibrationLab.swift#L112-L142) 的 `suggestedLook` 不会返回 `.medium` 或 `.glow`，即使用户打开 Pocket Lab，也没有任何场景会引导他用新机身拍校准片。
+  - 测试只更新了付费列表和名字断言（[ProductInfrastructureTests.swift:23](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/ProductInfrastructureTests.swift#L23)、[:152](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/ProductInfrastructureTests.swift#L152)），没有 H1/P3 的专项验收。
 - **影响**：H1/P3 的色温、tone knots、肤色/植被/天空偏移、红护强度、白点都是手调数字，没有经过旧机身那套「白卡 / 灰卡 / 肤色 / 钠灯 / 闪光 / 绿叶」的实测回归。通用测试只能证明「没有越界」，不能证明「和 A7/C1 一样达到可发布水准」。这是付费机身的核心卖点，属于发布风险。
 - **建议**：
   1. 用现有 `calibration/` 图表矩阵跑 H1/P3 的白卡、肤色、绿叶、钠灯、闪光五类；
@@ -56,18 +58,18 @@
 
 ### P2-2 SensorPassport 的新增文案没有本地化
 
-- [`ExperienceViews.swift:1174-1207`](../ExperienceViews.swift#L1174-L1207) 新增的 10 条 trait 全是硬编码英文（“Clean deep neutral shadows”、“Silky medium-format roll-off” 等），没有走 `String(localized:)`；中文界面会出现中英混排。
+- [`ExperienceViews.swift:1174-1207`](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/ExperienceViews.swift#L1174-L1207) 新增的 10 条 trait 全是硬编码英文（“Clean deep neutral shadows”、“Silky medium-format roll-off” 等），没有走 `String(localized:)`；中文界面会出现中英混排。
 - 旧机身的同类文案也有这个问题，但新机身又增加了 10 条。建议统一包 `String(localized:)` 并补 zh-Hans/zh-Hant。
 
 ### P2-3 文档与注释过期
 
 - [`README.md:10`](../README.md#L10) 仍写 “Five CCD cameras”，且只列了 A7/A8/C1/N2/M1（连 N1 都没列），现在实际是 8 台。
-- [`CCDLook.swift:661`](../CCDLook.swift#L661) 注释仍写 “all six looks”。
+- [`CCDLook.swift:661`](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/CCDLook.swift#L661) 注释仍写 “all six looks”。
 - `docs/LOOK_TUNING_2026-11-19.md`、`docs/FEATURE_INVENTORY_AND_MARKET_2026-11.md` 没有 H1/P3 的定位、卖点或验收记录。
 
 ### P2-4 两个新增本地化键为空
 
-- `Localizable.xcstrings` 里 `"Couldn't restore purchases. Check your connection and try again."`（[:2916](../Localizable.xcstrings#L2916)）和 `"Live Photo saved."`（[:6018](../Localizable.xcstrings#L6018)）只有 key、没有 zh 翻译；中文用户会看到英文。和这次新机身无关，但同属当前未提交改动，顺手补掉。
+- `Localizable.xcstrings` 里 `"Couldn't restore purchases. Check your connection and try again."`（[:2916](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/Localizable.xcstrings#L2916)）和 `"Live Photo saved."`（[:6018](https://github.com/amos-tech-hub/pocketccd/blob/6b221de8165d7b21c643b1782ea745b80694739e/Localizable.xcstrings#L6018)）只有 key、没有 zh 翻译；中文用户会看到英文。和这次新机身无关，但同属当前未提交改动，顺手补掉。
 
 ### P2-5 强调色重复
 

@@ -69,6 +69,8 @@ struct CapturedFrame: Identifiable {
     let hasFaces: Bool
     let rescue: RescueDiagnosis
     let metadata: PhotoFrameMetadata?
+    /// Optional ungraded source kept in memory only for hold-to-compare preview.
+    let originalImage: UIImage?
 
     init(
         image: UIImage,
@@ -78,7 +80,8 @@ struct CapturedFrame: Identifiable {
         sharpness: Double = 0.5,
         hasFaces: Bool = false,
         rescue: RescueDiagnosis = .none,
-        metadata: PhotoFrameMetadata? = nil
+        metadata: PhotoFrameMetadata? = nil,
+        originalImage: UIImage? = nil
     ) {
         self.image = image
         self.role = role
@@ -88,9 +91,10 @@ struct CapturedFrame: Identifiable {
         self.hasFaces = hasFaces
         self.rescue = rescue
         self.metadata = metadata
+        self.originalImage = originalImage
     }
 
-    init(image: UIImage, role: FrameRole, assessment: FrameAssessment, metadata: PhotoFrameMetadata? = nil) {
+    init(image: UIImage, role: FrameRole, assessment: FrameAssessment, metadata: PhotoFrameMetadata? = nil, originalImage: UIImage? = nil) {
         self.init(
             image: image,
             role: role,
@@ -99,7 +103,8 @@ struct CapturedFrame: Identifiable {
             sharpness: assessment.sharpness,
             hasFaces: assessment.hasFaces,
             rescue: assessment.rescue,
-            metadata: metadata
+            metadata: metadata,
+            originalImage: originalImage
         )
     }
 
@@ -112,7 +117,8 @@ struct CapturedFrame: Identifiable {
             sharpness: sharpness,
             hasFaces: hasFaces,
             rescue: rescue,
-            metadata: metadata
+            metadata: metadata,
+            originalImage: originalImage
         )
     }
 

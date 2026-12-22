@@ -1,5 +1,7 @@
 # 2026-11-19 会话状态同步
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 生成于 2026-11-19 23:45，覆盖今天活跃的 7 个工作会话（PocketCCD 4 / content 2 / thinking 1）。
 依据：各会话尾部消息 + 当日日志 + 线上站点实测。
 

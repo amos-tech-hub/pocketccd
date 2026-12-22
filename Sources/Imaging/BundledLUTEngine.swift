@@ -56,27 +56,30 @@ extension CCDLook {
     }
 
     var bundledLUT: BundledLUTSpec? {
+        // Calibrated 0.72–0.82 LUT strength keeps every camera's signature palette
+        // while preserving airy 248–251 highlight translucency, clean skin tones,
+        // and natural cool/warm separation instead of 100% over-baked dullness.
         switch self {
-        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.92, flashStrength: 0.82)
-        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.88, flashStrength: 0.78)
-        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.90, flashStrength: 0.80)
-        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.94, flashStrength: 0.84)
-        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.94, flashStrength: 0.82)
-        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.92, flashStrength: 0.82)
-        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.92, flashStrength: 0.82)
-        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.94, flashStrength: 0.82)
-        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.90, flashStrength: 0.80)
-        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.92, flashStrength: 0.82)
-        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.92, flashStrength: 0.82)
-        case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 1.0, flashStrength: 0.92)
-        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.92, flashStrength: 0.82)
-        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.86, flashStrength: 0.76)
-        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.88, flashStrength: 0.78)
-        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.82, flashStrength: 0.72)
-        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.82, flashStrength: 0.72)
-        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.86, flashStrength: 0.76)
-        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.95, flashStrength: 0.84)
-        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.94, flashStrength: 0.84)
+        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.78, flashStrength: 0.70)
+        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.76, flashStrength: 0.68)
+        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.72, flashStrength: 0.65)
+        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.80, flashStrength: 0.72)
+        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.78, flashStrength: 0.70)
+        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.76, flashStrength: 0.68)
+        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.78, flashStrength: 0.70)
+        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.80, flashStrength: 0.72)
+        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.76, flashStrength: 0.68)
+        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.76, flashStrength: 0.68)
+        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.78, flashStrength: 0.70)
+        case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 1.0, flashStrength: 0.94)
+        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.78, flashStrength: 0.70)
+        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.76, flashStrength: 0.68)
+        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.76, flashStrength: 0.68)
+        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.76, flashStrength: 0.68)
+        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.76, flashStrength: 0.68)
+        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.78, flashStrength: 0.70)
+        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.80, flashStrength: 0.72)
+        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.78, flashStrength: 0.70)
         case .seagull, .pocket4: nil
         }
     }
@@ -129,28 +132,18 @@ extension CCDLook {
         let inv65535: Float = 1.0 / 65535.0
         var rgba = [Float](repeating: 1.0, count: count * 4)
 
-        let isMonoLUT = spec.resourceName == "M1_mono"
         var decoded = false
         raw.withUnsafeBytes { rawBuf in
             guard let rawBase = rawBuf.baseAddress else { return }
             let base = rawBase.advanced(by: 8)
-            // Measure unintended neutral-axis cast baked into the ColorChecker .plut
-            // at mid-grey so white walls, clouds, and paper stay clean & luminous.
-            var neutralBiasR: Float = 0
-            var neutralBiasG: Float = 0
-            var neutralBiasB: Float = 0
-            if !isMonoLUT {
-                let mid = dim / 2
-                let diagIdx = (mid * dim + mid) * dim + mid
-                let off = diagIdx * 6
-                let mr = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: off, as: UInt16.self))) * inv65535
-                let mg = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: off + 2, as: UInt16.self))) * inv65535
-                let mb = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: off + 4, as: UInt16.self))) * inv65535
-                let ml = mr * 0.2126 + mg * 0.7152 + mb * 0.0722
-                neutralBiasR = (mr - ml) * 0.35
-                neutralBiasG = (mg - ml) * 0.35
-                neutralBiasB = (mb - ml) * 0.35
-            }
+            // Preserve luminous white-point ceiling (> 0.99) so bright skylights,
+            // clouds, and lightboxes stay translucent instead of clipping to grey.
+            let whiteOff = (count - 1) * 6
+            let wr = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff, as: UInt16.self))) * inv65535
+            let wg = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff + 2, as: UInt16.self))) * inv65535
+            let wb = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff + 4, as: UInt16.self))) * inv65535
+            let whiteCornerLuma = wr * 0.2126 + wg * 0.7152 + wb * 0.0722
+            let whiteLift = whiteCornerLuma < 0.99 ? (0.996 - whiteCornerLuma) : 0.0
             rgba.withUnsafeMutableBufferPointer { dst in
                 var idx = 0
                 for bIdx in 0..<dim {
@@ -166,16 +159,15 @@ extension CCDLook {
                             var rLut = Float(rU16) * inv65535
                             var gLut = Float(gU16) * inv65535
                             var bLut = Float(bU16) * inv65535
-                            if !isMonoLUT {
-                                let maxId = max(rId, max(gId, bId))
-                                let minId = min(rId, min(gId, bId))
-                                let satId = maxId > 0.001 ? (maxId - minId) / maxId : 0
-                                // Strongest neutral cleanup on greys & bright whites; leaves
-                                // saturated skies, foliage, and warm subjects untouched.
-                                let neutralWeight = (1.0 - smoothstep(0.06, 0.34, satId)) * smoothstep(0.05, 0.25, maxId)
-                                rLut = min(1.0, max(0.0, rLut - neutralBiasR * neutralWeight))
-                                gLut = min(1.0, max(0.0, gLut - neutralBiasG * neutralWeight))
-                                bLut = min(1.0, max(0.0, bLut - neutralBiasB * neutralWeight))
+                            if whiteLift > 0.002 {
+                                let idLuma = rId * 0.2126 + gId * 0.7152 + bId * 0.0722
+                                if idLuma > 0.76 {
+                                    let t = min(1.0, (idLuma - 0.76) / 0.24)
+                                    let boost = whiteLift * (t * t)
+                                    rLut = min(1.0, rLut + boost)
+                                    gLut = min(1.0, gLut + boost)
+                                    bLut = min(1.0, bLut + boost)
+                                }
                             }
                             let outBase = idx * 4
                             dst[outBase]     = rId * invStrength + rLut * strength

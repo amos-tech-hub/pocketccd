@@ -1,5 +1,7 @@
 # 能不能做出 Gloam 那样的照片质感？——先分析
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-19
 对象：Pocket CCD 成片 vs Gloam 成片
 

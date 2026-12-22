@@ -1,7 +1,21 @@
-# PocketCCD Product Feature Specification
+# Aurel product specification
 
-Status: working product definition  
-Last updated: 2026-11-12
+Aurel is an iPhone camera for shooting and sharing classic CCD and film looks. Version 1.2.1 (4) supports iOS 17+.
+
+| User task | Product behavior |
+| --- | --- |
+| Choose a camera | Browse 22 bodies. A70, IX8, X100, GR3 and G200 are free. |
+| Shoot | Preview a look, set focus and exposure, use available lenses and manual controls, or capture RAW on compatible hardware. |
+| Develop and export | Render with film grain and halation, save to Photos, or include an EXIF gallery frame. Pocket Roll supports local organization, backup and restore. |
+| Record video | Full access includes 24P CINE. |
+| Share a look | Recipe Studio supports custom looks. QR cards carry web recipe links for import. |
+| Unlock | Annual subscription or lifetime purchase. The paid bodies share six trial full-resolution saves. |
+
+See [implementation and release evidence](IMPLEMENTATION_STATUS.md) and [purchase behavior](IAP_CONFIGURATION.en.md).
+
+## Original November design specification
+
+The following sections preserve the original scope, acceptance criteria and design rationale for comparison.
 
 ## 1. Product summary
 
@@ -263,4 +277,3 @@ Recommended initial structure:
 7. Test Flash Pair and Flash Sequence in real group sessions.
 8. Add Pocket Roll and automatic contact sheets if sharing behavior validates them.
 9. Prototype Dual Memory only after the core single-camera experience is stable.
-

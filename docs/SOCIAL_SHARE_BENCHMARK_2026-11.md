@@ -1,5 +1,7 @@
 # 分享出去的图/视频长什么样：同类 CCD App 基准 × PocketCCD 输出对照
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-15  
 范围：**成片本身**（发到 Instagram / TikTok 的那张图、那条视频）——画幅、边框、日期戳、肤色与高光、颗粒、署名、视频规格；不讨论分享按钮的流程。  
 方法：同类 App 官方配方/指南、创作者内容拆解、App Store 页、以及把 `CCDLook` 参数原样套到一张直闪夜景参考图上做的渲染对照（图见 `docs/assets/social-benchmark/`）。  

@@ -1,5 +1,7 @@
 # App Store Connect 元数据（1.1.3 品牌升级版 · EN + zh-Hans）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 > 严格校验 Apple 字符上限：**Name ≤ 30** / **Subtitle ≤ 30** / **Keywords ≤ 100**。
 > 配套截图目录：`store/iphone/en/` 与 `store/iphone/zh-Hans/`（1206×2622，不透明 PNG）。
 

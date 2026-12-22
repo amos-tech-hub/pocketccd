@@ -33,10 +33,12 @@ struct PocketCCDApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     private var showsOnboarding: Bool {
+        #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-PCCDForceOnboarding") {
             return !didFinishOnboardingThisLaunch
         }
-        return !didCompleteOnboarding
+        #endif
+        return false
     }
 
     private var isUITestRun: Bool {

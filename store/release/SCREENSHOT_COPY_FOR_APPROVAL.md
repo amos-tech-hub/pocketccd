@@ -1,5 +1,7 @@
 # PocketCCD Screenshot Copy · Approval Required
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 Approved on 2026-11-16. `store/copy-deck.json` is unlocked for final generation.
 
 Badges were revised from the placeholder markers `SAFE` / `CCD` to value props (`NO SUBSCRIPTION` / `ON-DEVICE`) so no internal annotation ships in the artwork.

@@ -1,5 +1,7 @@
 # PocketCCD — 是否值得做（lifetime 模型复核）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 复核日期：2026-11-12  
 数据来源：iTunes Search/Lookup API（us storefront，当日快照）、`scripts/lifetime_screen.py`
 

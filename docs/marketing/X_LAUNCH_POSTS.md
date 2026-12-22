@@ -1,5 +1,7 @@
 # X 发布文案（上架当天）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../store/release/ASC_1_2_1.md).
+
 链接占位：`https://apps.apple.com/app/id0000000000`
 
 ## 主推（推荐）

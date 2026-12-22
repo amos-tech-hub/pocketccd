@@ -7,6 +7,7 @@ struct ZoomableImage: UIViewRepresentable {
     var shouldResetZoom: Bool = false
     var onZoomIn: (() -> Void)? = nil
     var onSwipeDownDismiss: (() -> Void)? = nil
+    var onComparePressChanged: ((Bool) -> Void)? = nil
 
     func makeUIView(context: Context) -> UIScrollView {
         let scroll = ZoomableScrollView()
@@ -29,6 +30,7 @@ struct ZoomableImage: UIViewRepresentable {
         context.coordinator.imageView = imageView
         context.coordinator.onZoomIn = onZoomIn
         context.coordinator.onSwipeDownDismiss = onSwipeDownDismiss
+        context.coordinator.onComparePressChanged = onComparePressChanged
 
         let doubleTap = UITapGestureRecognizer(
             target: context.coordinator,
@@ -43,12 +45,22 @@ struct ZoomableImage: UIViewRepresentable {
         )
         dismissPan.delegate = context.coordinator
         scroll.addGestureRecognizer(dismissPan)
+
+        let comparePress = UILongPressGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleComparePress(_:))
+        )
+        comparePress.minimumPressDuration = 0.14
+        comparePress.allowableMovement = 32
+        comparePress.cancelsTouchesInView = false
+        scroll.addGestureRecognizer(comparePress)
         return scroll
     }
 
     func updateUIView(_ scroll: UIScrollView, context: Context) {
         context.coordinator.onZoomIn = onZoomIn
         context.coordinator.onSwipeDownDismiss = onSwipeDownDismiss
+        context.coordinator.onComparePressChanged = onComparePressChanged
         if context.coordinator.imageView?.image !== image {
             context.coordinator.imageView?.image = image
             scroll.setNeedsLayout()
@@ -67,7 +79,20 @@ struct ZoomableImage: UIViewRepresentable {
         weak var imageView: UIImageView?
         var onZoomIn: (() -> Void)?
         var onSwipeDownDismiss: (() -> Void)?
+        var onComparePressChanged: ((Bool) -> Void)?
         var didNotifyZoomIn = false
+
+        @objc func handleComparePress(_ gesture: UILongPressGestureRecognizer) {
+            guard let onComparePressChanged else { return }
+            switch gesture.state {
+            case .began:
+                onComparePressChanged(true)
+            case .ended, .cancelled, .failed:
+                onComparePressChanged(false)
+            default:
+                break
+            }
+        }
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
@@ -486,15 +511,18 @@ struct RollPhotoPreview: View {
 
     private func share(_ entry: RollEntry) {
         guard let image = activeImage(for: entry) else { return }
-        sharePayload = RollSharePayload(items: [image])
+        let activeLook = redevelopedByID[entry.id]?.look ?? CCDLook(rawValue: entry.cameraRawValue)
+        let item: Any = ShareFileExporter.writeJPEG(image, camera: activeLook, date: entry.createdAt) ?? image
+        sharePayload = RollSharePayload(items: [item])
     }
 
     private func save(_ entry: RollEntry) {
         guard !isSaving, let image = activeImage(for: entry) else { return }
+        let activeLook = redevelopedByID[entry.id]?.look ?? CCDLook(rawValue: entry.cameraRawValue)
         isSaving = true
         Task { @MainActor in
             let saved = await CameraController.saveToLibrary(image, capturedAt: entry.createdAt,
-                                                             metadata: entry.metadata)
+                                                             metadata: entry.metadata, look: activeLook)
             isSaving = false
             if saved { savedIDs.insert(entry.id) }
             showNote(saved ? String(localized: "Saved to Photos") : String(localized: "Couldn’t save"))

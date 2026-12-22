@@ -1,12 +1,86 @@
+import ImageIO
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
+
+/// Canonical filename builder shared across auto-save, manual save, Live Photo
+/// save, and share export so every photo uses `yyyyMMdd_HHmmss_<badgeCode>.<ext>`
+/// (e.g. `20261221_133849_G200.jpg`).
+enum PhotoExportNaming {
+    nonisolated static func filename(
+        date: Date,
+        look: CCDLook? = nil,
+        suffix: String? = nil,
+        fileExtension: String = "jpg"
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyyMMdd_HHmmss"
+
+        var parts = [formatter.string(from: date)]
+        if let code = look?.badgeCode, !code.isEmpty {
+            parts.append(code)
+        }
+        if let suffix, !suffix.isEmpty {
+            parts.append(suffix)
+        }
+        return parts.joined(separator: "_") + "." + fileExtension
+    }
+}
+
+/// Writes a Display P3 JPEG to a cleanly named temporary file so AirDrop,
+/// Files, and Messages show `20261221_133849_G200.jpg` instead of iOS's
+/// generic `JPEG图像-<UUID>.jpeg`.
+enum ShareFileExporter {
+    static func writeJPEG(
+        _ image: UIImage,
+        camera: CCDLook? = nil,
+        date: Date = .now,
+        suffix: String? = nil
+    ) -> URL? {
+        let exported = ImagingColorPipeline.exportImage(image) ?? image
+        guard let cgImage = exported.cgImage else { return nil }
+
+        let filename = PhotoExportNaming.filename(
+            date: date,
+            look: camera,
+            suffix: suffix,
+            fileExtension: "jpg"
+        )
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("AurelShare", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(filename)
+        try? FileManager.default.removeItem(at: url)
+
+        guard let destination = CGImageDestinationCreateWithURL(
+            url as CFURL,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else { return nil }
+        let props: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: 0.95,
+        ]
+        CGImageDestinationAddImage(destination, cgImage, props as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return url
+    }
+}
 
 struct ActivityShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     let onComplete: (Bool) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let preparedItems: [Any] = items.map { item in
+            if let image = item as? UIImage,
+               let fileURL = ShareFileExporter.writeJPEG(image) {
+                return fileURL
+            }
+            return item
+        }
+        let controller = UIActivityViewController(activityItems: preparedItems, applicationActivities: nil)
         controller.completionWithItemsHandler = { _, completed, _, _ in
             onComplete(completed)
         }

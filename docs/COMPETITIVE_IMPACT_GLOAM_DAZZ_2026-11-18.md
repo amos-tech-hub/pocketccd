@@ -1,5 +1,7 @@
 # Gloam / Dazz 影响评估与命名简化结论
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-18（Asia/Shanghai）
 数据源：iTunes Search / Lookup API（US、CN 店，当日抓取）、Sensor Tower / Storelift 公开页、App Store 产品页、公开评测
 适用对象：PocketCCD（未上架；`store/release/APP_REVIEW_AND_PRIVACY.md` 仍列有 ASC 内购与归档上传两项阻塞）

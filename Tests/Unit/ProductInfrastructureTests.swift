@@ -4424,13 +4424,14 @@ struct V130FeaturesTests {
         #expect(abs(fb - 0.22) < 0.0001)
     }
 
-    @Test("Zero-ISP Bayer RAW decode profile aligns midtones with live preview without AI sharpening or HDR")
+    @Test("Zero-ISP Bayer RAW decode profile keeps clean daylight shadows without AI sharpening or HDR")
     func bayerRAWDecodeProfileAlignment() {
+        #expect(CameraController.bayerRAWMaxISO <= 300)
         let bayer = CameraController.rawDecodeProfile(isBayerRAW: true)
         #expect(bayer.sharpnessAmount == 0.0)
         #expect(bayer.localToneMapAmount == 0.0)
-        #expect((bayer.boostAmount ?? 0) >= 0.55)
-        #expect((bayer.boostShadowAmount ?? 0) >= 0.25)
+        #expect((bayer.colorNoiseReductionAmount ?? 0) >= 0.90)
+        #expect((bayer.boostShadowAmount ?? 1) <= 0.12)
 
         let proRAW = CameraController.rawDecodeProfile(isBayerRAW: false)
         #expect(proRAW.localToneMapAmount <= 0.60)
@@ -4476,13 +4477,15 @@ struct V130FeaturesTests {
         #expect(abs(bm - 0.55) < 0.0001)
     }
 
-    @Test("35mm film bodies apply optical emulsion softness while modern digital flagships stay razor clean")
+    @Test("All bodies preserve razor micro-contrast without whole-frame blur or grey highlight clipping")
     func filmEmulsionSoftnessSeparation() {
-        for filmBody in [CCDLook.kodakGold, .fujiNeg, .cinema, .instant, .nostalgic, .seagull] {
-            #expect(filmBody.emulsionSoftness >= 0.30)
+        for look in CCDLook.allCases {
+            #expect(look.emulsionSoftness == 0.0)
+            #expect(look.whiteClamp == 1.0)
         }
-        for digitalFlagship in [CCDLook.leica, .medium, .street, .pocket4, .chrome, .kodak645] {
-            #expect(digitalFlagship.emulsionSoftness == 0.0)
+        for purePLUT in [CCDLook.kodakGold, .fujiNeg, .cinema, .leica, .medium, .street] {
+            let s = purePLUT.bundledLUT?.strength ?? 0
+            #expect(s >= 0.72 && s <= 0.85)
         }
     }
 
@@ -4516,33 +4519,29 @@ struct V130FeaturesTests {
         let outDir = URL(fileURLWithPath: "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/clean_film_preview")
         if FileManager.default.fileExists(atPath: outDir.path) {
             let scenes: [(String, String)] = [
-                ("beach", "/Users/adam/code/apple/PocketCCD/store/samples-us/coastal-surfers-cc0.jpg"),
-                ("cafe", "/Users/adam/code/apple/PocketCCD/store/samples-us/cafe-chairs-cc0.jpg"),
-                ("street", "/Users/adam/code/apple/PocketCCD/store/samples-us/tokyo-alley-cc0.jpg"),
-                ("portrait", "/Users/adam/code/apple/PocketCCD/pictures/1209/IMG_7727.HEIC"),
-                ("flowers", "/Users/adam/code/apple/PocketCCD/pictures/1209/IMG_7745.HEIC")
+                ("hall", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/orig_1221/orig_hall.jpg"),
+                ("platform", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/orig_1221/orig_platform.jpg"),
+                ("sky", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/orig_1221/orig_sky.jpg"),
+                ("lamp", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/vs_gloam_2209/orig_lamp.jpg")
             ]
             let looks: [(String, CCDLook)] = [
-                ("X100", .fujiNeg),
-                ("GR3", .street),
                 ("G200", .kodakGold),
-                ("5219", .cinema),
-                ("M11", .leica)
+                ("T3", .negative),
+                ("GR3", .street)
             ]
             for (sceneName, path) in scenes {
-                guard let src = UIImage(contentsOfFile: path) else { continue }
-                let maxSide: CGFloat = 1080
+                guard let src = UIImage(contentsOfFile: path)?.withOrientationBakedIn() else { continue }
+                let maxSide: CGFloat = 2000
                 let scale = min(1, maxSide / max(src.size.width, src.size.height))
                 let target = CGSize(width: round(src.size.width * scale), height: round(src.size.height * scale))
-                let resized = UIGraphicsImageRenderer(size: target).image { _ in
+                let fmt = UIGraphicsImageRendererFormat()
+                fmt.scale = 1
+                let resized = UIGraphicsImageRenderer(size: target, format: fmt).image { _ in
                     src.draw(in: CGRect(origin: .zero, size: target))
-                }
-                if let origData = resized.jpegData(compressionQuality: 0.90) {
-                    try? origData.write(to: outDir.appendingPathComponent("\(sceneName)_0_orig.jpg"))
                 }
                 for (tag, look) in looks {
                     if let graded = look.render(resized, dateStamp: false, wideGamut: true),
-                       let data = ImagingColorPipeline.encodeJPEG(graded, quality: 0.92) {
+                       let data = ImagingColorPipeline.encodeJPEG(graded, quality: 0.94) {
                         try? data.write(to: outDir.appendingPathComponent("\(sceneName)_\(tag).jpg"))
                     }
                 }

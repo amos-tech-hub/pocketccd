@@ -1,5 +1,7 @@
 # Pocket CCD 1.1.0 文案交接稿
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 ## 可直接转发的版本介绍
 
 Pocket CCD 是一款 iPhone 复古相机。1.0.3 有 8 台虚拟机身，1.1.0 新增 10 台，共 18 台。建议保留 Pocket CCD 作为主名，在商店标题里带上「胶片」，用样片让人看懂 18 台机身的差别。

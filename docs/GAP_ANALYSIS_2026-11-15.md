@@ -1,5 +1,7 @@
 # 产品文档 vs 当前实现 · 差距盘点
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 对照基准：`docs/PRODUCT_SPEC.md`（v2026-11-12）、`docs/PRODUCT_BACKLOG.md`、
 `docs/IAP_CONFIGURATION.md`。盘点时间：2026-11-15。
 

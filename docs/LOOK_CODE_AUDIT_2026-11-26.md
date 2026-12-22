@@ -1,5 +1,7 @@
 # 「实拍 → 代码定位」核验（2026-11-26）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 对象：外部对 `docs/SAMPLE_REVIEW_2026-11-26.md` 做的一次代码归因（白点 0.968、H1 toe 0.024、
 P3 diffusion 0.22、N2 tint 3），以及它给出的三条改动建议。
 方法：逐条对代码（行号 + 实际计算）+ 对 1126 成片的逐 bin 直方图核验。

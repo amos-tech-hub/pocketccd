@@ -1,5 +1,7 @@
 # YouTube 上架推广（Shorts + 长视频）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../store/release/ASC_1_2_1.md).
+
 链接占位：`https://apps.apple.com/app/id0000000000`
 视频素材：`store/video/pocket-ccd-shorts-9s.mp4`（1080×1920，9s，无声，首帧是满幅直闪成片）
 长版（15s，含 2003 钩子）：`store/video/pocket-ccd-launch-15s.mp4`

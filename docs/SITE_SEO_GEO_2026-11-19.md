@@ -1,5 +1,7 @@
 # 官网 SEO / GEO 改版 · 2026-11-19（上架后）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 App 已于 2026-11-18 上架（id `6834433326`，US 等 9 个 storefront）。本次把
 `pocketccd.doublenine.work` 从"支撑页"改成"上架落地页"，并补齐 SEO 与 GEO。
 

@@ -1,5 +1,7 @@
 # 原片归档与机身记忆（2026-11-16）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 这一轮是 P0：补上两处「产品说了但代码没做」的欠账，并给后续调色建立证据链。
 
 ## 1. 为什么先做这两件

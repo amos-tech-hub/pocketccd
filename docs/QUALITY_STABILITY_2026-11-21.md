@@ -1,5 +1,7 @@
 # 成像稳定性改进（2026-11-21）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 ## 本次实现
 
 - 场景白平衡的蓝通道补偿在 R/B=1.05、1.60 两个阈值附近连续过渡，避免微小构图变化触发约 8% 的通道跳变。过渡带宽为 R/B 0.05，带外保持原有补偿与 ±8% 上限。

@@ -1,5 +1,7 @@
 # A · INSTRUMENT — 首页定稿规格
 
+> Design reference for the prototype in this directory. See the [current app specification](../../../docs/PRODUCT_SPEC.md) for shipped scope.
+
 选定方向：**A（仪表式）**。画布 393 × 852 pt，渲染 1179 × 2556 px（@3x）。
 所有尺寸为 pt，8 pt 基准网格，屏幕左右边距 12 pt（比 prototype 的 16 pt 更紧，给取景器让出宽度）。
 

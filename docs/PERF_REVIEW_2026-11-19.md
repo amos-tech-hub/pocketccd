@@ -1,5 +1,7 @@
 # 性能审查 · 2026-11-19（「试用时会卡」）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 方法：静态审查 + 在 XCTest 里对三条热路径做微基准（模拟器 CPU/Metal，12MP 真实样张
 `pictures/IMG_5610.JPG`）+ 在预览管线里加了一个 DEBUG 统计器，等设备解锁后可直接读真机数值。
 

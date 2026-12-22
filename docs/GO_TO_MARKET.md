@@ -1,5 +1,7 @@
 # Pocket CCD 推广方案（90 天）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-13  
 前提：产品按 `docs/DECISION_LIFETIME_SCREEN.md` 收窄为 $9.99 买断 + 3 台相机 + 保存/分享，英文区先发。
 

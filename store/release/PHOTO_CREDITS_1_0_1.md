@@ -1,5 +1,7 @@
 # 商店截图照片来源与许可
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 2026-11-22 · 用于 Pocket CCD 1.0.1 (3) 商店截图与搜索创意图
 
 ## 使用的照片

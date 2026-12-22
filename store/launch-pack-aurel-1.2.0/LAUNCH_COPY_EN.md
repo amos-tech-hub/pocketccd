@@ -1,5 +1,7 @@
 # Aurel v1.2.0 — US Launch Copy Pack (Reddit · X/Twitter · Peerlist / Product Hunt)
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../release/ASC_1_2_1.md).
+
 App Store Link: `https://apps.apple.com/app/id6834433326`
 Visuals in this folder:
 - `01-real-iphone16plus-6bodies.jpg` — 6 real iPhone 16 Plus shots (same flowers, 6 calibrated bodies, straight out of shutter)

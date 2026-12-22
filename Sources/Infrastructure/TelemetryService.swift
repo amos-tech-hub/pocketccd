@@ -8,6 +8,8 @@ enum TelemetryService {
     static let appID = "E78E1172-70FE-4A04-B977-8158E6F95636"
     private static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/")!
     private static let installIDKey = "pocketCCD.telemetry.anonInstallID"
+    private static let firstSessionDateKey = "pocketCCD.telemetry.firstSessionDate"
+    private static let sessionID = UUID().uuidString
 
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -15,6 +17,20 @@ enum TelemetryService {
         config.waitsForConnectivity = false
         return URLSession(configuration: config)
     }()
+
+    private static var firstSessionDate: String {
+        let defaults = UserDefaults.standard
+        if let existing = defaults.string(forKey: firstSessionDateKey), !existing.isEmpty {
+            return existing
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        defaults.set(today, forKey: firstSessionDateKey)
+        return today
+    }
 
     private static var anonymousUserHash: String {
         let defaults = UserDefaults.standard
@@ -46,6 +62,7 @@ enum TelemetryService {
             "TelemetryDeck.AppInfo.version": version,
             "TelemetryDeck.AppInfo.buildNumber": build,
             "TelemetryDeck.AppInfo.versionAndBuildNumber": "\(version) \(build)",
+            "TelemetryDeck.Acquisition.firstSessionDate": firstSessionDate,
             "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
             "locale": Locale.current.identifier,
         ]
@@ -63,6 +80,7 @@ enum TelemetryService {
         let body: [[String: Any]] = [[
             "appID": appID,
             "clientUser": anonymousUserHash,
+            "sessionID": sessionID,
             "type": type,
             "isTestMode": isTestMode,
             "payload": payload,

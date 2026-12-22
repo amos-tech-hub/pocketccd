@@ -1,5 +1,7 @@
 # 2026-11-26 · 同一张夜景，三台机身（对比图）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../release/ASC_1_2_1.md).
+
 一张对比图，两种尺寸、两种语言，全部来自 `pictures/test2` 的真实成片：
 A7（暖调 2003）/ N2（绿影颗粒）/ M1（银盐黑白），同一晚同一机位。
 

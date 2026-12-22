@@ -1,5 +1,7 @@
 # 自定义配方与批量重调：可行性拆解
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-15
 状态：**仅分析，未改代码。** 本文回答"要不要做、怎么做、代价多大"，不包含实现。
 

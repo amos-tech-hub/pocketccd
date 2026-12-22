@@ -197,6 +197,7 @@ final class CameraController: NSObject {
     private nonisolated static let captureContext = CCDLook.sharedRenderContext
     private var activeInput: AVCaptureDeviceInput?
     private var highlightExposure = HighlightExposureState()
+    private var lastAppliedAutoBias: Float = 0
     private var captureContinuation: CheckedContinuation<CapturedPhoto, Error>?
     private var captureCompletion = PhotoCaptureCompletion<CapturedPhoto>()
     private var captureRequestID: Int64?
@@ -486,14 +487,12 @@ final class CameraController: NSObject {
             && !proModeEnabled
             && !expectsFlash
             && photoOutput.isAppleProRAWEnabled
-        let isPhysicalBackWide = cameraPosition == .back
-            && activeInput?.device.isVirtualDevice == false
-        let canUseBayerRAW = isProRAWActive
-            && !useAppleProRAW
-            && !proModeEnabled
-            && !expectsFlash
-            && isPhysicalBackWide
-            && zoomFactor <= 1.02
+        // Single-frame 12-bit Bayer RAW on non-Pro iPhones forces `.speed`
+        // (no multi-frame alignment/stabilization) and soft single-frame decode,
+        // causing indoor motion blur and flat midtones compared to Apple's
+        // multi-frame fused capture. Reserve RAW capture exclusively for
+        // multi-frame Apple ProRAW on Pro iPhones.
+        let canUseBayerRAW = false
         let settings: AVCapturePhotoSettings
         let useBayerRAW: Bool
         if useAppleProRAW,
@@ -982,10 +981,31 @@ final class CameraController: NSObject {
         }
     }
 
+    private var isAutoSwitchingLensFromZoom = false
+
     func adjustZoom(by scale: CGFloat) {
         guard let device = activeInput?.device else { return }
         let maximum = min(device.activeFormat.videoMaxZoomFactor, 5)
         let target = min(max(zoomFactor * scale, 1), maximum)
+
+        // When pinching in past ~1× from the 0.5× ultra-wide lens, hand off to
+        // the sharper 48MP main wide sensor instead of digitally cropping the
+        // 12MP f/2.2 ultra-wide lens to 35–50mm.
+        if selectedLens == .ultraWide,
+           target >= 1.95,
+           availableLenses.contains(.wide),
+           !isAutoSwitchingLensFromZoom {
+            isAutoSwitchingLensFromZoom = true
+            let wideZoom = max(1, target / 2.0)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.switchLens(to: .wide)
+                self.applyZoomFactor(wideZoom)
+                self.isAutoSwitchingLensFromZoom = false
+            }
+            return
+        }
+
         zoomFactor = target
         sessionQueue.async {
             do {
@@ -1001,6 +1021,7 @@ final class CameraController: NSObject {
         let target = min(max(value, device.minExposureTargetBias), device.maxExposureTargetBias)
         exposureBias = target
         highlightExposure = HighlightExposureState()
+        lastAppliedAutoBias = 0
         sessionQueue.async {
             do {
                 try device.lockForConfiguration()
@@ -1013,6 +1034,7 @@ final class CameraController: NSObject {
     func setProMode(_ enabled: Bool) {
         proModeEnabled = enabled
         highlightExposure = HighlightExposureState()
+        lastAppliedAutoBias = 0
         guard let device = activeInput?.device else { return }
         let requestedISO = manualISO
         let requestedShutter = shutterSeconds
@@ -1079,19 +1101,22 @@ final class CameraController: NSObject {
         }
     }
 
-    func save(_ image: UIImage, capturedAt: Date = .now, metadata: PhotoFrameMetadata? = nil) async -> Bool {
+    func save(_ image: UIImage, capturedAt: Date = .now, metadata: PhotoFrameMetadata? = nil, look: CCDLook? = nil) async -> Bool {
         await Self.saveToLibrary(image, capturedAt: capturedAt, metadata: metadata,
-                                 location: LocationTagger.shared.captureLocation())
+                                 location: LocationTagger.shared.captureLocation(), look: look)
     }
 
     static func saveToLibrary(_ image: UIImage, capturedAt: Date,
-                              metadata: PhotoFrameMetadata? = nil, location: CLLocation? = nil) async -> Bool {
+                              metadata: PhotoFrameMetadata? = nil, location: CLLocation? = nil,
+                              look: CCDLook? = nil) async -> Bool {
         var outcome = "failed"
         var reason = "write"
         defer {
-            TelemetryService.send("saveResult", parameters: [
+            var params: [String: String] = [
                 "destination": "photos", "media": "photo", "outcome": outcome, "reason": reason,
-            ])
+            ]
+            if let look { params["look"] = look.badgeCode }
+            TelemetryService.send("saveResult", parameters: params)
         }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
@@ -1112,12 +1137,15 @@ final class CameraController: NSObject {
             reason = "encode"
             return false
         }
+        let fileExtension = encoded.type == .heic ? "heic" : "jpg"
+        let filename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: fileExtension)
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let request = PHAssetCreationRequest.forAsset()
                 request.creationDate = capturedAt
                 let options = PHAssetResourceCreationOptions()
                 options.uniformTypeIdentifier = encoded.type.identifier
+                options.originalFilename = filename
                 request.addResource(with: .photo, data: encoded.data, options: options)
             }
             outcome = "success"
@@ -1266,13 +1294,15 @@ final class CameraController: NSObject {
         }
     }
 
-    func saveLivePhoto(image: UIImage, videoURL: URL, capturedAt: Date = .now) async -> Bool {
+    func saveLivePhoto(image: UIImage, videoURL: URL, capturedAt: Date = .now, look: CCDLook? = nil) async -> Bool {
         var outcome = "failed"
         var reason = "write"
         defer {
-            TelemetryService.send("saveResult", parameters: [
+            var params: [String: String] = [
                 "destination": "photos", "media": "livePhoto", "outcome": outcome, "reason": reason,
-            ])
+            ]
+            if let look { params["look"] = look.badgeCode }
+            TelemetryService.send("saveResult", parameters: params)
         }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
@@ -1281,11 +1311,17 @@ final class CameraController: NSObject {
         }
         do {
             let resources = try await LivePhotoResourceBuilder.make(image: image, videoURL: videoURL)
+            let photoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "jpg")
+            let videoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "mov")
             try await PHPhotoLibrary.shared().performChanges {
                 let request = PHAssetCreationRequest.forAsset()
                 request.creationDate = capturedAt
-                request.addResource(with: .photo, fileURL: resources.photoURL, options: nil)
-                request.addResource(with: .pairedVideo, fileURL: resources.videoURL, options: nil)
+                let photoOptions = PHAssetResourceCreationOptions()
+                photoOptions.originalFilename = photoFilename
+                let videoOptions = PHAssetResourceCreationOptions()
+                videoOptions.originalFilename = videoFilename
+                request.addResource(with: .photo, fileURL: resources.photoURL, options: photoOptions)
+                request.addResource(with: .pairedVideo, fileURL: resources.videoURL, options: videoOptions)
             }
             try? FileManager.default.removeItem(at: resources.photoURL)
             try? FileManager.default.removeItem(at: resources.videoURL)
@@ -1338,10 +1374,13 @@ final class CameraController: NSObject {
 
     private func requestCameraAccess() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized: true
-        case .notDetermined: await AVCaptureDevice.requestAccess(for: .video)
-        case .denied, .restricted: false
-        @unknown default: false
+        case .authorized: return true
+        case .notDetermined:
+            let granted = await AVCaptureDevice.requestAccess(for: .video)
+            TelemetryService.send("cameraPermission", parameters: ["status": granted ? "authorized" : "denied"])
+            return granted
+        case .denied, .restricted: return false
+        @unknown default: return false
         }
     }
 
@@ -1459,9 +1498,10 @@ final class CameraController: NSObject {
         hardwareFlash: Bool = false,
         fastCapture: Bool = false
     ) -> AVCapturePhotoOutput.QualityPrioritization {
-        // Computational fusion may override custom ISO/shutter unless speed is
-        // requested. Standard captures use `.balanced` to avoid multi-frame
-        // Deep Fusion shutter stalls while preserving 12 MP detail.
+        // Non-Pro standard captures lock to `.balanced` multi-frame fusion for
+        // crisp zero-blur detail, full 255 highlight headroom, and clean low-light
+        // shadows; Pro iPhones use 12-bit Apple ProRAW. Manual exposure & flash
+        // keep `.speed` so custom shutter/ISO and flash sync are honored.
         if manualExposure || hardwareFlash { return .speed }
         return fastCapture ? .balanced : .quality
     }
@@ -1489,9 +1529,9 @@ final class CameraController: NSObject {
         guard let device = activeInput?.device, device.uniqueID == deviceID,
               !proModeEnabled, !isCapturing, !movieOutput.isRecording,
               abs(exposureBias) < 0.01 else { return }
-        let oldBias = highlightExposure.bias
         let bias = highlightExposure.update(scene)
-        guard abs(bias - oldBias) > 0.005 else { return }
+        guard abs(bias - lastAppliedAutoBias) > 0.005 else { return }
+        lastAppliedAutoBias = bias
         sessionQueue.async {
             guard device.exposureMode == .continuousAutoExposure else { return }
             do {
@@ -1504,6 +1544,7 @@ final class CameraController: NSObject {
 
     private func refreshCapabilities() {
         highlightExposure = HighlightExposureState()
+        lastAppliedAutoBias = 0
         previewPipeline.setMeteringHandler { [weak self] scene, deviceID in
             self?.applySceneMetering(scene, deviceID: deviceID)
         }
@@ -1619,14 +1660,19 @@ final class CameraController: NSObject {
         let localToneMapAmount: Float
     }
 
+    /// Maximum sensor ISO for single-frame non-Pro Bayer RAW. Above this indoor/night
+    /// threshold, multi-frame fused capture produces dramatically cleaner shadows and
+    /// matches Apple ProRAW on Pro iPhones.
+    nonisolated static let bayerRAWMaxISO: Float = 250
+
     nonisolated static func rawDecodeProfile(isBayerRAW: Bool) -> RAWDecodeProfile {
         if isBayerRAW {
             return RAWDecodeProfile(
                 sharpnessAmount: 0.0,
-                luminanceNoiseReductionAmount: 0.24,
-                colorNoiseReductionAmount: 0.85,
-                boostAmount: 0.58,
-                boostShadowAmount: 0.28,
+                luminanceNoiseReductionAmount: 0.36,
+                colorNoiseReductionAmount: 0.92,
+                boostAmount: 0.46,
+                boostShadowAmount: 0.08,
                 localToneMapAmount: 0.0
             )
         }
@@ -2023,14 +2069,14 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
         let captured = (decoded ?? encoded.flatMap { UIImage(data: $0)?.withOrientationBakedIn() }).map {
-            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: rawDecoded != nil))
+            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: rawDecoded != nil && !isBayerRAW))
         }
         #if DEBUG
         // The look gates on scene EV; printing it here is the cheapest way to
         // tell a stale build from a stalled metering path when a daylight
         // re-shoot lands without the expected tone shift.
         let conditions = PhotoFrameMetadata(photo.metadata).imagingConditions
-        print("[PocketCCD] ev100=\(conditions.ev100.map { String(format: "%.1f", $0) } ?? "nil") iso=\(conditions.iso.map { String(format: "%.0f", $0) } ?? "nil")")
+        print("[PocketCCD] ev100=\(conditions.ev100.map { String(format: "%.1f", $0) } ?? "nil") iso=\(conditions.iso.map { String(format: "%.0f", $0) } ?? "nil") isRaw=\(photo.isRawPhoto) bayer=\(isBayerRAW) rawOK=\(rawDecoded != nil) decOK=\(decoded != nil) capOK=\(captured != nil) err=\(String(describing: error))")
         #endif
         let uniqueID = photo.resolvedSettings.uniqueID
         Task { @MainActor in

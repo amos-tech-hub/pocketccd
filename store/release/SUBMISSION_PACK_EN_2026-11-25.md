@@ -1,5 +1,7 @@
 # Pocket CCD · App Store Submission Pack (English)
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](ASC_1_2_1.md).
+
 Prepared: 2026-11-25 (Asia/Shanghai)
 Version: **1.0.2 (build 5)** · Bundle `work.doublenine.pocketccd` · iPhone only · iOS 17+
 Price: free download + one non-consumable in-app purchase **$9.99** (`work.doublenine.pocketccd.full`)

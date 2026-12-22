@@ -1,5 +1,7 @@
 # Instagram 上 CCD/胶片用户在发什么、想要什么
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期 2026-11-20。来源：Gloam 的小红书/App Store 讨论、Dazz CCD CAM 指南、Grazia/Adorama 的 digicam 趋势报道、NOMO/Kapi 的商店评论。用于决定 Pocket CCD 改什么。
 
 ## 1. 他们在发什么

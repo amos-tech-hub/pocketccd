@@ -1,5 +1,7 @@
 # 提升项与预计目标（2026-11-19）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 前提：先完成 1.0.1 收尾（验收 → 上传），以下排在其后。数字除标注"实测"外均为**预计目标**，验收以量测为准。
 
 ## A. 拍照速度

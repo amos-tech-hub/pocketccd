@@ -1,5 +1,7 @@
 # 本地化审计 · 2026-11-25
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 起因：清完旧三页引导的死 key 后，发现 `Localizable.xcstrings` 里有一批 key 只有 en 值或完全没有
 localizations。逐个查了源码里的用法，按「技术串 / 真该翻译」分开，该补的补齐。
 

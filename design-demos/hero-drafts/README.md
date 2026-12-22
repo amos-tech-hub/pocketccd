@@ -1,5 +1,7 @@
 # PocketCCD hero drafts
 
+> Design reference for the prototype in this directory. See the [current app specification](../../docs/PRODUCT_SPEC.md) for shipped scope.
+
 Eight App Store first-screenshot drafts, each rebuilt from one of the eight
 top-ranked US retro-camera listings sampled on 2026-11-14. Same canvas
 (1290 × 2796), same product claim: direct flash, burned-in date stamp, three CCD

@@ -1,5 +1,7 @@
 # PocketCCD Product and Competitive Research
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 Last updated: 2026-11-12
 
 ## Working product thesis

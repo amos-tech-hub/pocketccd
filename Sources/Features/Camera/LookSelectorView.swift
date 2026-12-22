@@ -35,6 +35,53 @@ enum VisibleCameraStore {
     }
 }
 
+/// Scene-first camera quick filter so photographers can immediately find the
+/// best camera for current lighting (sunlight, snow/overcast, portrait, night,
+/// cinema, mono/instant) without memorizing 22 body codes.
+enum ShootingScene: String, CaseIterable, Identifiable, Sendable {
+    case daylight
+    case snowOvercast
+    case portrait
+    case night
+    case cinema
+    case mono
+
+    var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .daylight: "sun.max"
+        case .snowOvercast: "snowflake"
+        case .portrait: "person.crop.circle"
+        case .night: "moon.stars"
+        case .cinema: "film"
+        case .mono: "circle.lefthalf.filled"
+        }
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .daylight: "Daylight"
+        case .snowOvercast: "Snow & Overcast"
+        case .portrait: "Portrait"
+        case .night: "Night"
+        case .cinema: "Cinema"
+        case .mono: "Mono & Instant"
+        }
+    }
+
+    var recommendedLooks: [CCDLook] {
+        switch self {
+        case .daylight:     [.kodakGold, .fujiNeg, .fujiReala, .negative, .nostalgic, .amber, .chrome, .compact]
+        case .snowOvercast: [.medium, .filmLook, .leica, .fujiNeg, .negative, .street, .fujiReala]
+        case .portrait:     [.medium, .portrait, .kodakGold, .pocket4, .glow, .kodak645, .fujiReala]
+        case .night:        [.cinema, .party, .leica, .night, .filmLook, .medium]
+        case .cinema:       [.filmLook, .cinema, .leica, .medium, .street, .nostalgic]
+        case .mono:         [.mono, .instant, .seagull]
+        }
+    }
+}
+
 struct LookSelector: View {
     @Binding var selection: CCDLook
     let isFullUnlocked: Bool
@@ -42,9 +89,14 @@ struct LookSelector: View {
     var onDismiss: (() -> Void)? = nil
 
     @State private var isManaging = false
-    @State private var selectedCategory: CCDLook.Category? = nil
+    @AppStorage("pocketCCD.selectedSceneFilter") private var selectedSceneRaw: String = ""
     @State private var hiddenRawValues: Set<String> = VisibleCameraStore.hiddenRawValues()
     @State private var tiltUI = DeviceTiltUI.shared
+
+    private var selectedScene: ShootingScene? {
+        get { ShootingScene(rawValue: selectedSceneRaw) }
+        nonmutating set { selectedSceneRaw = newValue?.rawValue ?? "" }
+    }
 
     private func gridColumns(isLandscape: Bool) -> [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: isLandscape ? 8 : 10), count: isLandscape ? 5 : 3)
@@ -54,15 +106,24 @@ struct LookSelector: View {
         max(1, CCDLook.allCases.count - hiddenRawValues.count)
     }
 
-    private var sections: [(category: CCDLook.Category, looks: [CCDLook])] {
+    private struct ShelfSection: Identifiable {
+        let id: String
+        let title: LocalizedStringResource
+        let looks: [CCDLook]
+    }
+
+    private var sections: [ShelfSection] {
+        if !isManaging, let scene = selectedScene {
+            let looks = scene.recommendedLooks.filter { !hiddenRawValues.contains($0.rawValue) || $0 == selection }
+            return looks.isEmpty ? [] : [ShelfSection(id: scene.rawValue, title: scene.title, looks: looks)]
+        }
         let categories: [CCDLook.Category] = [.iconic, .film, .cinema, .studio, .instant, .ccd]
-        let filtered = (!isManaging && selectedCategory != nil) ? [selectedCategory!] : categories
-        return filtered.compactMap { category in
+        return categories.compactMap { category in
             let allInCategory = VisibleCameraStore.flagshipOrder.filter { $0.category == category }
             let looks = isManaging
                 ? allInCategory
                 : allInCategory.filter { !hiddenRawValues.contains($0.rawValue) || $0 == selection }
-            return looks.isEmpty ? nil : (category, looks)
+            return looks.isEmpty ? nil : ShelfSection(id: category.rawValue, title: category.title, looks: looks)
         }
     }
 
@@ -102,9 +163,9 @@ struct LookSelector: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 22) {
-                        ForEach(sections, id: \.category) { section in
+                        ForEach(sections) { section in
                             VStack(alignment: .leading, spacing: 10) {
-                                Text(section.category.title)
+                                Text(section.title)
                                     .pocketHUDFont(12, weight: .bold, design: .monospaced)
                                     .tracking(1.4)
                                     .foregroundStyle(CameraTheme.muted)
@@ -159,7 +220,7 @@ struct LookSelector: View {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .center, spacing: 16) {
-                            ForEach(orderedSections, id: \.category) { section in
+                            ForEach(orderedSections) { section in
                                 let chunks = stride(from: 0, to: section.looks.count, by: rowsPerColumn).map {
                                     Array(section.looks[$0..<min($0 + rowsPerColumn, section.looks.count)])
                                 }
@@ -167,7 +228,7 @@ struct LookSelector: View {
 
                                 HStack(alignment: .center, spacing: 8) {
                                     if !isLeft {
-                                        landscapeSectionTitle(section.category.title, isLeft: false, height: availH)
+                                        landscapeSectionTitle(section.title, isLeft: false, height: availH)
                                     }
                                     ForEach(Array(orderedChunks.enumerated()), id: \.offset) { _, chunk in
                                         let orderedChunk = isLeft ? chunk : Array(chunk.reversed())
@@ -193,7 +254,7 @@ struct LookSelector: View {
                                         .frame(height: availH)
                                     }
                                     if isLeft {
-                                        landscapeSectionTitle(section.category.title, isLeft: true, height: availH)
+                                        landscapeSectionTitle(section.title, isLeft: true, height: availH)
                                     }
                                 }
                             }
@@ -319,40 +380,54 @@ struct LookSelector: View {
     }
 
     private var categoryFilterBar: some View {
-        let allCategories: [CCDLook.Category] = [.iconic, .ccd, .film, .studio, .cinema, .instant]
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                filterChip(title: "ALL", isSelected: selectedCategory == nil) {
-                    withAnimation(.easeOut(duration: 0.16)) { selectedCategory = nil }
-                }
-                ForEach(allCategories, id: \.self) { cat in
-                    filterChip(title: cat.title, isSelected: selectedCategory == cat) {
-                        withAnimation(.easeOut(duration: 0.16)) { selectedCategory = cat }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    filterChip(title: "ALL", symbol: nil, isSelected: selectedScene == nil) {
+                        withAnimation(.easeOut(duration: 0.16)) { selectedScene = nil }
+                    }
+                    .id("all")
+                    ForEach(ShootingScene.allCases) { scene in
+                        filterChip(title: scene.title, symbol: scene.symbol, isSelected: selectedScene == scene) {
+                            withAnimation(.easeOut(duration: 0.16)) { selectedScene = scene }
+                        }
+                        .id(scene.rawValue)
                     }
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .onAppear {
+                if let scene = selectedScene {
+                    proxy.scrollTo(scene.rawValue, anchor: .center)
+                }
+            }
         }
     }
 
-    private func filterChip(title: LocalizedStringResource, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func filterChip(title: LocalizedStringResource, symbol: String?, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
-                .tracking(0.8)
-                .foregroundStyle(isSelected ? Color.white : CameraTheme.ink.opacity(0.82))
-                .padding(.horizontal, 13)
-                .frame(height: 30)
-                .background {
-                    if isSelected {
-                        Capsule().fill(CameraTheme.emberGradient)
-                    } else {
-                        Capsule().fill(.ultraThinMaterial)
-                    }
+            HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10.5, weight: .semibold))
                 }
-                .overlay {
-                    Capsule().stroke(isSelected ? AnyShapeStyle(Color.white.opacity(0.24)) : AnyShapeStyle(CameraTheme.glassBorder), lineWidth: 0.8)
+                Text(title)
+                    .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                    .tracking(0.6)
+            }
+            .foregroundStyle(isSelected ? Color.white : CameraTheme.ink.opacity(0.84))
+            .padding(.horizontal, 12)
+            .frame(height: 31)
+            .background {
+                if isSelected {
+                    Capsule().fill(CameraTheme.emberGradient)
+                } else {
+                    Capsule().fill(.ultraThinMaterial)
                 }
+            }
+            .overlay {
+                Capsule().stroke(isSelected ? AnyShapeStyle(Color.white.opacity(0.24)) : AnyShapeStyle(CameraTheme.glassBorder), lineWidth: 0.8)
+            }
         }
         .buttonStyle(.plain)
     }

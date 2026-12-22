@@ -1,5 +1,7 @@
 # Instagram 档案文案 · Pocket CCD
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../store/release/ASC_1_2_1.md).
+
 事实口径与 `store/release/APP_STORE_CONNECT_METADATA.md` 一致：iPhone · iOS 17+ · 免费下载 ·
 A7/A8 免费、C1/N2 属 Full（$9.99 一次性，非订阅）· 本机处理、无账号、无云。
 

@@ -1,5 +1,7 @@
 # PocketCCD high-fidelity prototype spec
 
+> Design reference for the prototype in this directory. See the [current app specification](../../docs/PRODUCT_SPEC.md) for shipped scope.
+
 - Hero: camera viewfinder; one-hand capture path.
 - Visual temperature: young, nocturnal, restrained, not a professional parameter dashboard.
 - Motif: four viewfinder corners plus CCD time/roll stamp.

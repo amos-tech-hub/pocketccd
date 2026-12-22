@@ -1,5 +1,7 @@
 # 真机样张复核（2026-11-19）· 白天四 look 对照
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 样本：Adam 的 iPhone 16 Plus 今日 49 张成片（另有 2 张 App 截图，不计入指标）
 取回：`pictures/`（Photos 导出），look 标注来自设备胶卷 `Library/Application Support/PocketRoll/manifest.json` 与 `archives.json`
 工具：`scripts/look_compare.py`（新增，本仓库内可复跑）、Vision 人脸检测、100% 裁切目检

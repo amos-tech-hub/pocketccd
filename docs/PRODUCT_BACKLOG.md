@@ -1,4 +1,6 @@
-# PocketCCD Differentiated Product Backlog
+# Aurel product backlog
+
+For delivered scope and outstanding release verification, see [implementation status](IMPLEMENTATION_STATUS.md). The November backlog below records the original priorities and validation gates.
 
 This backlog converts competitive findings into PocketCCD product work. Inclusion here does not mean immediate implementation; each item has a validation gate.
 

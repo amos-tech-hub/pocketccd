@@ -1,5 +1,7 @@
 # Pocket CCD 成像与发布审计 · 2026-11-20
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 **建议暂缓发布当前 1.0.1 候选。** 已有室内真机样张显示 A7/A8 的肤色出现绿灰斑，N2 人脸过红且过暗，C1 在这组相对稳定。四台共用的渲染、取景和拍照回调还有独立问题。用 1.0.0 对齐风格，再逐项复验输入、显影和导出，能避免继续用一轮全局调色掩盖另一轮改动。
 
 ## 版本与证据

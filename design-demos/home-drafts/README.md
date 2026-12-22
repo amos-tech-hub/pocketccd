@@ -1,5 +1,7 @@
 # PocketCCD home-screen drafts
 
+> Design reference for the prototype in this directory. See the [current app specification](../../docs/PRODUCT_SPEC.md) for shipped scope.
+
 Direction **A (instrument)** is chosen; its six states live in `A-states/` with a spec.
 
 Four directions for the app's first screen (the camera viewfinder), drawn on the

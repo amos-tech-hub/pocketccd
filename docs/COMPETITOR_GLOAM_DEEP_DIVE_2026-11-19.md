@@ -1,5 +1,7 @@
 # Gloam 深度分析（2026-11-19）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 对象：`Gloam 相机` / `Gloam Cam`，id `6753741715`，开发者 英泽 樊
 数据源：iTunes Lookup/Search（CN/US/JP/HK/TW，当日）、App Store 评论 RSS、Sensor Tower / Storelift 公开页、公开评测与社媒
 

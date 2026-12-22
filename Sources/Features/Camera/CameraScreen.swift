@@ -100,6 +100,7 @@ struct CameraScreen: View {
     @State private var showUpgrade = false
     @State private var showRollFull = false
     @AppStorage("hasSeenCaptureGuide") private var hasSeenCaptureGuide = false
+    @AppStorage("dismissedLibraryTryPrompt") private var dismissedLibraryTryPrompt = false
     @State private var showCaptureGuide = false
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
@@ -318,6 +319,53 @@ struct CameraScreen: View {
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 .allowsHitTesting(false)
+            } else if !dismissedLibraryTryPrompt,
+                      !isVideoMode,
+                      !isProcessingCapture,
+                      camera.issue == nil,
+                      !showCaptureGuide,
+                      rollStore.entries.isEmpty,
+                      ProductMetrics.count(.captureCompleted) == 0 {
+                VStack {
+                    HStack(spacing: 6) {
+                        PhotosPicker(selection: $pickedItem, matching: .images) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "photo.on.rectangle.angled")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(CameraTheme.accent)
+                                Text("Try a photo from your library")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.92))
+                            }
+                            .padding(.leading, 13)
+                            .padding(.trailing, 4)
+                            .padding(.vertical, 8)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                dismissedLibraryTryPrompt = true
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(Color.white.opacity(0.5))
+                                .padding(.trailing, 11)
+                                .padding(.vertical, 8)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss")
+                    }
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay {
+                        Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.75)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
+                    .padding(.top, 118)
+                    Spacer()
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
 
             if selfieFillLight != nil {
@@ -455,6 +503,7 @@ struct CameraScreen: View {
         .fullScreenCover(isPresented: $showRecipeStudio) {
             RecipeStudioSheet(
                 baseLook: selectedLook,
+                sampleImage: rollStore.entries.first.flatMap { UIImage(contentsOfFile: rollStore.thumbnailURL(for: $0).path) },
                 store: recipeStore,
                 lightLeakEnabled: $lightLeakEnabled,
                 starburstEnabled: $starburstEnabled,
@@ -632,7 +681,7 @@ struct CameraScreen: View {
             }
         }
         .fullScreenCover(isPresented: $showUpgrade) {
-            UpgradeView(store: purchaseStore, source: paywallSource)
+            UpgradeView(store: purchaseStore, source: paywallSource, initialLook: selectedLook)
         }
         .overlay {
             PocketAlert(
@@ -976,6 +1025,9 @@ struct CameraScreen: View {
                 let result = try await performCapture(isTrial: isTrial)
                 await presentResult(result, wasTrial: isTrial)
             } catch {
+                #if DEBUG
+                print("[PocketCCD] beginCapture error: \(error)")
+                #endif
                 statusMessage = "Couldn’t take this photo."
             }
         }
@@ -1056,7 +1108,13 @@ struct CameraScreen: View {
                     conditions: photo.metadata.imagingConditions
                 ) else { throw CameraIssue.captureFailed }
 
-                let frame = CapturedFrame(image: rendered, role: .standard, assessment: .empty, metadata: photo.metadata)
+                let frame = CapturedFrame(
+                    image: rendered,
+                    role: .standard,
+                    assessment: .empty,
+                    metadata: photo.metadata,
+                    originalImage: shouldMirror ? photo.image.mirroredForSelfie() : photo.image
+                )
                 let result = CaptureResult(
                     mode: .standard,
                     camera: look,
@@ -1070,6 +1128,9 @@ struct CameraScreen: View {
                 await presentResult(result, wasTrial: false)
                 inFlightRollWrites = max(0, inFlightRollWrites - 1)
             } catch {
+                #if DEBUG
+                print("[PocketCCD] fastCapture error: \(error)")
+                #endif
                 if startedLiveClip {
                     if let orphan = await camera.stopCCDVideoRecording() {
                         try? FileManager.default.removeItem(at: orphan)
@@ -1583,7 +1644,14 @@ struct CameraScreen: View {
                 statusMessage = "Couldn’t open this photo."
                 return
             }
-            let frame = CapturedFrame(image: rendered, role: .standard, assessment: await FrameAnalyzer.assess(rendered))
+            TelemetryService.send("photoImported", parameters: ["look": look.badgeCode])
+            dismissedLibraryTryPrompt = true
+            let frame = CapturedFrame(
+                image: rendered,
+                role: .standard,
+                assessment: await FrameAnalyzer.assess(rendered),
+                originalImage: image
+            )
             await presentResult(CaptureResult(
                 mode: .standard,
                 camera: look,
@@ -1591,7 +1659,7 @@ struct CameraScreen: View {
                 frames: [frame],
                 suggestedIndex: 0,
                 recipeName: recipe?.name
-            ), wasTrial: wasTrial)
+            ), wasTrial: wasTrial, forcePreview: true)
             pickedItem = nil
         }
     }
@@ -1608,7 +1676,7 @@ struct CameraScreen: View {
         }
     }
 
-    private func presentResult(_ rawResult: CaptureResult, wasTrial: Bool) async {
+    private func presentResult(_ rawResult: CaptureResult, wasTrial: Bool, forcePreview: Bool = false) async {
         // Apply the user's selected frame style (Gallery White/Dark, Recipe Card, Instant,
         // 35mm Film, Digicam) right at capture finish so preview, roll, and saved Photos all match.
         let selectedStyle = ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .none
@@ -1660,8 +1728,10 @@ struct CameraScreen: View {
         defer { if reservesSave { pendingFreeSaveIDs.remove(result.id) } }
         let presentation = ResultPresentation(result: result, isTrial: isTrial)
         TelemetryService.send("captureRendered", parameters: [
+            "look": result.camera.badgeCode,
             "mode": result.mode.rawValue,
             "access": isTrial ? "previewOnly" : (needsAllowance ? "freeAllowance" : "available"),
+            "livePhoto": result.isFilmLivePhoto ? "true" : "false",
         ])
         if !isTrial {
             let source = result.suggestedFrame.image
@@ -1673,8 +1743,12 @@ struct CameraScreen: View {
         // Photos go straight into the Pocket Roll by default unless Capture
         // Preview is turned on in Settings. Trial frames (not stored in roll)
         // and Moment clips (temporary video) still open the preview sheet.
+        // Show the darkroom result reveal automatically for a new user's first
+        // two shots (and always for library imports) so they immediately feel
+        // the 35mm transformation and can hold-to-compare against the original.
         let isDelayed = delayedRollEnabled && result.mode != .moment && !isTrial
-        let shouldShowPreview = isTrial || result.mode == .moment || (capturePreviewEnabled && !isDelayed)
+        let isFirstShotsReveal = ProductMetrics.count(.captureCompleted) < 2 && !isDelayed
+        let shouldShowPreview = forcePreview || isTrial || result.mode == .moment || isFirstShotsReveal || (capturePreviewEnabled && !isDelayed)
         presentation.isAutoSaving = autoSaveEnabled && !isTrial
         if !isTrial {
             presentation.rollTask = Task { await storeInRoll(presentation) }
@@ -1688,7 +1762,8 @@ struct CameraScreen: View {
                     saved = await camera.saveLivePhoto(
                         image: result.suggestedFrame.image,
                         videoURL: liveURL,
-                        capturedAt: result.createdAt
+                        capturedAt: result.createdAt,
+                        look: result.camera
                     )
                     if !shouldShowPreview {
                         try? FileManager.default.removeItem(at: liveURL)
@@ -1700,7 +1775,8 @@ struct CameraScreen: View {
                     saved = await camera.save(
                         result.suggestedFrame.image,
                         capturedAt: result.createdAt,
-                        metadata: result.suggestedFrame.metadata
+                        metadata: result.suggestedFrame.metadata,
+                        look: result.camera
                     )
                 }
                 if saved { consumeFreeSaveIfNeeded(for: result) }
@@ -1751,7 +1827,7 @@ struct CameraScreen: View {
                 pairedCapture: pairedCapture,
                 onSave: { image, frame in
                     guard canKeepResult(presentation) else { return false }
-                    let saved = await camera.save(image, capturedAt: captureResult.createdAt, metadata: frame.metadata)
+                    let saved = await camera.save(image, capturedAt: captureResult.createdAt, metadata: frame.metadata, look: captureResult.camera)
                     if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
@@ -1763,7 +1839,7 @@ struct CameraScreen: View {
                 },
                 onSaveLivePhoto: { image, video in
                     guard canKeepResult(presentation) else { return false }
-                    let saved = await camera.saveLivePhoto(image: image, videoURL: video, capturedAt: captureResult.createdAt)
+                    let saved = await camera.saveLivePhoto(image: image, videoURL: video, capturedAt: captureResult.createdAt, look: captureResult.camera)
                     if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
@@ -1811,6 +1887,7 @@ struct CameraScreen: View {
         case nil: failureReason = "none"
         }
         TelemetryService.send("saveResult", parameters: [
+            "look": result.camera.badgeCode,
             "destination": "pocketRoll",
             "outcome": receipt.isComplete ? "success" : (receipt.storedCount > 0 && receipt.failure != .index ? "partial" : "failed"),
             "reason": failureReason,
@@ -1841,8 +1918,8 @@ struct CameraScreen: View {
         pairedCapture.send(image: result.suggestedFrame.image)
         ProductMetrics.record(.captureCompleted)
         let completedCaptures = ProductMetrics.count(.captureCompleted)
-        if receipt.isComplete && (completedCaptures == 6 || completedCaptures == 24) {
-            ReviewPromptCoordinator.requestIfEligible(delay: .milliseconds(1200)) {
+        if receipt.isComplete && completedCaptures >= 3 && !isProcessingCapture {
+            ReviewPromptCoordinator.requestIfEligible(delay: .milliseconds(1400)) {
                 requestReview()
             }
         }

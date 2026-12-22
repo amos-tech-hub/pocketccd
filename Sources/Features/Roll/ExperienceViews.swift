@@ -120,11 +120,47 @@ struct PocketRollView: View {
                         .foregroundStyle(CameraTheme.accent)
                 }
 
-                Text(verbatim: subtitle)
-                    .pocketFont(8, weight: .bold, design: .monospaced)
-                    .tracking(1.6)
-                    .foregroundStyle(CameraTheme.muted)
-                    .lineLimit(1)
+                HStack(alignment: .center, spacing: 8) {
+                    Text(verbatim: subtitle)
+                        .pocketFont(8, weight: .bold, design: .monospaced)
+                        .tracking(1.6)
+                        .foregroundStyle(CameraTheme.muted)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    if !isArchive && !store.archives.isEmpty {
+                        Button {
+                            showArchive = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "film.stack")
+                                    .pocketFont(10.5, weight: .semibold)
+                                Text("Roll archive")
+                                    .pocketFont(11, weight: .semibold)
+                                Text(verbatim: "\(store.archives.count)")
+                                    .pocketFont(10.5, weight: .bold, design: .monospaced)
+                                    .foregroundStyle(CameraTheme.accent)
+                                Image(systemName: "chevron.right")
+                                    .pocketFont(9.5, weight: .bold)
+                                    .foregroundStyle(CameraTheme.muted)
+                            }
+                            .foregroundStyle(CameraTheme.ink.opacity(0.92))
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.08))
+                                    .overlay(
+                                        Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.6)
+                                    )
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Roll archive")
+                    }
+                }
 
                 rollGrid
 
@@ -826,8 +862,9 @@ struct PocketRollView: View {
                 let image = await Task.detached(priority: .userInitiated) {
                     UIImage(contentsOfFile: item.url.path)
                 }.value
+                let look = CCDLook(rawValue: item.entry.cameraRawValue)
                 if let image,
-                   await CameraController.saveToLibrary(image, capturedAt: item.entry.createdAt, metadata: item.entry.metadata) {
+                   await CameraController.saveToLibrary(image, capturedAt: item.entry.createdAt, metadata: item.entry.metadata, look: look) {
                     savedCount += 1
                 }
             }
@@ -1109,7 +1146,8 @@ struct RollImageExportPreview: View {
                     }
                     .disabled(isSaving)
                     PocketButton(title: "SHARE", filled: false) {
-                        sharePayload = RollSharePayload(items: [export.image])
+                        let item: Any = ShareFileExporter.writeJPEG(export.image, suffix: "Roll") ?? export.image
+                        sharePayload = RollSharePayload(items: [item])
                     }
                 }
                 .padding(12)
@@ -1143,8 +1181,28 @@ struct RollImageExportPreview: View {
                 return
             }
             do {
+                let now = Date()
+                let encoded = await Task.detached(priority: .userInitiated) { [image = export.image] in
+                    CameraController.encodedPhoto(
+                        image, capturedAt: now, location: nil,
+                        exifData: nil, tiffData: nil, sourceGpsData: nil
+                    )
+                }.value
                 try await PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.creationRequestForAsset(from: export.image)
+                    if let encoded {
+                        let request = PHAssetCreationRequest.forAsset()
+                        request.creationDate = now
+                        let options = PHAssetResourceCreationOptions()
+                        options.uniformTypeIdentifier = encoded.type.identifier
+                        options.originalFilename = PhotoExportNaming.filename(
+                            date: now,
+                            suffix: "Roll",
+                            fileExtension: encoded.type == .heic ? "heic" : "jpg"
+                        )
+                        request.addResource(with: .photo, data: encoded.data, options: options)
+                    } else {
+                        PHAssetChangeRequest.creationRequestForAsset(from: export.image)
+                    }
                 }
                 saveMessage = String(localized: "Saved to Photos.")
             } catch {

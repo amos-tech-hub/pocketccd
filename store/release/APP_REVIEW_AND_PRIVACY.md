@@ -1,8 +1,14 @@
-# Pocket CCD · Review, Privacy and Release Answers
+# Aurel review and privacy reference
+
+Local submission target: **1.2.1 (4)**, iPhone, iOS 17+. The app registers the Aurel display name and keeps its existing bundle and StoreKit identifiers. The annual and lifetime products, trial saves and restore behavior are documented in the [purchase reference](../../docs/IAP_CONFIGURATION.en.md).
+
+The [Info.plist](../../App/Info.plist) declares camera, microphone, add-only Photos, local network and when-in-use location permissions. Review privacy responses against the [privacy manifest](../../App/PrivacyInfo.xcprivacy) and the features enabled in the submitted binary. Production storefront answers, review status and device test results for build 4 have not been verified in this review.
+
+## Archived review evidence for 1.0.0 (1)
 
 Checked against Apple’s live documentation on 2026-11-16.
 
-## Current submission facts
+## November submission facts
 
 - Build toolchain: Xcode 27.2 / iOS 27.2 SDK observed locally; Apple currently requires Xcode 26+ and iOS 26+ SDK for uploads after 2026-04-28.
 - Deployment target: iOS 17.0.

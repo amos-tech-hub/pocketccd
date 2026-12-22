@@ -1,5 +1,7 @@
 # 本地化、警告与 UI 测试收尾（2026-11-26）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 ## 1. 旧机身 SensorPassport 本地化
 
 `ExperienceViews.swift` 里 A7/A8/C1/N2/N1/M1 的 25 条 trait 文案原来直接写英文，现在全部改为

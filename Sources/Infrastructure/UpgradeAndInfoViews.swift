@@ -109,7 +109,10 @@ struct UpgradeView: View {
             if unlocked { dismiss() }
         }
         .task {
-            ProductMetrics.record(.paywallViewed, parameters: ["source": source.rawValue])
+            ProductMetrics.record(.paywallViewed, parameters: [
+                "source": source.rawValue,
+                "look": selectedLook.badgeCode,
+            ])
             async let loadTask: Void = store.loadProduct()
             async let refreshTask: Void = store.refreshEntitlements()
             await renderPaywallSamples()

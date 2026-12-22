@@ -1,5 +1,7 @@
 # 2026-11-26 · Four bodies, daylight (street / sky)
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../release/ASC_1_2_1.md).
+
 Two comparison sets shot minutes apart on 2026-11-26, in English. Same visual language as the
 night three-column post in `../2026-11-26/`: dark ground, accent dot + body code + personality,
 two-line headline. Layout is a 2×2 grid with the photo **uncropped** (4:3 as shot) and the label

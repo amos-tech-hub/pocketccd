@@ -1,0 +1,141 @@
+{
+  "locale": "en",
+  "canvases": {
+    "header": [
+      3840,
+      1646
+    ],
+    "search": [
+      1920,
+      1280
+    ],
+    "iphone": [
+      1206,
+      2622
+    ],
+    "duo-outer": [
+      1398,
+      2034
+    ],
+    "duo-inner": [
+      2853,
+      2007
+    ],
+    "ipad": [
+      2064,
+      2752
+    ]
+  },
+  "assets": [
+    {
+      "slot": "header",
+      "path": "creative/header-3840x1646.png",
+      "width": 3840,
+      "height": 1646,
+      "mode": "RGB",
+      "sha256": "12bc63140cfab53c65c6f18e78f0358e0f99e9d04300db5f672abfc7d6ae5030",
+      "title": "No more AI look.",
+      "subtitle": "22 iconic 35mm film & cinema cameras on iPhone",
+      "visual": "Brushed-silver icon and Aurel wordmark in safe area, flanked by G200 sunlit viewfinder and v1.3.2 scene-filter camera cabinet"
+    },
+    {
+      "slot": "header",
+      "path": "creative/header-3840x1646.jpg",
+      "width": 3840,
+      "height": 1646,
+      "mode": "RGB",
+      "sha256": "747e63b9163bc3ff64c3d563bf41e4f87b22867922fc26d8ce7536cd6ca297b9",
+      "title": "No more AI look.",
+      "subtitle": "22 iconic 35mm film & cinema cameras on iPhone",
+      "visual": "Brushed-silver icon and Aurel wordmark in safe area, flanked by G200 sunlit viewfinder and v1.3.2 scene-filter camera cabinet"
+    },
+    {
+      "slot": "search",
+      "path": "creative/search-1920x1280.png",
+      "width": 1920,
+      "height": 1280,
+      "mode": "RGB",
+      "sha256": "e1458d6ee171db1592b0961ad7488938f23df679c54096674a002f6574a60860",
+      "title": "Aurel",
+      "subtitle": "35mm film, 24fps cinema & classic cameras",
+      "visual": "C2 icon, title, subtitle, and 3-device fan showing 4-film real comparison, G200 sunlit viewfinder, and v1.3.2 scene-filter camera cabinet"
+    },
+    {
+      "slot": "search",
+      "path": "creative/search-1920x1280.jpg",
+      "width": 1920,
+      "height": 1280,
+      "mode": "RGB",
+      "sha256": "fbeea175cbdecb10ba758b7b290496a38822ad438a4d4e072ae5183ec8be068a",
+      "title": "Aurel",
+      "subtitle": "35mm film, 24fps cinema & classic cameras",
+      "visual": "C2 icon, title, subtitle, and 3-device fan showing 4-film real comparison, G200 sunlit viewfinder, and v1.3.2 scene-filter camera cabinet"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/01-camera-sunlit.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "3cb166eac934ec522aecc832193209c4f15f2bc614620393d485f986d632fdf0",
+      "title": "No more AI look",
+      "subtitle": "Real 35mm film straight from iPhone",
+      "visual": "Minimalist dark viewfinder on G200 with sunlit Paris cafe portrait"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/02-cameras.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "6f843296c549443c246b64b9051d09319a487d37e8ed4d13c8a3b5207d3ab5f8",
+      "title": "Pick by light, fast",
+      "subtitle": "22 film & cinema bodies · scene filter",
+      "visual": "v1.3.2 camera cabinet with Sunny, Snow/Overcast, Portrait, and Night scene quick-filter chips"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/03-three-films.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "e3f415218963c3e655c48e0981abdcbda5faf2853e9df4ba2da55f37b81df302",
+      "title": "Same light, 3 films",
+      "subtitle": "G200 · T3 · GR3 straight from shutter",
+      "visual": "Real iPhone 16 Plus unedited 3-body comparison (G200, T3, GR3) on sunlit hammered tea glass"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/04-camera-cinema.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "75935f3cfcde001fc62139b96fb2111100de25d527535cab1d08c2ab2d3a3e32",
+      "title": "Live film & 24P cine",
+      "subtitle": "Living moments with sound, stabilized",
+      "visual": "Minimalist dark viewfinder with warm rainy-night friends cinema render"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/05-camera-night.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "32d5d7be7071ad9b59e261f14b95160ac31f51e2a095536dd229a766fe34d052",
+      "title": "Creamy night light",
+      "subtitle": "Warm halation & rich shadow detail",
+      "visual": "Viewfinder showcasing warm candlelit bistro night render"
+    },
+    {
+      "slot": "iphone",
+      "path": "iphone/en/06-roll-real.png",
+      "width": 1206,
+      "height": 2622,
+      "mode": "RGB",
+      "sha256": "800daa8ee2a5ade1599a14c0e712607288a09228494e3de1556c6c89b01a2d87",
+      "title": "5 free forever",
+      "subtitle": "Full resolution · private · no account",
+      "visual": "Clean darkroom Roll gallery showing 9 real film frames, zero account or cloud"
+    }
+  ]
+}

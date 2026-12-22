@@ -1,5 +1,7 @@
 # 照片质量 / 拍照速度：两个库还能给什么
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期 2026-11-19。基于 SpektraLab / Silverphase 源码与 Pocket CCD 现状的对照。
 只分析，未改代码。
 

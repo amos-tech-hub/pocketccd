@@ -1,5 +1,7 @@
 # 夜闪调色日志（2026-11-15）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 记录一次真实夜闪对照实验的测量与决策，避免以后重复踩坑。
 
 ## 1. 实验设置

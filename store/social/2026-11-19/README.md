@@ -1,5 +1,7 @@
 # 2026-11-19 · A7 白天社媒包
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../release/ASC_1_2_1.md).
+
 四张 4:5 帖图 + 一条 9:16 Reel，全部来自同一天同一台 iPhone 16 Plus 的 A7（Warm 2003）白天直出。
 
 | 文件 | 规格 | 用途 |

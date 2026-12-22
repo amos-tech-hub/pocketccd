@@ -1,5 +1,7 @@
 # 从拍到发：空间、片段、预览与出口（2026-11-16）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 这一批是继「索引自愈」之后的四件事，顺序按对用户的伤害排序：
 **会丢素材的（B/C）→ 每天都能感到的（D）→ 每次都要多点几下的（E）**。
 

@@ -1,5 +1,7 @@
 # RAW 可行性评估（2026-11-20）
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 问题：现在做 RAW，收益值不值？
 
 ## 1. 我们现在的输入是什么

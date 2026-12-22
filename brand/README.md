@@ -1,4 +1,6 @@
-# PocketCCD brand mark
+# Aurel brand assets
+
+The current shipped icon variants are in the [AppIcon catalog](../Resources/Assets.xcassets/AppIcon.appiconset/Contents.json). The December artwork is in [v4-1.2](v4-1.2/). The following v3 specification describes the former Pocket CCD identity.
 
 > **v3 (2026-11-15)** — the supplied artwork is the brand. Nothing is redrawn.
 >

@@ -22,6 +22,7 @@ struct RecipeStudioSheet: View {
     }
 
     let baseLook: CCDLook
+    var sampleImage: UIImage? = nil
     @Bindable var store: CustomRecipeStore
     @Binding var lightLeakEnabled: Bool
     @Binding var starburstEnabled: Bool
@@ -782,7 +783,9 @@ struct RecipeStudioSheet: View {
     }
 
     private func refreshPreview() {
-        guard let source = UIImage(named: "PaywallSample") ?? UIImage(named: "OnboardingProof") else { return }
+        let userPhoto = sampleImage
+        guard let source = userPhoto ?? UIImage(named: "PaywallSample") ?? UIImage(named: "OnboardingProof") else { return }
+        let alreadyGraded = (userPhoto != nil)
         let look = baseLook
         let recipe = draftRecipe
         let leak = recipe.lightLeak || lightLeakEnabled
@@ -790,7 +793,7 @@ struct RecipeStudioSheet: View {
         let applyPaper = (activeTab == .fx && shareFrameStyle != .none)
         let frameStyle = shareFrameStyle
         Task.detached(priority: .userInitiated) {
-            let maxSide: CGFloat = 480
+            let maxSide: CGFloat = 540
             let scale = min(1, maxSide / max(source.size.width, source.size.height))
             let sz = CGSize(width: max(1, source.size.width * scale), height: max(1, source.size.height * scale))
             let fmt = UIGraphicsImageRendererFormat()
@@ -798,7 +801,7 @@ struct RecipeStudioSheet: View {
             let small = UIGraphicsImageRenderer(size: sz, format: fmt).image { _ in
                 source.draw(in: CGRect(origin: .zero, size: sz))
             }
-            let graded = look.render(small, dateStamp: true, sensor: .generic) ?? small
+            let graded = alreadyGraded ? small : (look.render(small, dateStamp: true, sensor: .generic) ?? small)
             var finalImg = RecipeFXPipeline.apply(
                 to: graded,
                 recipe: recipe,

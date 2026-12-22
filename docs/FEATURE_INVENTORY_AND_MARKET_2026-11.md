@@ -1,5 +1,7 @@
 # PocketCCD — 功能盘点与未来市场判断
 
+> Historical project reference. Its observations and figures apply to the revision studied. See [current implementation status](IMPLEMENTATION_STATUS.md) for Aurel 1.2.1.
+
 日期：2026-11-13  
 范围：`PocketCCD/` 全部源码（15 个 Swift 文件，约 5,000 行）+ App Store 美区/中区当日数据 + 公开市场信号
 

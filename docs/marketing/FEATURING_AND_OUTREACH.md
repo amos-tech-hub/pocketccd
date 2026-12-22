@@ -1,5 +1,7 @@
 # Featuring 提名 + 创作者外联（v1.0.1 发布周）
 
+> Historical campaign material. For current release copy, see [Aurel 1.2.1](../../store/release/ASC_1_2_1.md).
+
 目标：发布后 14 天内拿到 2 次 Apple Featuring 提名、10 个创作者履约、4 条 ≥2 万播放的内容。
 预算上限：寄样 ≤$100，不买量。
 

@@ -1,4 +1,6 @@
-# 命名决策：PocketCCD 能不能用（最终沿用 PocketCCD）
+# Aurel 命名记录
+
+1.2.0 起面向用户的名称为 **Aurel**。Xcode 工程、Bundle ID、内购 ID 与旧配方链接沿用 PocketCCD 标识。以下记录保留 11 月命名决策的背景。
 
 日期：2026-11-13  
 数据：iTunes Search API（US 店，当日）、公开商标记录  
