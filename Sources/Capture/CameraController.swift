@@ -2166,7 +2166,8 @@ enum LivePhotoResourceBuilder {
         guard writer.startWriting(), reader.startReading() else {
             throw writer.error ?? reader.error ?? CameraIssue.captureFailed
         }
-        let durationSeconds = (try? await asset.load(.duration).seconds) ?? 1.2
+        let rawDuration = (try? await asset.load(.duration).seconds) ?? 1.2
+        let durationSeconds = (rawDuration.isFinite && rawDuration > 0.25) ? rawDuration : 1.2
         let clampedStillTime = min(max(0.15, stillImageTime), max(0.15, durationSeconds - 0.10))
         writer.startSession(atSourceTime: .zero)
         let stillItem = AVMutableMetadataItem()

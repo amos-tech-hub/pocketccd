@@ -11,7 +11,7 @@ enum TelemetryService {
     /// Paste your PostHog Project API Key (`phc_...`) from PostHog Cloud (US or EU)
     /// to enable real-time second-level analytics with zero third-party SDK.
     static let postHogAPIKey = "phc_kAqMgY6JbDeJetpLWFESeSyEnaz7bfsQ6qVYpDL2CKSU"
-    static let postHogHost = "https://us.i.posthog.com"
+    static let postHogHost = "https://ph.doublenine.work"
 
     static let appID = "E78E1172-70FE-4A04-B977-8158E6F95636"
     private static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/")!

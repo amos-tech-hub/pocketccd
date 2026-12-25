@@ -54,7 +54,7 @@
 		A00000000000000000000194 /* RecipeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000294 /* RecipeStudioView.swift */; };
 		B00000000000000000000101 /* AurelWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000201 /* AurelWidgets.swift */; };
 		B00000000000000000000103 /* WidgetAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000203 /* WidgetAssets.xcassets */; };
-		B00000000000000000000102 /* AurelWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B00000000000000000000020 /* AurelWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B00000000000000000000102 /* AurelWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B00000000000000000000020 /* AurelWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -753,6 +753,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -782,6 +783,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;

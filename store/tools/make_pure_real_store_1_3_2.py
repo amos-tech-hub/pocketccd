@@ -25,7 +25,9 @@ P_TEA_GR3   = os.path.join(SCRATCH, "scratch/noon_1200/F67282CF-1ADD-49B7-954D-F
 P_LEAF_G200 = os.path.join(SCRATCH, "scratch/latest_1436/DCEF6D26-CC8B-4874-B7C8-3A899F24CE86.jpg")
 P_SUN_G200  = os.path.join(SCRATCH, "scratch/latest_1436/2DD87D9F-0FA7-4D65-A969-C416234696AA.jpg")
 P_LAMP      = os.path.join(SCRATCH, ".user_uploaded/media_1797349550574_d5c53f9a.jpg")
-P_CAFE      = os.path.join(ROOT, "store/samples-us/cafe-chairs-cc0.jpg")
+P_NIGHT_ZEBRA = os.path.join(SCRATCH, "scratch/phone_1225/E3C8EC1E-45FA-4A6F-A78A-4D9020190814.jpg")
+P_M11_DAISY   = os.path.join(ROOT, "pictures/good/20261222_1900_M11_daisy.jpg")
+P_CAFE        = os.path.join(ROOT, "store/samples-us/cafe-chairs-cc0.jpg")
 P_SURFERS   = os.path.join(ROOT, "store/samples-us/coastal-surfers-cc0.jpg")
 P_PIER      = os.path.join(ROOT, "store/samples-us/golden-pier-cc0.jpg")
 P_TOKYO     = os.path.join(ROOT, "store/samples-us/tokyo-alley-cc0.jpg")
@@ -195,22 +197,9 @@ def build_iphone_screenshots():
     draw_camera_pill(s1, 56, H - 168, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=36)
     save_shot(s1, "01-g200-sunlit.png")
 
-    # 02: Pure full-bleed 3-film real comparison (G200 / T3 / GR3 — zero outer margin/radius!)
-    s2 = Image.new("RGBA", (W, H), (12, 12, 13, 255))
-    gap = 10
-    top_h = 1320
-    bot_h = H - gap - top_h
-    bw_l = (W - gap) // 2
-    bw_r = W - gap - bw_l
-
-    paste_bleed(s2, open_rgb(P_TEA_G200), 0, 0, W, top_h, ctr=(0.5, 0.55))
-    draw_camera_pill(s2, 46, top_h - 108, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=32)
-
-    paste_bleed(s2, open_rgb(P_TEA_T3), 0, top_h + gap, bw_l, bot_h, ctr=(0.5, 0.56))
-    draw_camera_pill(s2, 52, H - 148, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=30)
-
-    paste_bleed(s2, open_rgb(P_TEA_GR3), bw_l + gap, top_h + gap, bw_r, bot_h, ctr=(0.5, 0.56))
-    draw_camera_pill(s2, bw_l + gap + 30, H - 148, "GR3", dot_col=(218, 218, 222), body_path=BODY_GR3, font_size=30)
+    # 02: Pure full-bleed 5219 night streetlamp & zebra crossing hero shot (zero repetition with #01 tea glass!)
+    s2 = fit_cover(open_rgb(P_NIGHT_ZEBRA), W, H, centering=(0.5, 0.52)).convert("RGBA")
+    draw_camera_pill(s2, 56, H - 168, "5219", dot_col=(232, 118, 68), body_path=BODY_5219, font_size=36)
     save_shot(s2, "02-three-films.png")
 
     # 03: Full-bleed G200 sunlit rubber plant & wall shadows
@@ -219,6 +208,7 @@ def build_iphone_screenshots():
     save_shot(s3, "03-sunlit-shadows.png")
 
     # 04: Full-bleed golden hour coastal diptych (sunset surfers + golden pier)
+    gap = 10
     s4 = Image.new("RGBA", (W, H), (12, 12, 13, 255))
     half_h = (H - gap) // 2
     paste_bleed(s4, open_rgb(P_SURFERS), 0, 0, W, half_h, ctr=(0.5, 0.5))
