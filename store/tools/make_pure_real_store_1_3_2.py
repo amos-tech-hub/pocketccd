@@ -138,39 +138,33 @@ def build_header():
 
 
 def build_search():
-    """3840x2560 (and 1920x1280) full-bleed 3-photo real film collage — ZERO black block, ZERO AI, ZERO English text."""
+    """3840x2560 (and 1920x1280) 100% full-bleed 3-photo real film collage — ZERO outer border/radius so App Store's native R-corner clips cleanly."""
     W, H = 3840, 2560
     canvas = Image.new("RGBA", (W, H), (12, 12, 13, 255))
-    pad = 24
-    gap = 20
+    gap = 14
 
     # Left large hero (54% width): Sunlit hammered tea glass (G200)
-    left_w = int((W - pad * 2 - gap) * 0.54)
-    right_w = W - pad * 2 - gap - left_w
-    left_h = H - pad * 2
+    left_w = int((W - gap) * 0.54)
+    right_w = W - gap - left_w
 
-    def paste_rounded(im_rgb, x, y, w, h, radius=28):
-        fitted = fit_cover(im_rgb, w, h)
-        mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
-        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        layer.paste(fitted, (0, 0), mask)
-        canvas.alpha_composite(layer, (x, y))
+    def paste_bleed(im_rgb, x, y, w, h, ctr=(0.5, 0.5)):
+        fitted = fit_cover(im_rgb, w, h, centering=ctr).convert("RGBA")
+        canvas.alpha_composite(fitted, (x, y))
 
-    # Left hero: G200 tea glass
-    paste_rounded(open_rgb(P_TEA_G200), pad, pad, left_w, left_h, radius=32)
-    draw_camera_pill(canvas, pad + 38, H - pad - 122, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=42)
+    # Left hero: G200 tea glass (full-bleed to outer edges)
+    paste_bleed(open_rgb(P_TEA_G200), 0, 0, left_w, H)
+    draw_camera_pill(canvas, 68, H - 152, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=42)
 
     # Right top: Sunset surfers (T3)
-    top_h = (left_h - gap) // 2
-    bot_h = left_h - gap - top_h
-    rx = pad + left_w + gap
-    paste_rounded(open_rgb(P_SURFERS), rx, pad, right_w, top_h, radius=32)
-    draw_camera_pill(canvas, rx + 34, pad + top_h - 116, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=40)
+    top_h = (H - gap) // 2
+    bot_h = H - gap - top_h
+    rx = left_w + gap
+    paste_bleed(open_rgb(P_SURFERS), rx, 0, right_w, top_h)
+    draw_camera_pill(canvas, rx + 42, top_h - 118, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=40)
 
-    # Right bottom: Warm indoor lamp / café chairs
-    paste_rounded(open_rgb(P_CAFE), rx, pad + top_h + gap, right_w, bot_h, radius=32)
-    draw_camera_pill(canvas, rx + 34, H - pad - 116, "5219", dot_col=(232, 118, 68), body_path=BODY_5219, font_size=40)
+    # Right bottom: Warm café chairs (5219)
+    paste_bleed(open_rgb(P_CAFE), rx, top_h + gap, right_w, bot_h)
+    draw_camera_pill(canvas, rx + 42, H - 152, "5219", dot_col=(232, 118, 68), body_path=BODY_5219, font_size=40)
 
     out_full = canvas.convert("RGB")
     out_full.save(os.path.join(OUT_CREATIVE, "search-3840x2560.png"), optimize=True)
@@ -183,7 +177,7 @@ def build_search():
 
 
 def build_iphone_screenshots():
-    """6 pure full-bleed 1206x2622 real-photo screenshots — ZERO AI, ZERO marketing text blocks."""
+    """6 pure 100% full-bleed 1206x2622 real-photo screenshots — ZERO outer border/radius so App Store's native R-corner clips seamlessly."""
     W, H = 1206, 2622
 
     def save_shot(canvas_rgba: Image.Image, filename: str):
@@ -192,56 +186,53 @@ def build_iphone_screenshots():
         out.save(os.path.join(OUT_IPHONE, filename), optimize=True)
         print("  ✓", filename, out.size, out.mode)
 
+    def paste_bleed(dst, im, x, y, w, h, ctr=(0.5, 0.55)):
+        fitted = fit_cover(im, w, h, centering=ctr).convert("RGBA")
+        dst.alpha_composite(fitted, (x, y))
+
     # 01: Full-bleed G200 sunlit hammered tea glass + minimal floating camera badge
     s1 = fit_cover(open_rgb(P_TEA_G200), W, H, centering=(0.48, 0.55)).convert("RGBA")
-    draw_camera_pill(s1, 48, H - 156, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=36)
+    draw_camera_pill(s1, 56, H - 168, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=36)
     save_shot(s1, "01-g200-sunlit.png")
 
-    # 02: Pure full-bleed 3-film real comparison (G200 / T3 / GR3 on the exact same tea glass — zero header text!)
+    # 02: Pure full-bleed 3-film real comparison (G200 / T3 / GR3 — zero outer margin/radius!)
     s2 = Image.new("RGBA", (W, H), (12, 12, 13, 255))
-    pad, gap = 22, 16
+    gap = 10
     top_h = 1320
-    bot_h = H - pad * 2 - gap - top_h
-    bw = (W - pad * 2 - gap) // 2
+    bot_h = H - gap - top_h
+    bw_l = (W - gap) // 2
+    bw_r = W - gap - bw_l
 
-    def paste_r(dst, im, x, y, w, h, r=28, ctr=(0.5, 0.55)):
-        f = fit_cover(im, w, h, centering=ctr)
-        m = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], radius=r, fill=255)
-        tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        tmp.paste(f, (0, 0), m)
-        dst.alpha_composite(tmp, (x, y))
+    paste_bleed(s2, open_rgb(P_TEA_G200), 0, 0, W, top_h, ctr=(0.5, 0.55))
+    draw_camera_pill(s2, 46, top_h - 108, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=32)
 
-    paste_r(s2, open_rgb(P_TEA_G200), pad, pad, W - pad * 2, top_h, r=30, ctr=(0.5, 0.55))
-    draw_camera_pill(s2, pad + 26, pad + top_h - 104, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=32)
+    paste_bleed(s2, open_rgb(P_TEA_T3), 0, top_h + gap, bw_l, bot_h, ctr=(0.5, 0.56))
+    draw_camera_pill(s2, 52, H - 148, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=30)
 
-    paste_r(s2, open_rgb(P_TEA_T3), pad, pad + top_h + gap, bw, bot_h, r=30, ctr=(0.5, 0.56))
-    draw_camera_pill(s2, pad + 22, H - pad - 102, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=30)
-
-    paste_r(s2, open_rgb(P_TEA_GR3), pad + bw + gap, pad + top_h + gap, bw, bot_h, r=30, ctr=(0.5, 0.56))
-    draw_camera_pill(s2, pad + bw + gap + 22, H - pad - 102, "GR3", dot_col=(218, 218, 222), body_path=BODY_GR3, font_size=30)
+    paste_bleed(s2, open_rgb(P_TEA_GR3), bw_l + gap, top_h + gap, bw_r, bot_h, ctr=(0.5, 0.56))
+    draw_camera_pill(s2, bw_l + gap + 30, H - 148, "GR3", dot_col=(218, 218, 222), body_path=BODY_GR3, font_size=30)
     save_shot(s2, "02-three-films.png")
 
     # 03: Full-bleed G200 sunlit rubber plant & wall shadows
     s3 = fit_cover(open_rgb(P_LEAF_G200), W, H, centering=(0.5, 0.5)).convert("RGBA")
-    draw_camera_pill(s3, 48, H - 156, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=36)
+    draw_camera_pill(s3, 56, H - 168, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=36)
     save_shot(s3, "03-sunlit-shadows.png")
 
     # 04: Full-bleed golden hour coastal diptych (sunset surfers + golden pier)
     s4 = Image.new("RGBA", (W, H), (12, 12, 13, 255))
-    half_h = (H - pad * 2 - gap) // 2
-    paste_r(s4, open_rgb(P_SURFERS), pad, pad, W - pad * 2, half_h, r=30, ctr=(0.5, 0.5))
-    draw_camera_pill(s4, pad + 26, pad + half_h - 104, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=32)
-    paste_r(s4, open_rgb(P_PIER), pad, pad + half_h + gap, W - pad * 2, H - pad * 2 - gap - half_h, r=30, ctr=(0.55, 0.55))
-    draw_camera_pill(s4, pad + 26, H - pad - 104, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=32)
+    half_h = (H - gap) // 2
+    paste_bleed(s4, open_rgb(P_SURFERS), 0, 0, W, half_h, ctr=(0.5, 0.5))
+    draw_camera_pill(s4, 46, half_h - 108, "T3", dot_col=(138, 198, 224), body_path=BODY_T3, font_size=32)
+    paste_bleed(s4, open_rgb(P_PIER), 0, half_h + gap, W, H - gap - half_h, ctr=(0.55, 0.55))
+    draw_camera_pill(s4, 56, H - 160, "G200", dot_col=(242, 180, 76), body_path=BODY_G200, font_size=32)
     save_shot(s4, "04-golden-hour.png")
 
     # 05: Full-bleed night & street diptych (Tokyo alley + warm indoor lamp)
     s5 = Image.new("RGBA", (W, H), (12, 12, 13, 255))
-    paste_r(s5, open_rgb(P_TOKYO), pad, pad, W - pad * 2, half_h, r=30, ctr=(0.5, 0.5))
-    draw_camera_pill(s5, pad + 26, pad + half_h - 104, "GR3", dot_col=(218, 218, 222), body_path=BODY_GR3, font_size=32)
-    paste_r(s5, open_rgb(P_LAMP), pad, pad + half_h + gap, W - pad * 2, H - pad * 2 - gap - half_h, r=30, ctr=(0.5, 0.45))
-    draw_camera_pill(s5, pad + 26, H - pad - 104, "5219", dot_col=(232, 118, 68), body_path=BODY_5219, font_size=32)
+    paste_bleed(s5, open_rgb(P_TOKYO), 0, 0, W, half_h, ctr=(0.5, 0.5))
+    draw_camera_pill(s5, 46, half_h - 108, "GR3", dot_col=(218, 218, 222), body_path=BODY_GR3, font_size=32)
+    paste_bleed(s5, open_rgb(P_LAMP), 0, half_h + gap, W, H - gap - half_h, ctr=(0.5, 0.45))
+    draw_camera_pill(s5, 56, H - 160, "5219", dot_col=(232, 118, 68), body_path=BODY_5219, font_size=32)
     save_shot(s5, "05-night-cinema.png")
 
     # 06: Pure full-bleed real 22-camera selector screen (no beige frame, no text banner!)

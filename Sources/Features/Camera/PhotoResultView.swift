@@ -117,7 +117,12 @@ struct PhotoResultView: View {
                                     if pressing != isComparingOriginal {
                                         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
                                         isComparingOriginal = pressing
-                                        if pressing { hasComparedOnce = true }
+                                        if pressing && !hasComparedOnce {
+                                            hasComparedOnce = true
+                                            TelemetryService.send("longPressCompare", parameters: [
+                                                "look": result.camera.badgeCode,
+                                            ])
+                                        }
                                     }
                                 }
                             )
@@ -126,7 +131,7 @@ struct PhotoResultView: View {
                                     HStack(spacing: 5) {
                                         Image(systemName: isComparingOriginal ? "eye.fill" : "hand.tap")
                                             .font(.system(size: 10, weight: .semibold))
-                                        Text(isComparingOriginal ? "ORIGINAL" : "HOLD TO COMPARE")
+                                        Text(LocalizedStringKey(isComparingOriginal ? "ORIGINAL" : "HOLD TO COMPARE"))
                                             .pocketFont(9.5, weight: .bold, design: .monospaced)
                                             .tracking(1.1)
                                     }

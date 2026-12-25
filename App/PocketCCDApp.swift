@@ -123,6 +123,13 @@ struct PocketCCDApp: App {
     }
 
     private func handleIncomingRecipeURL(_ url: URL) {
+        // 0. Home Screen & Lock Screen Widget quick-launch (`aurel://camera?look=...`)
+        if ShortcutLaunchRouter.shared.handleWidgetURL(url) {
+            didCompleteOnboarding = true
+            didFinishOnboardingThisLaunch = true
+            return
+        }
+
         // 1. App Store Connect In-App Event deep links (`aurel://event/...` or `https://pocketccd.doublenine.work/event/...`)
         if ShortcutLaunchRouter.shared.handleEventURL(url) {
             didCompleteOnboarding = true

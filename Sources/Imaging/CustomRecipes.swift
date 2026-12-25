@@ -888,3 +888,370 @@ enum StylizedFrameRenderer {
         }
     }
 }
+
+// MARK: - Iconic Optical Lenses (v1.4.0)
+
+/// Mountable optical lenses & iconic film formats that pair with any of the
+/// 22 calibrated camera bodies in both 60fps live preview and full-res capture.
+enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
+    /// Held for v1.4.0 — flip to `true` to expose the 6-lens optical mount UI & pipeline.
+    static let isReleaseEnabled = false
+
+    case standard
+    case xpan
+    case anamorphic
+    case halfFrame
+    case fisheye
+    case swirly
+
+    var id: Self { self }
+
+    /// Compact pill code shown in the camera HUD.
+    var badgeCode: String {
+        switch self {
+        case .standard:   "35MM"
+        case .xpan:       "XPAN"
+        case .anamorphic: "ANAM"
+        case .halfFrame:  "HALF"
+        case .fisheye:    "8MM"
+        case .swirly:     "58MM"
+        }
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .standard:   "35mm Standard"
+        case .xpan:       "XPan 65:24"
+        case .anamorphic: "Anamorphic 1.33×"
+        case .halfFrame:  "Half-Frame 17mm"
+        case .fisheye:    "Fisheye 8mm"
+        case .swirly:     "Helios 58mm"
+        }
+    }
+
+    var subtitle: LocalizedStringResource {
+        switch self {
+        case .standard:   "Native full-frame optics"
+        case .xpan:       "2.7:1 cinematic panoramic"
+        case .anamorphic: "2.39:1 widescreen · blue flare"
+        case .halfFrame:  "2-shot 35mm diptych story"
+        case .fisheye:    "Circular 8mm street distortion"
+        case .swirly:     "Vintage swirling outer bokeh"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .standard:   "camera.aperture"
+        case .xpan:       "pano"
+        case .anamorphic: "sparkles.tv"
+        case .halfFrame:  "rectangle.split.2x1"
+        case .fisheye:    "circle.dashed"
+        case .swirly:     "hurricane"
+        }
+    }
+
+    var isActive: Bool { self != .standard }
+}
+
+enum OpticalLensRenderer {
+    /// Applies real-time 60fps optical lens physics & framing to the live
+    /// viewfinder `CIImage` (preserving extended linear / Display P3 quality).
+    nonisolated static func applyPreview(_ image: CIImage, lens: OpticalLens) -> CIImage {
+        switch lens {
+        case .standard, .halfFrame:
+            return image
+        case .xpan:
+            return applyLetterboxMask(image, targetAspect: 65.0 / 24.0)
+        case .anamorphic:
+            let flared = applyAnamorphicFlare(image)
+            return applyLetterboxMask(flared, targetAspect: 2.39)
+        case .fisheye:
+            return applyFisheye(image)
+        case .swirly:
+            return applySwirlyBokeh(image)
+        }
+    }
+
+    /// Applies full-resolution optical lens rendering and true panoramic /
+    /// widescreen cropping to a finished still `UIImage` (preserving Display P3).
+    nonisolated static func applyCapture(
+        to image: UIImage,
+        lens: OpticalLens,
+        context: CIContext
+    ) -> UIImage {
+        guard lens != .standard, lens != .halfFrame else { return image }
+        let upright = uprightImage(image)
+        let isWideGamut = upright.cgImage?.colorSpace?.name == CGColorSpace.displayP3
+        guard let ci = CIImage(image: upright) else { return upright }
+
+        let output: CIImage
+        switch lens {
+        case .standard, .halfFrame:
+            return upright
+        case .xpan:
+            output = cropToAspect(ci, targetAspect: 65.0 / 24.0)
+        case .anamorphic:
+            output = cropToAspect(applyAnamorphicFlare(ci), targetAspect: 2.39)
+        case .fisheye:
+            output = cropToAspect(applyFisheye(ci), targetAspect: 1.0)
+        case .swirly:
+            output = applySwirlyBokeh(ci)
+        }
+        guard let cg = ImagingColorPipeline.displayImage(output, using: context, wideGamut: isWideGamut) else {
+            return upright
+        }
+        return UIImage(cgImage: cg, scale: 1, orientation: .up)
+    }
+
+    /// Stitches two vertical half-frame shots into a single authentic 35mm
+    /// half-frame diptych with a darkroom black film septum divider.
+    nonisolated static func stitchHalfFrame(left: UIImage, right: UIImage) -> UIImage {
+        let lUp = uprightImage(left)
+        let rUp = uprightImage(right)
+        let targetFrameW: CGFloat = 1500
+        let targetFrameH: CGFloat = 2250 // classic 2:3 vertical half-frame
+        let outerPad: CGFloat = 44
+        let septum: CGFloat = 34
+        let canvasSize = CGSize(
+            width: outerPad * 2 + targetFrameW * 2 + septum,
+            height: outerPad * 2 + targetFrameH
+        )
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .extended
+
+        let renderer = UIGraphicsImageRenderer(size: canvasSize, format: format)
+        return renderer.image { ctx in
+            UIColor(red: 0.04, green: 0.04, blue: 0.045, alpha: 1).setFill()
+            ctx.fill(CGRect(origin: .zero, size: canvasSize))
+
+            let leftRect = CGRect(x: outerPad, y: outerPad, width: targetFrameW, height: targetFrameH)
+            let rightRect = CGRect(x: outerPad + targetFrameW + septum, y: outerPad, width: targetFrameW, height: targetFrameH)
+            drawAspectFill(lUp, in: leftRect, context: ctx.cgContext)
+            drawAspectFill(rUp, in: rightRect, context: ctx.cgContext)
+        }
+    }
+
+    // MARK: - Optical Shaders
+
+    private nonisolated static func applyAnamorphicFlare(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        guard extent.width > 8, extent.height > 8 else { return image }
+
+        // 1. Isolate luminous point lights (lamps, headlights, neon, chrome speculars > 0.625)
+        let highlights = image
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 3.6, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 3.6, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 3.6, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: -2.25, y: -2.25, z: -2.25, w: 0)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+
+        // Normalize to (0, 0) so anisotropic horizontal squeeze/stretch stays pixel-aligned.
+        let toOrigin = CGAffineTransform(translationX: -extent.minX, y: -extent.minY)
+        let fromOrigin = CGAffineTransform(translationX: extent.minX, y: extent.minY)
+        let preBlurRadius = max(1.4, extent.width * 0.0012)
+        let baseHighlights = highlights
+            .transformed(by: toOrigin)
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: preBlurRadius])
+            .cropped(to: CGRect(origin: .zero, size: extent.size))
+
+        // 2. Anisotropic horizontal squeeze -> Gaussian blur -> stretch-back.
+        // Unlike CIMotionBlur, squeezing preserves peak energy of small 6px streetlamps
+        // while rendering razor-thin, silky Panavision horizontal streaks at 60fps.
+        let coreSX: CGFloat = 0.075
+        let coreBlur = max(2.0, extent.width * 0.0022)
+        let coreStreak = baseHighlights
+            .transformed(by: CGAffineTransform(scaleX: coreSX, y: 1.0))
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: coreBlur])
+            .transformed(by: CGAffineTransform(scaleX: 1.0 / coreSX, y: 1.0))
+            .transformed(by: fromOrigin)
+            .cropped(to: extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.42, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 0.92, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 1.48, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+            ])
+
+        let wideSX: CGFloat = 0.025
+        let wideBlur = max(2.6, extent.width * 0.0030)
+        let wideStreak = baseHighlights
+            .transformed(by: CGAffineTransform(scaleX: wideSX, y: 1.0))
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: wideBlur])
+            .transformed(by: CGAffineTransform(scaleX: 1.0 / wideSX, y: 1.0))
+            .transformed(by: fromOrigin)
+            .cropped(to: extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.16, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 0.64, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 1.32, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+            ])
+
+        let withCore = coreStreak
+            .applyingFilter("CIAdditionCompositing", parameters: [
+                kCIInputBackgroundImageKey: image
+            ])
+            .cropped(to: extent)
+
+        return wideStreak
+            .applyingFilter("CIAdditionCompositing", parameters: [
+                kCIInputBackgroundImageKey: withCore
+            ])
+            .cropped(to: extent)
+    }
+
+    private nonisolated static func applyFisheye(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        let minSide = min(extent.width, extent.height)
+        guard minSide > 8 else { return image }
+        let center = CIVector(x: extent.midX, y: extent.midY)
+        let distorted = image
+            .clampedToExtent()
+            .applyingFilter("CIBumpDistortion", parameters: [
+                kCIInputCenterKey: center,
+                kCIInputRadiusKey: minSide * 0.56,
+                kCIInputScaleKey: 0.58
+            ])
+            .cropped(to: extent)
+
+        // Authentic circular 8mm optical barrel matte
+        let mask = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            "inputRadius0": minSide * 0.445,
+            "inputRadius1": minSide * 0.485,
+            "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
+            "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+        ])?.outputImage?.cropped(to: extent)
+        let blackBg = CIImage(color: CIColor(red: 0.02, green: 0.02, blue: 0.022, alpha: 1)).cropped(to: extent)
+        guard let mask else { return distorted }
+        return distorted
+            .applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: blackBg,
+                kCIInputMaskImageKey: mask
+            ])
+            .cropped(to: extent)
+    }
+
+    private nonisolated static func applySwirlyBokeh(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        let minSide = min(extent.width, extent.height)
+        guard minSide > 8 else { return image }
+        let center = CIVector(x: extent.midX, y: extent.midY)
+        let blurRadius = max(1.4, minSide * 0.0030)
+        let bloomRadius = max(8.0, minSide * 0.014)
+        let swirled = image
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: blurRadius])
+            .applyingFilter("CIBloom", parameters: [
+                kCIInputRadiusKey: bloomRadius,
+                kCIInputIntensityKey: 0.45
+            ])
+            .applyingFilter("CITwirlDistortion", parameters: [
+                kCIInputCenterKey: center,
+                kCIInputRadiusKey: minSide * 0.64,
+                kCIInputAngleKey: 0.28
+            ])
+            .cropped(to: extent)
+
+        // Center stays 100% tack-sharp; outer ring blooms into vintage Helios 44-2 swirl
+        let mask = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            "inputRadius0": minSide * 0.30,
+            "inputRadius1": minSide * 0.62,
+            "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
+            "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+        ])?.outputImage?.cropped(to: extent)
+        guard let mask else { return image }
+        let blended = swirled
+            .applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: image,
+                kCIInputMaskImageKey: mask
+            ])
+            .cropped(to: extent)
+
+        // Subtle vintage full-frame optical falloff for 3D center subject pop
+        return blended
+            .applyingFilter("CIVignetteEffect", parameters: [
+                kCIInputCenterKey: center,
+                kCIInputRadiusKey: minSide * 0.64,
+                kCIInputIntensityKey: 0.22,
+                "inputFalloff": 0.65
+            ])
+            .cropped(to: extent)
+    }
+
+    private nonisolated static func applyLetterboxMask(_ image: CIImage, targetAspect: CGFloat) -> CIImage {
+        let extent = image.extent
+        let cropH = min(extent.height, extent.width / targetAspect)
+        let stripRect = CGRect(
+            x: extent.minX,
+            y: extent.midY - cropH * 0.5,
+            width: extent.width,
+            height: cropH
+        ).integral
+        let blackBg = CIImage(color: CIColor(red: 0.02, green: 0.02, blue: 0.022, alpha: 1)).cropped(to: extent)
+        let strip = image.cropped(to: stripRect)
+        return strip
+            .applyingFilter("CISourceOverCompositing", parameters: [
+                kCIInputBackgroundImageKey: blackBg
+            ])
+            .cropped(to: extent)
+    }
+
+    private nonisolated static func cropToAspect(_ image: CIImage, targetAspect: CGFloat) -> CIImage {
+        let extent = image.extent
+        let cropH = min(extent.height, extent.width / targetAspect)
+        let stripRect = CGRect(
+            x: extent.minX,
+            y: extent.midY - cropH * 0.5,
+            width: extent.width,
+            height: cropH
+        ).integral
+        return image
+            .cropped(to: stripRect)
+            .transformed(by: CGAffineTransform(translationX: -stripRect.minX, y: -stripRect.minY))
+    }
+
+    private nonisolated static func uprightImage(_ image: UIImage) -> UIImage {
+        guard image.imageOrientation != .up else { return image }
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = true
+        fmt.preferredRange = .extended
+        return UIGraphicsImageRenderer(size: image.size, format: fmt).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+    }
+
+    private nonisolated static func drawAspectFill(_ image: UIImage, in rect: CGRect, context: CGContext) {
+        let imgW = max(1, image.size.width)
+        let imgH = max(1, image.size.height)
+        let scale = max(rect.width / imgW, rect.height / imgH)
+        let drawW = imgW * scale
+        let drawH = imgH * scale
+        let drawRect = CGRect(
+            x: rect.midX - drawW * 0.5,
+            y: rect.midY - drawH * 0.5,
+            width: drawW,
+            height: drawH
+        )
+        context.saveGState()
+        context.addPath(UIBezierPath(roundedRect: rect, cornerRadius: 10).cgPath)
+        context.clip()
+        image.draw(in: drawRect)
+        context.restoreGState()
+    }
+}

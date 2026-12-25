@@ -195,7 +195,26 @@ final class CameraController: NSObject {
     let previewPipeline = LivePreviewPipeline()
     private let videoRecorder = CCDVideoRecorder()
     private nonisolated static let captureContext = CCDLook.sharedRenderContext
-    private var activeInput: AVCaptureDeviceInput?
+    private var activeInput: AVCaptureDeviceInput? {
+        didSet {
+            if let device = activeInput?.device {
+                rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+            } else {
+                rotationCoordinator = nil
+            }
+        }
+    }
+    @ObservationIgnored private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+
+    /// Uses Apple's `AVCaptureDevice.RotationCoordinator` so hardware sensors
+    /// with non-90° natural mounting (such as the iPhone 17 Pro 18MP square
+    /// Center Stage front camera) capture upright instead of sideways.
+    private func captureRotationAngle() -> CGFloat {
+        if let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture, angle.isFinite {
+            return angle
+        }
+        return CaptureTilt.shared.videoRotationAngle(isFrontCamera: cameraPosition == .front)
+    }
     private var highlightExposure = HighlightExposureState()
     private var lastAppliedAutoBias: Float = 0
     private var captureContinuation: CheckedContinuation<CapturedPhoto, Error>?
@@ -213,6 +232,8 @@ final class CameraController: NSObject {
     private var sessionObservers: [NSObjectProtocol] = []
 
     var isConfigured = false
+    @ObservationIgnored private var isPreparing = false
+    @ObservationIgnored private var prepareWaiters: [CheckedContinuation<Void, Never>] = []
     var isCapturing = false
     var isRecordingVideo = false
     private var isChangingVideoRecording = false
@@ -283,6 +304,23 @@ final class CameraController: NSObject {
             return
         }
 
+        // Coalesce concurrent `prepare()` calls (e.g. initial `.task` + `.active`
+        // scenePhase on launch). Without this guard, the second call sees
+        // `canAddInput == false` and falsely sets `issue = .configurationFailed`.
+        if isPreparing {
+            await withCheckedContinuation { continuation in
+                prepareWaiters.append(continuation)
+            }
+            return
+        }
+        isPreparing = true
+        defer {
+            isPreparing = false
+            let waiters = prepareWaiters
+            prepareWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+        }
+
         #if targetEnvironment(simulator)
         // Simulator exposes capture-device stubs but has no camera hardware.
         // Avoid requesting a permission that cannot unlock a usable preview.
@@ -301,14 +339,17 @@ final class CameraController: NSObject {
                 defer { session.commitConfiguration() }
                 session.sessionPreset = .photo
 
+                // Clean any partial inputs/outputs left by a prior interrupted attempt
+                for existingInput in session.inputs { session.removeInput(existingInput) }
+                for existingOutput in session.outputs { session.removeOutput(existingOutput) }
+
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera,
                                                             for: .video,
                                                             position: .back),
                       let input = try? AVCaptureDeviceInput(device: device),
                       session.canAddInput(input),
                       session.canAddOutput(photoOutput),
-                      session.canAddOutput(videoOutput),
-                      session.canAddOutput(movieOutput) else {
+                      session.canAddOutput(videoOutput) else {
                     continuation.resume(returning: false)
                     return
                 }
@@ -340,7 +381,9 @@ final class CameraController: NSObject {
                 if session.canAddOutput(audioDataOutput) {
                     session.addOutput(audioDataOutput)
                 }
-                session.addOutput(movieOutput)
+                if session.canAddOutput(movieOutput) {
+                    session.addOutput(movieOutput)
+                }
                 // Keep the full computational-photography pipeline: the CCD
                 // render is applied afterwards, but Smart HDR / Deep Fusion has
                 // to happen at capture time or highlights are unrecoverable.
@@ -378,26 +421,54 @@ final class CameraController: NSObject {
         issue = nil
         isConfigured = true
         observeSessionEventsIfNeeded()
-        await start()
+        await start(allowRebuild: false)
         #endif
     }
 
-    func start() async {
+    func start(allowRebuild: Bool = true) async {
         #if DEBUG
         if Self.isUITestStub { issue = nil; return }
         #endif
         guard isConfigured else { return }
-        let didStart = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            sessionQueue.async { [session] in
-                if !session.isRunning { session.startRunning() }
-                continuation.resume(returning: session.isRunning)
+
+        // On iOS 18.x, returning from Control Center / Lock Screen / app switch
+        // can leave mediaserverd momentarily busy or interrupted for 100–300ms.
+        // Retry cleanly before ever surfacing "Camera unavailable".
+        for attempt in 0..<3 {
+            let state: (running: Bool, interrupted: Bool) = await withCheckedContinuation { continuation in
+                sessionQueue.async { [session] in
+                    if !session.isRunning { session.startRunning() }
+                    continuation.resume(returning: (session.isRunning, session.isInterrupted))
+                }
+            }
+            if state.running {
+                issue = nil
+                interruptionMessage = nil
+                return
+            }
+            if state.interrupted {
+                // System interruption is transient; `interruptionEndedNotification`
+                // will resume the session automatically without showing an error.
+                issue = nil
+                return
+            }
+            if attempt < 2 {
+                try? await Task.sleep(for: .milliseconds(200))
             }
         }
-        if didStart {
-            issue = nil
-        } else {
-            issue = .configurationFailed
+
+        // Last-resort automatic self-heal: rebuild the session once if iOS 18
+        // left it in a wedged state instead of stranding the user on an error.
+        if allowRebuild, UIApplication.shared.applicationState == .active {
+            await rebuildSession()
+            await prepare()
+            if await isSessionRunning() {
+                issue = nil
+                interruptionMessage = nil
+                return
+            }
         }
+        issue = .configurationFailed
     }
 
     func stop() {
@@ -602,7 +673,7 @@ final class CameraController: NSObject {
                 guard !Task.isCancelled, let self, self.captureRequestID == settings.uniqueID else { return }
                 self.finishCapture(.failure(CameraIssue.captureFailed))
             }
-            let rotationAngle = CaptureTilt.shared.videoRotationAngle(isFrontCamera: cameraPosition == .front)
+            let rotationAngle = captureRotationAngle()
             sessionQueue.async { [photoOutput] in
                 if let connection = photoOutput.connection(with: .video),
                    connection.isVideoRotationAngleSupported(rotationAngle) {
@@ -693,7 +764,7 @@ final class CameraController: NSObject {
                 guard !Task.isCancelled, let self, self.sequenceContinuation != nil else { return }
                 self.finishSequenceWithAvailableFrames()
             }
-            let rotationAngle = CaptureTilt.shared.videoRotationAngle(isFrontCamera: cameraPosition == .front)
+            let rotationAngle = captureRotationAngle()
             sessionQueue.async { [photoOutput] in
                 if let connection = photoOutput.connection(with: .video),
                    connection.isVideoRotationAngleSupported(rotationAngle) {
@@ -1101,14 +1172,40 @@ final class CameraController: NSObject {
         }
     }
 
-    func save(_ image: UIImage, capturedAt: Date = .now, metadata: PhotoFrameMetadata? = nil, look: CCDLook? = nil) async -> Bool {
-        await Self.saveToLibrary(image, capturedAt: capturedAt, metadata: metadata,
-                                 location: LocationTagger.shared.captureLocation(), look: look)
+    func save(
+        _ image: UIImage,
+        capturedAt: Date = .now,
+        metadata: PhotoFrameMetadata? = nil,
+        look: CCDLook? = nil,
+        recipeName: String? = nil
+    ) async -> Bool {
+        await Self.saveToLibrary(
+            image,
+            capturedAt: capturedAt,
+            metadata: metadata,
+            location: LocationTagger.shared.captureLocation(),
+            look: look,
+            recipeName: recipeName
+        )
     }
 
-    static func saveToLibrary(_ image: UIImage, capturedAt: Date,
-                              metadata: PhotoFrameMetadata? = nil, location: CLLocation? = nil,
-                              look: CCDLook? = nil) async -> Bool {
+    nonisolated static func photoCaption(look: CCDLook?, recipeName: String?) -> String? {
+        guard let look else { return nil }
+        let body = "\(look.badgeCode) · \(String(localized: look.personality))"
+        if let recipe = recipeName?.trimmingCharacters(in: .whitespacesAndNewlines), !recipe.isEmpty {
+            return "Aurel / \(body) / \(recipe)"
+        }
+        return "Aurel / \(body)"
+    }
+
+    static func saveToLibrary(
+        _ image: UIImage,
+        capturedAt: Date,
+        metadata: PhotoFrameMetadata? = nil,
+        location: CLLocation? = nil,
+        look: CCDLook? = nil,
+        recipeName: String? = nil
+    ) async -> Bool {
         var outcome = "failed"
         var reason = "write"
         defer {
@@ -1123,6 +1220,7 @@ final class CameraController: NSObject {
             reason = "permission"
             return false
         }
+        let caption = Self.photoCaption(look: look, recipeName: recipeName)
         let encoded = await Task.detached(priority: .userInitiated) { [image] in
             Self.encodedPhoto(
                 image,
@@ -1130,7 +1228,8 @@ final class CameraController: NSObject {
                 location: location,
                 exifData: metadata?.exif,
                 tiffData: metadata?.tiff,
-                sourceGpsData: metadata?.gps
+                sourceGpsData: metadata?.gps,
+                caption: caption
             )
         }.value
         guard let encoded else {
@@ -1165,14 +1264,15 @@ final class CameraController: NSObject {
         location: CLLocation?,
         exifData: Data?,
         tiffData: Data?,
-        sourceGpsData: Data?
+        sourceGpsData: Data?,
+        caption: String? = nil
     ) -> (data: Data, type: UTType)? {
         guard let image = ImagingColorPipeline.exportImage(image),
               let cgImage = image.cgImage else { return nil }
         let base = photoProperties(
             image: image, cgImage: cgImage, capturedAt: capturedAt,
             location: location, exifData: exifData, tiffData: tiffData,
-            sourceGpsData: sourceGpsData
+            sourceGpsData: sourceGpsData, caption: caption
         )
         for (type, quality) in [(UTType.jpeg, 0.95), (UTType.heic, 0.92)] {
             let buffer = NSMutableData()
@@ -1194,7 +1294,8 @@ final class CameraController: NSObject {
         location: CLLocation?,
         exifData: Data?,
         tiffData: Data?,
-        sourceGpsData: Data?
+        sourceGpsData: Data?,
+        caption: String? = nil
     ) -> [CFString: Any] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -1207,17 +1308,25 @@ final class CameraController: NSObject {
         exifProperties[kCGImagePropertyExifPixelXDimension as String] = cgImage.width
         exifProperties[kCGImagePropertyExifPixelYDimension as String] = cgImage.height
         exifProperties[kCGImagePropertyExifColorSpace as String] = 1
+        if let caption {
+            exifProperties[kCGImagePropertyExifUserComment as String] = caption
+        }
 
         var properties: [CFString: Any] = [
             kCGImagePropertyExifDictionary: exifProperties,
             kCGImagePropertyOrientation: exifOrientation(image.imageOrientation),
             kCGImageDestinationLossyCompressionQuality: 0.95
         ]
-        if var tiff = propertyListDictionary(tiffData) {
-            tiff[kCGImagePropertyTIFFOrientation as String] = exifOrientation(image.imageOrientation)
-            tiff[kCGImagePropertyTIFFDateTime as String] = timestamp
-            properties[kCGImagePropertyTIFFDictionary] = tiff
+        var tiff = propertyListDictionary(tiffData) ?? [:]
+        tiff[kCGImagePropertyTIFFOrientation as String] = exifOrientation(image.imageOrientation)
+        tiff[kCGImagePropertyTIFFDateTime as String] = timestamp
+        if let caption {
+            tiff[kCGImagePropertyTIFFImageDescription as String] = caption
+            properties[kCGImagePropertyIPTCDictionary] = [
+                kCGImagePropertyIPTCCaptionAbstract: caption
+            ]
         }
+        properties[kCGImagePropertyTIFFDictionary] = tiff
         if let location {
             var utc = Calendar(identifier: .gregorian)
             utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
@@ -1294,7 +1403,32 @@ final class CameraController: NSObject {
         }
     }
 
-    func saveLivePhoto(image: UIImage, videoURL: URL, capturedAt: Date = .now, look: CCDLook? = nil) async -> Bool {
+    func saveLivePhoto(
+        image: UIImage,
+        videoURL: URL,
+        capturedAt: Date = .now,
+        look: CCDLook? = nil,
+        recipeName: String? = nil,
+        stillImageTime: TimeInterval = 0.45
+    ) async -> Bool {
+        await Self.saveLivePhotoToLibrary(
+            image: image,
+            videoURL: videoURL,
+            capturedAt: capturedAt,
+            look: look,
+            recipeName: recipeName,
+            stillImageTime: stillImageTime
+        )
+    }
+
+    static func saveLivePhotoToLibrary(
+        image: UIImage,
+        videoURL: URL,
+        capturedAt: Date = .now,
+        look: CCDLook? = nil,
+        recipeName: String? = nil,
+        stillImageTime: TimeInterval = 0.45
+    ) async -> Bool {
         var outcome = "failed"
         var reason = "write"
         defer {
@@ -1310,7 +1444,13 @@ final class CameraController: NSObject {
             return false
         }
         do {
-            let resources = try await LivePhotoResourceBuilder.make(image: image, videoURL: videoURL)
+            let caption = Self.photoCaption(look: look, recipeName: recipeName)
+            let resources = try await LivePhotoResourceBuilder.make(
+                image: image,
+                videoURL: videoURL,
+                stillImageTime: stillImageTime,
+                caption: caption
+            )
             let photoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "jpg")
             let videoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "mov")
             try await PHPhotoLibrary.shared().performChanges {
@@ -1416,13 +1556,17 @@ final class CameraController: NSObject {
         ) { [weak self] notification in
             let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
             Task { @MainActor in
+                guard let self else { return }
                 if error?.code == .mediaServicesWereReset {
-                    self?.interruptionMessage = "Restarting camera…"
-                    await self?.rebuildSession()
-                    await self?.prepare()
-                    self?.interruptionMessage = nil
+                    self.interruptionMessage = "Restarting camera…"
+                    await self.rebuildSession()
+                    await self.prepare()
+                    self.interruptionMessage = nil
+                } else if UIApplication.shared.applicationState == .active {
+                    // Auto-recover from transient iOS 18 runtime errors when foregrounded.
+                    await self.start()
                 } else {
-                    self?.interruptionMessage = "Camera stopped unexpectedly."
+                    self.interruptionMessage = "Camera stopped unexpectedly."
                 }
             }
         })
@@ -1920,30 +2064,51 @@ enum LivePhotoResourceBuilder {
         }
     }
 
-    static func make(image: UIImage, videoURL: URL) async throws -> Resources {
+    static func make(
+        image: UIImage,
+        videoURL: URL,
+        stillImageTime: TimeInterval = 0.45,
+        caption: String? = nil
+    ) async throws -> Resources {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
         let photoURL = directory.appendingPathComponent("PocketMoment-\(identifier).jpg")
         let pairedURL = directory.appendingPathComponent("PocketMoment-Live-\(identifier).mov")
-        try writeJPEG(image, identifier: identifier, to: photoURL)
-        try await writePairedVideo(sourceURL: videoURL, identifier: identifier, to: pairedURL)
+        try writeJPEG(image, identifier: identifier, caption: caption, to: photoURL)
+        try await writePairedVideo(sourceURL: videoURL, identifier: identifier, stillImageTime: stillImageTime, to: pairedURL)
         return Resources(photoURL: photoURL, videoURL: pairedURL)
     }
 
-    private static func writeJPEG(_ image: UIImage, identifier: String, to url: URL) throws {
+    private static func writeJPEG(_ image: UIImage, identifier: String, caption: String?, to url: URL) throws {
         guard let cgImage = image.cgImage,
               let destination = CGImageDestinationCreateWithURL(
                 url as CFURL, UTType.jpeg.identifier as CFString, 1, nil
               ) else { throw CameraIssue.captureFailed }
-        let properties: [CFString: Any] = [
+        var properties: [CFString: Any] = [
             kCGImagePropertyMakerAppleDictionary: ["17": identifier],
             kCGImageDestinationLossyCompressionQuality: 0.94
         ]
+        if let caption {
+            properties[kCGImagePropertyIPTCDictionary] = [
+                kCGImagePropertyIPTCCaptionAbstract: caption
+            ]
+            properties[kCGImagePropertyTIFFDictionary] = [
+                kCGImagePropertyTIFFImageDescription: caption
+            ]
+            properties[kCGImagePropertyExifDictionary] = [
+                kCGImagePropertyExifUserComment: caption
+            ]
+        }
         CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw CameraIssue.captureFailed }
     }
 
-    private static func writePairedVideo(sourceURL: URL, identifier: String, to outputURL: URL) async throws {
+    private static func writePairedVideo(
+        sourceURL: URL,
+        identifier: String,
+        stillImageTime: TimeInterval,
+        to outputURL: URL
+    ) async throws {
         let asset = AVURLAsset(url: sourceURL)
         guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
             throw CameraIssue.captureFailed
@@ -2001,6 +2166,8 @@ enum LivePhotoResourceBuilder {
         guard writer.startWriting(), reader.startReading() else {
             throw writer.error ?? reader.error ?? CameraIssue.captureFailed
         }
+        let durationSeconds = (try? await asset.load(.duration).seconds) ?? 1.2
+        let clampedStillTime = min(max(0.15, stillImageTime), max(0.15, durationSeconds - 0.10))
         writer.startSession(atSourceTime: .zero)
         let stillItem = AVMutableMetadataItem()
         stillItem.keySpace = .quickTimeMetadata
@@ -2009,7 +2176,7 @@ enum LivePhotoResourceBuilder {
         stillItem.dataType = kCMMetadataBaseDataType_SInt8 as String
         metadataAdaptor.append(AVTimedMetadataGroup(
             items: [stillItem],
-            timeRange: CMTimeRange(start: CMTime(seconds: 1, preferredTimescale: 600), duration: CMTime(value: 1, timescale: 30))
+            timeRange: CMTimeRange(start: CMTime(seconds: clampedStillTime, preferredTimescale: 600), duration: CMTime(value: 1, timescale: 30))
         ))
         metadataInput.markAsFinished()
 

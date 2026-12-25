@@ -1,4 +1,5 @@
 import AVFoundation
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -32,6 +33,7 @@ struct CameraSettingsView: View {
     @State private var originalStats = OriginalArchiveStats()
     @State private var showClearOriginals = false
     @State private var isClearingOriginals = false
+    @State private var showOfferCodeSheet = false
 
     private var originalStatsLine: String {
         "\(originalStats.captures) · \(originalStats.bytes.formatted(.byteCount(style: .file)))"
@@ -69,130 +71,164 @@ struct CameraSettingsView: View {
                         SettingsToggleRow("2.5″ CCD LCD Preview", symbol: "tv", isOn: $vintageLcdPreviewEnabled)
                         SettingsDivider()
                         SettingsToggleRow("Date stamp", symbol: "calendar", isOn: $dateStampEnabled)
-                        SettingsDivider()
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Date stamp format", systemImage: "textformat")
-                                .pocketFont(14.5, weight: .medium)
-                                .foregroundStyle(CameraTheme.ink)
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                                ForEach(DateStampFormat.allCases) { format in
-                                    let isSelected = dateStampFormatRaw == format.rawValue
-                                    Button {
-                                        withAnimation(.easeOut(duration: 0.16)) { dateStampFormatRaw = format.rawValue }
-                                    } label: {
-                                        Text(format.title)
-                                            .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
-                                            .tracking(0.5)
-                                            .frame(maxWidth: .infinity, minHeight: 40)
-                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
-                                            .background(
-                                                isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            )
-                                            .overlay {
-                                                if !isSelected {
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                        if dateStampEnabled {
+                            SettingsDivider()
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(spacing: 11) {
+                                    SettingsRowIcon(symbol: "calendar.badge.clock")
+                                    Text("Date stamp format")
+                                        .pocketFont(14.5, weight: .medium)
+                                        .foregroundStyle(CameraTheme.ink)
+                                }
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                                    ForEach(DateStampFormat.allCases) { format in
+                                        let isSelected = dateStampFormatRaw == format.rawValue
+                                        Button {
+                                            withAnimation(.easeOut(duration: 0.16)) { dateStampFormatRaw = format.rawValue }
+                                        } label: {
+                                            Text(format.title)
+                                                .pocketHUDFont(11, weight: .semibold, design: .monospaced)
+                                                .tracking(0.4)
+                                                .frame(maxWidth: .infinity, minHeight: 34)
+                                                .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                                .background(
+                                                    isSelected ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.045),
+                                                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                                )
+                                                .overlay {
+                                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                                        .stroke(
+                                                            isSelected ? CameraTheme.accent.opacity(0.55) : Color.white.opacity(0.07),
+                                                            lineWidth: isSelected ? 0.9 : 0.6
+                                                        )
                                                 }
-                                            }
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
+                            .padding(14)
+                            .transition(.opacity)
                         }
-                        .padding(14)
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Photo shape", systemImage: "aspectratio")
-                                .pocketFont(14.5, weight: .medium)
-                                .foregroundStyle(CameraTheme.ink)
-                            HStack(spacing: 8) {
+                            HStack(spacing: 11) {
+                                SettingsRowIcon(symbol: "aspectratio")
+                                Text("Photo shape")
+                                    .pocketFont(14.5, weight: .medium)
+                                    .foregroundStyle(CameraTheme.ink)
+                            }
+                            HStack(spacing: 4) {
                                 ForEach(CaptureAspectRatio.allCases) { ratio in
                                     let isSelected = aspectRatio == ratio
                                     Button {
                                         withAnimation(.easeOut(duration: 0.16)) { aspectRatio = ratio }
                                     } label: {
                                         Text(ratio.rawValue)
-                                            .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
-                                            .tracking(0.5)
-                                            .frame(maxWidth: .infinity, minHeight: 40)
-                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .pocketHUDFont(11, weight: .semibold, design: .monospaced)
+                                            .tracking(0.4)
+                                            .frame(maxWidth: .infinity, minHeight: 34)
+                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
-                                                if !isSelected {
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                                                if isSelected {
+                                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
                                                 }
                                             }
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
+                            .padding(3)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
+                            }
                         }
                         .padding(14)
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Focal length", systemImage: "camera.aperture")
-                                .pocketFont(14.5, weight: .medium)
-                                .foregroundStyle(CameraTheme.ink)
-                            HStack(spacing: 8) {
+                            HStack(spacing: 11) {
+                                SettingsRowIcon(symbol: "camera.aperture")
+                                Text("Focal length")
+                                    .pocketFont(14.5, weight: .medium)
+                                    .foregroundStyle(CameraTheme.ink)
+                            }
+                            HStack(spacing: 4) {
                                 ForEach([35, 50], id: \.self) { mm in
                                     let isSelected = focalLengthRaw == mm
                                     Button {
                                         withAnimation(.easeOut(duration: 0.16)) { focalLengthRaw = mm }
                                     } label: {
                                         Text(verbatim: "\(mm) mm")
-                                            .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
-                                            .tracking(0.5)
-                                            .frame(maxWidth: .infinity, minHeight: 40)
-                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .pocketHUDFont(11, weight: .semibold, design: .monospaced)
+                                            .tracking(0.4)
+                                            .frame(maxWidth: .infinity, minHeight: 34)
+                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
-                                                if !isSelected {
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                                                if isSelected {
+                                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
                                                 }
                                             }
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
+                            .padding(3)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
+                            }
                         }
                         .padding(14)
                         SettingsDivider()
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Glow", systemImage: "sun.max")
-                                .pocketFont(14.5, weight: .medium)
-                                .foregroundStyle(CameraTheme.ink)
-                            HStack(spacing: 6) {
+                            HStack(spacing: 11) {
+                                SettingsRowIcon(symbol: "sun.max")
+                                Text("Glow")
+                                    .pocketFont(14.5, weight: .medium)
+                                    .foregroundStyle(CameraTheme.ink)
+                            }
+                            HStack(spacing: 4) {
                                 ForEach(HalationLevel.allCases) { level in
                                     let isSelected = halationLevel == level.rawValue
                                     Button {
                                         withAnimation(.easeOut(duration: 0.16)) { halationLevel = level.rawValue }
                                     } label: {
                                         Text(level.title)
-                                            .pocketHUDFont(11.5, weight: .semibold)
-                                            .frame(maxWidth: .infinity, minHeight: 40)
-                                            .foregroundStyle(isSelected ? .black : CameraTheme.ink)
+                                            .pocketHUDFont(11, weight: .semibold)
+                                            .frame(maxWidth: .infinity, minHeight: 34)
+                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
-                                                if !isSelected {
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                                                if isSelected {
+                                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
                                                 }
                                             }
                                     }
                                     .buttonStyle(.plain)
                                 }
+                            }
+                            .padding(3)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
                             }
                         }
                         .padding(14)
@@ -213,32 +249,42 @@ struct CameraSettingsView: View {
                             SettingsLinkRow("Current roll", symbol: "film", value: "\(rollStore.entries.count)/\(rollStore.capacity)")
                         }
                         SettingsDivider()
-                        HStack(spacing: 8) {
+                        HStack(spacing: 11) {
+                            SettingsRowIcon(symbol: "film.stack")
                             Text("Roll size")
                                 .pocketFont(14.5, weight: .medium)
                                 .foregroundStyle(CameraTheme.ink)
                             Spacer(minLength: 8)
-                            ForEach([12, 24], id: \.self) { size in
-                                let isSelected = rollCapacity == size
-                                Button {
-                                    withAnimation(.easeOut(duration: 0.16)) { rollCapacity = size }
-                                } label: {
-                                    Text(verbatim: "\(size)")
-                                        .pocketFont(12, weight: .bold, design: .monospaced)
-                                        .foregroundStyle(isSelected ? .black : CameraTheme.ink)
-                                        .frame(width: 48, height: 34)
-                                        .background(
-                                            isSelected ? CameraTheme.accent : Color.white.opacity(0.06),
-                                            in: Capsule()
-                                        )
-                                        .overlay {
-                                            if !isSelected {
-                                                Capsule().stroke(Color.white.opacity(0.09), lineWidth: 0.75)
+                            HStack(spacing: 4) {
+                                ForEach([12, 24], id: \.self) { size in
+                                    let isSelected = rollCapacity == size
+                                    Button {
+                                        withAnimation(.easeOut(duration: 0.16)) { rollCapacity = size }
+                                    } label: {
+                                        Text(verbatim: "\(size)")
+                                            .pocketFont(11.5, weight: .semibold, design: .monospaced)
+                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                            .frame(width: 44, height: 30)
+                                            .background(
+                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            )
+                                            .overlay {
+                                                if isSelected {
+                                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
+                                                }
                                             }
-                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(size < rollStore.entries.count)
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(size < rollStore.entries.count)
+                            }
+                            .padding(3)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
                             }
                         }
                         .padding(.horizontal, 14)
@@ -350,6 +396,13 @@ struct CameraSettingsView: View {
                                 SettingsLinkRow("Restore Purchases", symbol: "arrow.clockwise", showsChevron: false)
                             }
                             .buttonStyle(.plain)
+                            SettingsDivider()
+                            Button {
+                                showOfferCodeSheet = true
+                            } label: {
+                                SettingsLinkRow("Redeem Code", symbol: "ticket", showsChevron: false)
+                            }
+                            .buttonStyle(.plain)
                         }
                         SettingsDivider()
                         NavigationLink { StorageSettingsView() } label: { SettingsLinkRow("Storage", symbol: "internaldrive") }
@@ -375,7 +428,7 @@ struct CameraSettingsView: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
-        .background(CameraTheme.background)
+        .background { AurelAmbientBackground(intensity: 0.72) }
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }
@@ -388,6 +441,9 @@ struct CameraSettingsView: View {
         }
         .onChange(of: locationTaggingEnabled) { _, enabled in
             LocationTagger.shared.setEnabled(enabled)
+        }
+        .offerCodeRedemption(isPresented: $showOfferCodeSheet) { result in
+            Task { await purchaseStore.handleOfferCodeRedemption(result, source: .settings) }
         }
         .overlay {
             PocketSheet("DIGITAL NEGATIVES", isPresented: $showClearOriginals) {
@@ -467,6 +523,22 @@ private struct CameraSetupSummary: View {
     }
 }
 
+private struct SettingsRowIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(CameraTheme.ink.opacity(0.84))
+            .frame(width: 28, height: 28)
+            .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.white.opacity(0.07), lineWidth: 0.5)
+            }
+    }
+}
+
 private struct SettingsGroup<Content: View>: View {
     let title: String
     let symbol: String
@@ -480,23 +552,23 @@ private struct SettingsGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(CameraTheme.accent.opacity(0.85))
                 Text(LocalizedStringKey(title))
-                    .pocketFont(11, weight: .bold, design: .monospaced)
+                    .pocketFont(10.5, weight: .bold, design: .monospaced)
                     .tracking(1.6)
                     .foregroundStyle(CameraTheme.muted)
             }
             .padding(.leading, 4)
             VStack(spacing: 0) { content }
                 .background(
-                    CameraTheme.cameraWell,
+                    CameraTheme.cameraWell.opacity(0.78),
                     in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                        .stroke(Color.white.opacity(0.09), lineWidth: 0.75)
                 }
         }
     }
@@ -506,7 +578,8 @@ private struct SettingsToggleRow: View {
     let title: String; let symbol: String; @Binding var isOn: Bool
     init(_ title: String, symbol: String, isOn: Binding<Bool>) { self.title = title; self.symbol = symbol; _isOn = isOn }
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 11) {
+            SettingsRowIcon(symbol: symbol)
             Text(LocalizedStringKey(title))
                 .pocketFont(14.5, weight: .medium)
                 .foregroundStyle(CameraTheme.ink)
@@ -514,7 +587,7 @@ private struct SettingsToggleRow: View {
             PocketToggle(isOn: $isOn)
         }
         .padding(.leading, 14)
-        .padding(.trailing, 8)
+        .padding(.trailing, 10)
         .frame(minHeight: 54)
     }
 }
@@ -526,7 +599,8 @@ private struct SettingsLinkRow: View {
         self.title = title; self.symbol = symbol; self.value = value; self.showsChevron = showsChevron
     }
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 11) {
+            SettingsRowIcon(symbol: symbol)
             Text(LocalizedStringKey(title))
                 .pocketFont(14.5, weight: .medium)
                 .foregroundStyle(CameraTheme.ink)
@@ -540,7 +614,7 @@ private struct SettingsLinkRow: View {
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(CameraTheme.muted)
+                    .foregroundStyle(CameraTheme.muted.opacity(0.75))
             }
         }
         .padding(.horizontal, 14)
@@ -550,7 +624,12 @@ private struct SettingsLinkRow: View {
 }
 
 private struct SettingsDivider: View {
-    var body: some View { Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1) }
+    var body: some View {
+        Rectangle()
+            .fill(CameraTheme.line.opacity(0.65))
+            .frame(height: 0.75)
+            .padding(.leading, 53)
+    }
 }
 
 struct StorageSettingsView: View {
@@ -708,10 +787,10 @@ struct StorageSettingsView: View {
             VStack(spacing: 0) {
                 content()
             }
-            .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(CameraTheme.cameraWell.opacity(0.78), in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                    .stroke(Color.white.opacity(0.09), lineWidth: 0.75)
             }
         }
     }
@@ -870,7 +949,7 @@ private struct ManualCameraControlsView: View {
             }
             .padding(14)
         }
-        .background(CameraTheme.background)
+        .background { AurelAmbientBackground(intensity: 0.72) }
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }
@@ -940,7 +1019,7 @@ private struct CreativeCaptureSettingsView: View {
             }
             .padding(14)
         }
-        .background(CameraTheme.background)
+        .background { AurelAmbientBackground(intensity: 0.72) }
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }

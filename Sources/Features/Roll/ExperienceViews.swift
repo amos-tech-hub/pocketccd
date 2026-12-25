@@ -77,6 +77,7 @@ struct PocketRollView: View {
     @State private var showRollDetails = false
     @State private var isSelecting = false
     @State private var selectedIDs: Set<UUID> = []
+    @State private var showBatchDeleteConfirm = false
     @State private var tileFrames: [UUID: CGRect] = [:]
     @State private var dragAnchorIndex: Int?
     @State private var dragLastIndex: Int?
@@ -100,7 +101,7 @@ struct PocketRollView: View {
     }
     private var displayTitle: String {
         if let title = archive?.title, !title.isEmpty { return title }
-        return rollTitle.isEmpty ? "Pocket Roll" : rollTitle
+        return rollTitle.isEmpty ? String(localized: "Film Roll") : rollTitle
     }
 
     var body: some View {
@@ -242,7 +243,7 @@ struct PocketRollView: View {
                         ProgressView()
                             .tint(CameraTheme.accent)
                             .scaleEffect(1.2)
-                        Text("Making your Pocket Day…")
+                        Text("Creating your Day Reel…")
                             .pocketFont(11, weight: .bold, design: .monospaced)
                             .tracking(0.8)
                             .foregroundStyle(CameraTheme.ink)
@@ -300,7 +301,7 @@ struct PocketRollView: View {
         }
         .overlay {
             PocketAlert(
-                title: "POCKET ROLL",
+                title: "FILM ROLL",
                 message: backupStatus ?? "",
                 isPresented: Binding(
                     get: { backupStatus != nil },
@@ -308,6 +309,7 @@ struct PocketRollView: View {
                 )
             )
         }
+        .overlay { batchDeleteOverlay }
         .overlay {
             PocketSheet("ROLL ACTIONS", isPresented: $showActions) {
                 if !isArchive {
@@ -322,7 +324,7 @@ struct PocketRollView: View {
                     showExportPresets = true
                 }
                 PocketSheetDivider()
-                PocketActionRow(title: "Pocket Day video", symbol: "play.rectangle", isBusy: isBuildingDay) {
+                PocketActionRow(title: "Day Reel", symbol: "play.rectangle", isBusy: isBuildingDay) {
                     showActions = false
                     createDayVideo()
                 }
@@ -431,7 +433,7 @@ struct PocketRollView: View {
                             selectedIDs = Set(entries.map(\.id))
                         }
                     } label: {
-                        Text(allSelected ? "NONE" : "ALL")
+                        Text(LocalizedStringKey(allSelected ? "NONE" : "ALL"))
                             .pocketFont(11.5, weight: .semibold)
                             .foregroundStyle(CameraTheme.accent)
                             .padding(.horizontal, 13)
@@ -453,7 +455,7 @@ struct PocketRollView: View {
                         }
                     }
                 } label: {
-                    Text(isSelecting ? "CANCEL" : "SELECT")
+                    Text(LocalizedStringKey(isSelecting ? "CANCEL" : "SELECT"))
                         .pocketFont(11.5, weight: .semibold)
                         .foregroundStyle(isSelecting ? CameraTheme.ink : CameraTheme.ink.opacity(0.88))
                         .padding(.horizontal, 13)
@@ -588,6 +590,35 @@ struct PocketRollView: View {
                             RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
                                 .stroke(
                                     selectedIDs.isEmpty ? CameraTheme.line.opacity(0.5) : Color.white.opacity(0.18),
+                                    lineWidth: 0.75
+                                )
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(selectedIDs.isEmpty || isSavingSelected)
+
+                    Button {
+                        showBatchDeleteConfirm = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "trash")
+                                .pocketFont(12.5, weight: .semibold)
+                            Text("DELETE")
+                                .pocketFont(12.5, weight: .semibold)
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(selectedIDs.isEmpty ? CameraTheme.muted.opacity(0.45) : CameraTheme.record)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: CameraTheme.control + 6)
+                        .background(
+                            selectedIDs.isEmpty ? CameraTheme.cameraWell : CameraTheme.record.opacity(0.14),
+                            in: RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
+                                .stroke(
+                                    selectedIDs.isEmpty ? CameraTheme.line.opacity(0.5) : CameraTheme.record.opacity(0.45),
                                     lineWidth: 0.75
                                 )
                         }
@@ -841,6 +872,45 @@ struct PocketRollView: View {
         }
     }
 
+    private var batchDeleteOverlay: some View {
+        PocketSheet("DELETE PHOTOS", isPresented: $showBatchDeleteConfirm) {
+            PocketActionRow(
+                title: "Delete \(selectedIDs.count) photos",
+                symbol: "trash",
+                destructive: true
+            ) {
+                showBatchDeleteConfirm = false
+                deleteSelectedPhotos()
+            }
+            PocketSheetDivider()
+            PocketActionRow(title: "Cancel", symbol: "xmark") {
+                showBatchDeleteConfirm = false
+            }
+        }
+    }
+
+    private func deleteSelectedPhotos() {
+        let targets = selectedIDs
+        guard !targets.isEmpty else { return }
+        let removed = store.deleteEntries(targets, in: archive?.id)
+        withAnimation(.easeOut(duration: 0.16)) {
+            isSelecting = false
+            selectedIDs.removeAll()
+        }
+        guard removed > 0 else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let message = removed == 1
+            ? String(localized: "Deleted 1 photo")
+            : String(localized: "Deleted \(removed) photos")
+        withAnimation(.easeOut(duration: 0.16)) { saveToast = message }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if saveToast == message {
+                withAnimation(.easeOut(duration: 0.2)) { saveToast = nil }
+            }
+        }
+    }
+
     private func shareSelectedPhotos() {
         let targets = entries.filter { selectedIDs.contains($0.id) }
         let urls = targets
@@ -1061,7 +1131,7 @@ private struct FivePhotoRollLayout: View {
         }
         .frame(height: 520)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Five photo Pocket Roll")
+        .accessibilityLabel("Five photo Film Roll")
     }
 
     @ViewBuilder

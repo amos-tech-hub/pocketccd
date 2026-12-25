@@ -41,6 +41,23 @@ final class ShortcutLaunchRouter {
         )
     }
 
+    /// Handles Home Screen & Lock Screen widget launches (`aurel://camera` or `aurel://camera?look=G200`).
+    @discardableResult
+    func handleWidgetURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "aurel",
+              url.host?.lowercased() == "camera" else { return false }
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let lookToken = components?.queryItems?
+            .first(where: { $0.name.lowercased() == "look" || $0.name.lowercased() == "body" })?
+            .value
+        let matched = lookToken.flatMap { Self.matchLook($0.lowercased()) }
+        TelemetryService.send("widgetLaunched", parameters: [
+            "look": matched?.badgeCode ?? "default"
+        ])
+        trigger(look: matched, isVideoMode: false)
+        return true
+    }
+
     /// Handles App Store Connect In-App Event deep links:
     /// - `aurel://event/cinema24` · `aurel://event/recipes` · `aurel://event/gold200`
     /// - `https://pocketccd.doublenine.work/event/cinema24` (or `?slug=...&body=...`)

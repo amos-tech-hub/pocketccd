@@ -12,6 +12,8 @@ struct RollEntry: Identifiable, Codable, Equatable {
     let qualityScore: Double?
     let note: String?
     let metadata: PhotoFrameMetadata?
+    let liveVideoFileName: String?
+    let livePhotoStillTime: TimeInterval?
 
     init(
         id: UUID,
@@ -21,7 +23,9 @@ struct RollEntry: Identifiable, Codable, Equatable {
         mode: CaptureMode,
         qualityScore: Double?,
         note: String? = nil,
-        metadata: PhotoFrameMetadata? = nil
+        metadata: PhotoFrameMetadata? = nil,
+        liveVideoFileName: String? = nil,
+        livePhotoStillTime: TimeInterval? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -31,6 +35,8 @@ struct RollEntry: Identifiable, Codable, Equatable {
         self.qualityScore = qualityScore
         self.note = note
         self.metadata = metadata
+        self.liveVideoFileName = liveVideoFileName
+        self.livePhotoStillTime = livePhotoStillTime
     }
 }
 
@@ -233,7 +239,9 @@ final class RollStore {
         mode: CaptureMode,
         createdAt: Date,
         qualityScore: Double,
-        metadata: PhotoFrameMetadata? = nil
+        metadata: PhotoFrameMetadata? = nil,
+        liveVideoURL: URL? = nil,
+        livePhotoStillTime: TimeInterval? = nil
     ) async -> UUID? {
         guard !isFull else { return nil }
         // Writing a 3–6 MB JPEG into a nearly full volume fails after the
@@ -246,14 +254,26 @@ final class RollStore {
         let id = UUID()
         let fileName = "\(id.uuidString).jpg"
         let destination = directory.appendingPathComponent(fileName)
-        let written = await Task.detached(priority: .utility) { [image, metadata] in
-            guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94, metadata: metadata) else { return false }
+        let liveFileName: String? = liveVideoURL != nil ? "\(id.uuidString).mov" : nil
+        let liveDestination: URL? = liveFileName.map { directory.appendingPathComponent($0) }
+        let (written, copiedLive) = await Task.detached(priority: .utility) { [image, metadata, liveVideoURL, liveDestination] in
+            guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94, metadata: metadata) else { return (false, false) }
             do {
                 try data.write(to: destination, options: .atomic)
-                return true
             } catch {
-                return false
+                return (false, false)
             }
+            var liveOK = false
+            if let src = liveVideoURL, let dst = liveDestination {
+                try? FileManager.default.removeItem(at: dst)
+                do {
+                    try FileManager.default.copyItem(at: src, to: dst)
+                    liveOK = true
+                } catch {
+                    liveOK = false
+                }
+            }
+            return (true, liveOK)
         }.value
         guard written else { return nil }
 
@@ -261,6 +281,7 @@ final class RollStore {
         // the roll meanwhile, remove this unindexed file instead of overflowing.
         guard !isFull else {
             try? FileManager.default.removeItem(at: destination)
+            if let liveDestination { try? FileManager.default.removeItem(at: liveDestination) }
             return nil
         }
         entries.append(RollEntry(
@@ -270,7 +291,9 @@ final class RollStore {
             cameraRawValue: camera.rawValue,
             mode: mode,
             qualityScore: qualityScore,
-            metadata: metadata
+            metadata: metadata,
+            liveVideoFileName: copiedLive ? liveFileName : nil,
+            livePhotoStillTime: copiedLive ? livePhotoStillTime : nil
         ))
         persist()
         return id
@@ -279,12 +302,15 @@ final class RollStore {
     /// Returns only after image encoding and index persistence have finished.
     /// An image retained for recovery is not an indexed, successful roll save.
     func addFrames(_ frames: [CapturedFrame], camera: CCDLook, mode: CaptureMode,
-                   createdAt: Date) async -> RollWriteReceipt {
+                   createdAt: Date, liveVideoURL: URL? = nil,
+                   livePhotoStillTime: TimeInterval? = nil) async -> RollWriteReceipt {
         var ids: [UUID: UUID] = [:]
         var failure: RollWriteReceipt.Failure?
-        for frame in frames {
+        for (index, frame) in frames.enumerated() {
+            let videoForFrame = index == 0 ? liveVideoURL : nil
             if let id = await add(frame.image, camera: camera, mode: mode, createdAt: createdAt,
-                                  qualityScore: frame.qualityScore, metadata: frame.metadata) {
+                                  qualityScore: frame.qualityScore, metadata: frame.metadata,
+                                  liveVideoURL: videoForFrame, livePhotoStillTime: livePhotoStillTime) {
                 ids[frame.id] = id
             } else if failure == nil {
                 failure = blockedByStorage ? .storage : (isFull ? .full : .write)
@@ -292,6 +318,12 @@ final class RollStore {
         }
         if failure == nil && indexHealth.writeFailed { failure = .index }
         return RollWriteReceipt(requestedCount: frames.count, entryIDs: ids, failure: failure)
+    }
+
+    func liveVideoURL(for entry: RollEntry) -> URL? {
+        guard let name = entry.liveVideoFileName else { return nil }
+        let url = directory.appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     /// Downsampled image for grids and strips. Decoding 24 full-resolution
@@ -424,6 +456,9 @@ final class RollStore {
                 return false
             }
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+            if let live = removed.liveVideoFileName {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
+            }
             return true
         }
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
@@ -433,7 +468,60 @@ final class RollStore {
             return false
         }
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+        if let live = removed.liveVideoFileName {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
+        }
         return true
+    }
+
+    @discardableResult
+    func deleteEntries(_ ids: Set<UUID>, in archiveID: UUID? = nil) -> Int {
+        guard !ids.isEmpty else { return 0 }
+        if let archiveID {
+            guard let archiveIndex = archives.firstIndex(where: { $0.id == archiveID }) else { return 0 }
+            let archive = archives[archiveIndex]
+            let removed = archive.entries.filter { ids.contains($0.id) }
+            guard !removed.isEmpty else { return 0 }
+            let previousArchives = archives
+            let remaining = archive.entries.filter { !ids.contains($0.id) }
+            if remaining.isEmpty {
+                archives.remove(at: archiveIndex)
+            } else {
+                archives[archiveIndex] = RollArchive(
+                    id: archive.id,
+                    createdAt: archive.createdAt,
+                    entries: remaining,
+                    title: archive.title,
+                    note: archive.note
+                )
+            }
+            guard persistArchives() else {
+                archives = previousArchives
+                return 0
+            }
+            for entry in removed {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry.fileName))
+                if let live = entry.liveVideoFileName {
+                    try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
+                }
+            }
+            return removed.count
+        }
+        let removed = entries.filter { ids.contains($0.id) }
+        guard !removed.isEmpty else { return 0 }
+        let previousEntries = entries
+        entries.removeAll { ids.contains($0.id) }
+        guard persist() else {
+            entries = previousEntries
+            return 0
+        }
+        for entry in removed {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry.fileName))
+            if let live = entry.liveVideoFileName {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
+            }
+        }
+        return removed.count
     }
 
     func deleteArchive(_ archive: RollArchive) {
@@ -445,6 +533,9 @@ final class RollStore {
         }
         for entry in removed.entries {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry.fileName))
+            if let live = entry.liveVideoFileName {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
+            }
         }
     }
 
@@ -473,7 +564,7 @@ final class RollStore {
         guard !items.isEmpty else { throw PocketRollBackupError.noUsablePhotos }
         return try await DaySummaryRenderer.render(
             items: items,
-            title: currentTitle.nilIfBlank ?? "POCKET DAY",
+            title: currentTitle.nilIfBlank ?? "AUREL REEL",
             note: currentNote.nilIfBlank
         )
     }
@@ -1453,7 +1544,7 @@ enum ContactSheetRenderer {
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor(red: 0.055, green: 0.058, blue: 0.052, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            let title = "POCKET ROLL  \(images.count)/\(RollStore.capacity)"
+            let title = "AUREL ROLL  \(images.count)/\(RollStore.capacity)"
             title.draw(at: CGPoint(x: margin, y: preset.titleY), withAttributes: [
                 .font: UIFont.monospacedSystemFont(ofSize: preset.titleSize, weight: .bold),
                 .foregroundColor: UIColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 1)

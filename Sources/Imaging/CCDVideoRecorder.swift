@@ -27,7 +27,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private var targetFrameRate: Int = 30
     private var appliesCinema35mm = false
     private var targetSize: CGSize = CGSize(width: 1080, height: 1440)
-    private var dateStampEnabled = true
+    private var dateStampEnabled = false
     private var dateStampImage: CIImage?
     private var cinemaMatteImage: CIImage?
     private var dateStampSize: CGSize = .zero

@@ -13,6 +13,7 @@ struct UpgradeView: View {
     @State private var selectedLook: CCDLook
     @State private var selectedPlan: PocketPlan = .lifetime
     @State private var renderedSamples: [CCDLook: UIImage] = [:]
+    @State private var showOfferCodeSheet = false
 
     private static let privacyURL = URL(string: "https://pocketccd.doublenine.work/privacy.html")!
     private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
@@ -127,6 +128,9 @@ struct UpgradeView: View {
                     set: { if !$0 { store.dismissMessage() } }
                 )
             )
+        }
+        .offerCodeRedemption(isPresented: $showOfferCodeSheet) { result in
+            Task { await store.handleOfferCodeRedemption(result, source: source) }
         }
     }
 
@@ -261,6 +265,21 @@ struct UpgradeView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
+                    Button {
+                        showOfferCodeSheet = true
+                    } label: {
+                        Text(String(localized: "REDEEM"))
+                            .pocketFont(8.5, weight: .bold, design: .monospaced)
+                            .tracking(1.4)
+                            .foregroundStyle(CameraTheme.ink.opacity(0.8))
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isPurchasing || store.isLoading)
+                    Text("·")
+                        .pocketFont(8.5, weight: .bold, design: .monospaced)
+                        .foregroundStyle(CameraTheme.muted.opacity(0.6))
                     Button {
                         Task { await store.restorePurchases(source: source) }
                     } label: {
@@ -443,7 +462,7 @@ private struct PaywallHeroPreview: View {
                         .lineLimit(2)
                 }
                 Spacer(minLength: 6)
-                Text(isLocked ? "PRO BODY" : "FREE")
+                Text(LocalizedStringKey(isLocked ? "PRO BODY" : "FREE"))
                     .pocketFont(8, weight: .bold, design: .monospaced)
                     .tracking(1.0)
                     .foregroundStyle(isLocked ? Color.black : CameraTheme.ink)
@@ -675,14 +694,14 @@ struct PocketPrivacyView: View {
                 }
                 PocketGroup("DATA") {
                     VStack(alignment: .leading, spacing: 10) {
-                        PocketFootnote("Aurel does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device.")
+                        PocketFootnote("Aurel does not create an account, upload your photos, or run advertising SDKs. Anonymous, non-linked feature events are collected only to improve reliability and camera performance.")
                         PocketFootnote("Purchases are processed by Apple. Aurel reads the current entitlement only to unlock Aurel Full.")
                     }
                     .padding(12)
                 }
                 PocketGroup("PERMISSIONS") {
                     VStack(alignment: .leading, spacing: 10) {
-                        PocketFootnote("Camera is required for capture. Microphone is used only for a Pocket Moment with sound. Local Network is used only when you start paired capture.")
+                        PocketFootnote("Camera is required for capture. Microphone is used only for video and Film Live Photos with sound. Local Network is used only when you start paired capture.")
                         PocketFootnote("Location is written to a photo only when the Location tag switch is on.")
                     }
                     .padding(12)
@@ -690,7 +709,7 @@ struct PocketPrivacyView: View {
             }
             .padding(16)
         }
-        .background(CameraTheme.background)
+        .background { AurelAmbientBackground(intensity: 0.72) }
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }
@@ -706,6 +725,19 @@ struct PocketCameraGuideView: View {
                     title: "Camera Guide",
                     subtitle: "Every body, its own character — one roll."
                 )
+                PocketGroup("HOW TO USE") {
+                    guideRow("Choose by light", "Tap the camera body at bottom right and filter by Sunny, Snow/Overcast, Portrait, or Night to match the light in one tap.", "sun.max.fill")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Hold to compare", "Press and hold any captured photo in preview to compare the raw iPhone frame with your 35mm film render.", "hand.tap.fill")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Film Live Photo", "Toggle the top-left Live icon to capture motion and sound. In Film Roll, tap LIVE or long-press the photo to replay.", "livephoto")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Home & Lock widgets", "Add the 2-body or 4-body Aurel widget to your Home Screen to jump straight into your favorite camera.", "square.grid.2x2.fill")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Film Roll & EXIF", "Multi-select in Film Roll to batch save, share, or delete. Swipe up on any saved photo in Apple Photos to see its body and recipe in Caption.", "film.stack")
+                    Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
+                    guideRow("Recipes & QR", "Tap FX to fine-tune warmth, grain, and halation, then export a scannable QR card so friends can shoot the exact same look.", "qrcode.viewfinder")
+                }
                 PocketGroup("CAMERAS") {
                     ForEach(Array(CCDLook.allCases.enumerated()), id: \.element) { index, look in
                         if index > 0 {
@@ -727,18 +759,18 @@ struct PocketCameraGuideView: View {
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Flash Sequence", "Ambient, flash, and reaction as a three-beat memory", "square.stack.3d.up.fill")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    guideRow("Pocket Moment", "A two-second clip with three selectable stills", "video.fill")
+                    guideRow("Film Moment", "A two-second clip with three selectable stills", "video.fill")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("24P CINE", "24fps 35mm cinema video with real-time physical halation", "film")
                 }
                 PocketGroup("MEMORIES") {
-                    guideRow("Pocket Roll", "Collect 24 photos, notes, and an optional delayed reveal", "film.stack")
+                    guideRow("Film Roll", "Collect 24 photos, notes, and an optional delayed reveal", "film.stack")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Recipe Card (QR)", "Share a scannable card so friends can shoot your exact look", "qrcode.viewfinder")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Contact Sheet", "Share a square or Story-ready roll summary", "square.grid.3x3")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
-                    guideRow("Pocket Day", "Turn the current roll into a short vertical film", "play.rectangle.fill")
+                    guideRow("Day Reel", "Turn the current roll into a short vertical film", "play.rectangle.fill")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
                     guideRow("Camera Receipt", "Share camera and capture details without marking the original", "doc.text.image")
                     Rectangle().fill(CameraTheme.line.opacity(0.7)).frame(height: 1)
@@ -758,7 +790,7 @@ struct PocketCameraGuideView: View {
             }
             .padding(16)
         }
-        .background(CameraTheme.background)
+        .background { AurelAmbientBackground(intensity: 0.72) }
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }

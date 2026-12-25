@@ -329,6 +329,8 @@ struct RollPhotoPreview: View {
                         ForEach(items) { item in
                             RollPreviewPage(
                                 url: store.thumbnailURL(for: item),
+                                liveVideoURL: store.liveVideoURL(for: item),
+                                lookBadge: CCDLook(rawValue: item.cameraRawValue)?.badgeCode ?? item.cameraRawValue,
                                 isCurrent: item.id == selectedID,
                                 overrideImage: redevelopedByID[item.id]?.image,
                                 onDismiss: { dismiss() }
@@ -358,7 +360,7 @@ struct RollPhotoPreview: View {
                                         Image(systemName: isSaved ? "checkmark" : "square.and.arrow.down")
                                             .pocketFont(12.5, weight: .semibold)
                                     }
-                                    Text(isSaved ? "SAVED TO PHOTOS" : "SAVE TO PHOTOS")
+                                    Text(LocalizedStringKey(isSaved ? "SAVED TO PHOTOS" : "SAVE TO PHOTOS"))
                                         .pocketFont(13.5, weight: .semibold)
                                 }
                                 .foregroundStyle(.black)
@@ -519,10 +521,26 @@ struct RollPhotoPreview: View {
     private func save(_ entry: RollEntry) {
         guard !isSaving, let image = activeImage(for: entry) else { return }
         let activeLook = redevelopedByID[entry.id]?.look ?? CCDLook(rawValue: entry.cameraRawValue)
+        let liveURL = redevelopedByID[entry.id] == nil ? store.liveVideoURL(for: entry) : nil
         isSaving = true
         Task { @MainActor in
-            let saved = await CameraController.saveToLibrary(image, capturedAt: entry.createdAt,
-                                                             metadata: entry.metadata, look: activeLook)
+            let saved: Bool
+            if let liveURL {
+                saved = await CameraController.saveLivePhotoToLibrary(
+                    image: image,
+                    videoURL: liveURL,
+                    capturedAt: entry.createdAt,
+                    look: activeLook,
+                    stillImageTime: entry.livePhotoStillTime ?? 0.45
+                )
+            } else {
+                saved = await CameraController.saveToLibrary(
+                    image,
+                    capturedAt: entry.createdAt,
+                    metadata: entry.metadata,
+                    look: activeLook
+                )
+            }
             isSaving = false
             if saved { savedIDs.insert(entry.id) }
             showNote(saved ? String(localized: "Saved to Photos") : String(localized: "Couldn’t save"))
@@ -575,10 +593,36 @@ struct RollPhotoPreview: View {
     }
 }
 
+/// Clean chromeless `AVPlayerLayer` view for inline Film Roll Live Photo playback.
+private struct RollLiveVideoView: UIViewRepresentable {
+    let player: AVPlayer
+
+    final class PlayerContainerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+
+    func makeUIView(context: Context) -> PlayerContainerView {
+        let view = PlayerContainerView()
+        view.backgroundColor = .clear
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerContainerView, context: Context) {
+        if uiView.playerLayer.player !== player {
+            uiView.playerLayer.player = player
+        }
+    }
+}
+
 /// One page of the roll preview. Downsampled on load: a full 12 MP decode is
 /// ~48 MB per page and a paged view keeps neighbours alive.
 private struct RollPreviewPage: View, Equatable {
     let url: URL
+    var liveVideoURL: URL? = nil
+    var lookBadge: String = ""
     let isCurrent: Bool
     var overrideImage: UIImage? = nil
     var onDismiss: (() -> Void)? = nil
@@ -586,13 +630,28 @@ private struct RollPreviewPage: View, Equatable {
     @State private var isPreviewReady = false
     @State private var isOriginalLoaded = false
     @State private var fullLoadTask: Task<Void, Never>?
+    @State private var livePlayer: AVPlayer?
+    @State private var isPlayingLive = false
+    @State private var liveEndObserver: NSObjectProtocol?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.url == rhs.url && lhs.isCurrent == rhs.isCurrent && lhs.overrideImage === rhs.overrideImage
+        lhs.url == rhs.url
+            && lhs.liveVideoURL == rhs.liveVideoURL
+            && lhs.isCurrent == rhs.isCurrent
+            && lhs.overrideImage === rhs.overrideImage
     }
 
-    init(url: URL, isCurrent: Bool, overrideImage: UIImage? = nil, onDismiss: (() -> Void)? = nil) {
+    init(
+        url: URL,
+        liveVideoURL: URL? = nil,
+        lookBadge: String = "",
+        isCurrent: Bool,
+        overrideImage: UIImage? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) {
         self.url = url
+        self.liveVideoURL = liveVideoURL
+        self.lookBadge = lookBadge
         self.isCurrent = isCurrent
         self.overrideImage = overrideImage
         self.onDismiss = onDismiss
@@ -608,23 +667,83 @@ private struct RollPreviewPage: View, Equatable {
         }
     }
 
+    private var hasLiveVideo: Bool {
+        liveVideoURL != nil && overrideImage == nil
+    }
+
     var body: some View {
-        Group {
+        ZStack(alignment: .topLeading) {
             if let displayed = overrideImage ?? image {
                 ZoomableImage(
                     image: displayed,
                     maximumZoom: 5,
                     shouldResetZoom: !isCurrent,
                     onZoomIn: loadOriginalForZoom,
-                    onSwipeDownDismiss: onDismiss
+                    onSwipeDownDismiss: onDismiss,
+                    onComparePressChanged: hasLiveVideo ? { pressing in
+                        if pressing {
+                            startLivePlayback()
+                        } else {
+                            stopLivePlayback()
+                        }
+                    } : nil
                 )
                 .padding(10)
+                .overlay {
+                    if isPlayingLive, let livePlayer {
+                        RollLiveVideoView(player: livePlayer)
+                            .padding(10)
+                            .allowsHitTesting(false)
+                            .transition(.opacity.animation(.easeInOut(duration: 0.16)))
+                    }
+                }
             } else {
                 ProgressView().tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            if hasLiveVideo {
+                Button {
+                    if isPlayingLive {
+                        stopLivePlayback()
+                    } else {
+                        startLivePlayback()
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isPlayingLive ? "livephoto.play" : "livephoto")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(LocalizedStringKey(isPlayingLive ? "PLAYING" : "LIVE"))
+                            .pocketFont(9.5, weight: .bold, design: .monospaced)
+                            .tracking(1.1)
+                    }
+                    .foregroundStyle(isPlayingLive ? Color.black : CameraTheme.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        isPlayingLive ? CameraTheme.accent : Color.black.opacity(0.62),
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule().stroke(
+                            isPlayingLive ? CameraTheme.accent : Color.white.opacity(0.22),
+                            lineWidth: 0.75
+                        )
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 20)
+                .padding(.leading, 20)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onDisappear { fullLoadTask?.cancel() }
+        .onChange(of: isCurrent) { _, current in
+            if !current { stopLivePlayback() }
+        }
+        .onDisappear {
+            fullLoadTask?.cancel()
+            stopLivePlayback()
+        }
         .task(id: url) {
             if isPreviewReady { return }
             if let cached = RollPreviewImageCache.cached(url: url) {
@@ -638,6 +757,48 @@ private struct RollPreviewPage: View, Equatable {
             if let decoded, !isOriginalLoaded {
                 image = decoded
                 isPreviewReady = true
+            }
+        }
+    }
+
+    private func startLivePlayback() {
+        guard let liveVideoURL, !isPlayingLive else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.55)
+        let item = AVPlayerItem(url: liveVideoURL)
+        let player = AVPlayer(playerItem: item)
+        player.actionAtItemEnd = .pause
+        if let obs = liveEndObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        liveEndObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                stopLivePlayback()
+            }
+        }
+        livePlayer = player
+        withAnimation(.easeInOut(duration: 0.16)) {
+            isPlayingLive = true
+        }
+        player.play()
+        TelemetryService.send("livePhotoPlayedInRoll", parameters: [
+            "look": lookBadge,
+        ])
+    }
+
+    private func stopLivePlayback() {
+        livePlayer?.pause()
+        livePlayer = nil
+        if let obs = liveEndObserver {
+            NotificationCenter.default.removeObserver(obs)
+            liveEndObserver = nil
+        }
+        if isPlayingLive {
+            withAnimation(.easeInOut(duration: 0.16)) {
+                isPlayingLive = false
             }
         }
     }

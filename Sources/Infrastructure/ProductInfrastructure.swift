@@ -353,6 +353,33 @@ final class PurchaseStore {
         }
     }
 
+    func handleOfferCodeRedemption(_ result: Result<Void, Error>, source: PaywallSource) async {
+        switch result {
+        case .success:
+            await refreshEntitlements()
+            TelemetryService.send(
+                "offerCodeRedemption",
+                parameters: [
+                    "source": source.rawValue,
+                    "outcome": isFullUnlocked ? "unlocked" : "completed"
+                ]
+            )
+            if isFullUnlocked {
+                purchaseMessage = String(localized: "Code redeemed — Aurel Full is unlocked.")
+            }
+        case .failure(let error):
+            // Ignore user-cancelled sheet dismissals; surface real store errors.
+            if (error as? StoreKitError).map({ if case .userCancelled = $0 { return true } else { return false } }) == true {
+                return
+            }
+            TelemetryService.send(
+                "offerCodeRedemption",
+                parameters: ["source": source.rawValue, "outcome": "failed"]
+            )
+            purchaseMessage = String(localized: "Couldn't redeem code. Check your connection and try again.")
+        }
+    }
+
     func dismissMessage() {
         purchaseMessage = nil
     }

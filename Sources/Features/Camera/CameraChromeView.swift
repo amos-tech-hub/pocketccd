@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CameraChrome: View {
     @Binding var selectedLook: CCDLook
+    @Binding var opticalLens: OpticalLens
     @Binding var timerMode: CaptureTimer
     @Binding var captureMode: CaptureMode
     @Binding var pickedItem: PhotosPickerItem?
@@ -25,6 +26,8 @@ struct CameraChrome: View {
     let activeRecipeName: String?
     let isFullUnlocked: Bool
     let lastThumbnail: UIImage?
+    let pendingHalfFrameThumbnail: UIImage?
+    let onClearHalfFrame: () -> Void
     let onLockedLook: () -> Void
     let onToggleVideoQuality: () -> Void
     let onToggleVideoStabilization: () -> Void
@@ -41,12 +44,322 @@ struct CameraChrome: View {
     let onSettings: () -> Void
     let onShutter: () -> Void
     @State private var isCameraDrawerOpen = false
+    @State private var showLensDrawer = false
     @State private var showExposureSlider = false
     @State private var activeFilmToast: CCDLook? = nil
     @State private var filmToastTask: Task<Void, Never>? = nil
     @AppStorage("showLiveHistogram") private var showLiveHistogram = false
 
     var body: some View {
+        GeometryReader { screenGeo in
+            let isWideLandscape = screenGeo.size.width > screenGeo.size.height * 1.12
+            if isWideLandscape {
+                landscapeLayout
+            } else {
+                portraitLayout
+            }
+        }
+        .disabled(isCapturing)
+        .fullScreenCover(isPresented: Binding(
+            get: { isCameraDrawerOpen && !isRecordingVideo },
+            set: { isCameraDrawerOpen = $0 }
+        )) {
+            LookSelector(
+                selection: $selectedLook,
+                isFullUnlocked: isFullUnlocked,
+                onLockedLook: onLockedLook,
+                onDismiss: { isCameraDrawerOpen = false }
+            )
+        }
+        .sheet(isPresented: $showLensDrawer) {
+            OpticalLensDrawer(selection: $opticalLens) {
+                showLensDrawer = false
+            }
+            .presentationDetents([.height(520)])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CameraTheme.panel)
+        }
+    }
+
+    /// Pro horizontal camera grip layout for landscape iPad / foldable inner screens:
+    /// frees 100% of vertical height for a dramatically larger viewfinder while
+    /// keeping the left toolbar cleanly inset away from screen R-corners.
+    private var landscapeLayout: some View {
+        HStack(spacing: 0) {
+            // Left vertical utility rail (inset away from display R-corners)
+            VStack(spacing: 12) {
+                if !isRecordingVideo {
+                    Button(action: onFlash) {
+                        Image(systemName: flashMode == .on ? "bolt.fill" : (flashMode == .auto ? "bolt.badge.a" : "bolt.slash.fill"))
+                            .pocketHUDFont(18, weight: .semibold)
+                            .foregroundStyle(isFlashAvailable && flashMode != .off ? CameraTheme.accent : Color.white.opacity(0.92))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
+                            .overlay(Circle().stroke(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.35)
+                    .disabled(!(isFlashAvailable && captureMode == .standard))
+
+                    if !isVideoMode {
+                        Button(action: onToggleFilmLivePhoto) {
+                            Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
+                                .pocketHUDFont(18, weight: .semibold)
+                                .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.75))
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
+                                .overlay(Circle().stroke(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Button(action: onSwitchCamera) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .pocketHUDFont(18, weight: .semibold)
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+
+                    PhotosPicker(selection: $pickedItem, matching: .images) {
+                        HUDIcon(systemName: "photo.on.rectangle", size: 17.5, weight: .semibold)
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onSettings) {
+                        Image(systemName: "ellipsis")
+                            .pocketHUDFont(18, weight: .semibold)
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, 22)
+            .padding(.trailing, 10)
+            .padding(.vertical, 22)
+            .frame(maxHeight: .infinity)
+            .background(Color.black)
+
+            // Full-height unobstructed viewfinder
+            viewfinderSlot
+                .padding(.vertical, 8)
+
+            // Right-hand tactile camera grip (shutter under right thumb)
+            VStack(spacing: 14) {
+                if !isRecordingVideo {
+                    HStack(spacing: 14) {
+                        modeTab("PHOTO", active: !isVideoMode, color: CameraTheme.accent) {
+                            withAnimation(.easeOut(duration: 0.16)) { isVideoMode = false }
+                        }
+                        modeTab("VIDEO", active: isVideoMode, color: CameraTheme.record) {
+                            withAnimation(.easeOut(duration: 0.16)) { isVideoMode = true }
+                        }
+                    }
+
+                    // Compact EV · LENS · FX stack
+                    VStack(spacing: 8) {
+                        if OpticalLens.isReleaseEnabled {
+                            Button {
+                                showExposureSlider = false
+                                showLensDrawer = true
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: opticalLens.symbolName)
+                                        .pocketHUDFont(11.5, weight: .semibold)
+                                    Text(opticalLens.badgeCode)
+                                        .pocketHUDFont(11, weight: .bold, design: .monospaced)
+                                }
+                                .foregroundStyle(opticalLens.isActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 32)
+                                .background(Capsule().fill(opticalLens.isActive ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.08)))
+                                .overlay(Capsule().stroke(opticalLens.isActive ? CameraTheme.accent.opacity(0.50) : Color.white.opacity(0.12), lineWidth: 0.6))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        HStack(spacing: 6) {
+                            let evActive = showExposureSlider || abs(exposureBias) > 0.05
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) { showExposureSlider.toggle() }
+                            } label: {
+                                Text(evActive ? String(format: "%+.1f", exposureBias) : "±EV")
+                                    .pocketHUDFont(10.5, weight: .semibold, design: .monospaced)
+                                    .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 30)
+                                    .background(Capsule().fill(evActive ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
+                                    .overlay(Capsule().stroke(evActive ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+                            }
+                            .buttonStyle(.plain)
+
+                            Button(action: onOpenRecipeStudio) {
+                                Text("FX")
+                                    .pocketHUDFont(10.5, weight: .semibold, design: .monospaced)
+                                    .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.86))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 30)
+                                    .background(Capsule().fill(hasActiveFX ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
+                                    .overlay(Capsule().stroke(hasActiveFX ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if showExposureSlider {
+                        inlineExposureSlider
+                            .transition(.opacity)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                // Hero shutter right under thumb
+                Button(action: onShutter) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.white.opacity(0.92), lineWidth: 3.5)
+                            .frame(width: 74, height: 74)
+                        if isVideoMode {
+                            RoundedRectangle(cornerRadius: isRecordingVideo ? 8 : 30, style: .continuous)
+                                .fill(CameraTheme.record)
+                                .frame(width: isRecordingVideo ? 28 : 58, height: isRecordingVideo ? 28 : 58)
+                        } else {
+                            Circle()
+                                .fill(Color(red: 0.96, green: 0.95, blue: 0.92))
+                                .frame(width: 60, height: 60)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 0)
+
+                // Roll thumbnail + Camera Body selector
+                HStack(spacing: 12) {
+                    Button(action: onRoll) {
+                        Group {
+                            if let lastThumbnail {
+                                Image(uiImage: lastThumbnail)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                Color.white.opacity(0.08)
+                                    .overlay(Image(systemName: "film").foregroundStyle(.white.opacity(0.5)))
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.16), lineWidth: 0.7))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        guard !isRecordingVideo else { return }
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            showExposureSlider = false
+                            isCameraDrawerOpen.toggle()
+                        }
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    } label: {
+                        CameraBodyThumbnail(look: selectedLook)
+                            .frame(width: 54, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 22)
+            .padding(.vertical, 20)
+            .frame(width: 146)
+            .frame(maxHeight: .infinity)
+            .background(Color.black)
+        }
+    }
+
+    private var viewfinderSlot: some View {
+        Color.clear
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: ViewfinderAreaKey.self,
+                        value: proxy.frame(in: .named(CameraScreen.cameraSpace))
+                    )
+                }
+            }
+            .overlay(alignment: .bottom) {
+                VStack(spacing: 8) {
+                    if let halfThumb = pendingHalfFrameThumbnail {
+                        HStack(spacing: 8) {
+                            Image(uiImage: halfThumb)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 24, height: 32)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .stroke(CameraTheme.accent.opacity(0.7), lineWidth: 0.8)
+                                )
+                            Text("HALF 1/2 · SHOOT 2ND FRAME")
+                                .pocketHUDFont(10, weight: .bold, design: .monospaced)
+                                .tracking(0.8)
+                                .foregroundStyle(.white)
+                            Button(action: onClearHalfFrame) {
+                                Image(systemName: "xmark")
+                                    .pocketHUDFont(9.5, weight: .bold)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                    .frame(width: 22, height: 22)
+                                    .background(Color.white.opacity(0.12), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Retake first half-frame")
+                        }
+                        .padding(.leading, 8)
+                        .padding(.trailing, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.78), in: Capsule())
+                        .overlay(Capsule().stroke(CameraTheme.accent.opacity(0.45), lineWidth: 0.7))
+                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                    }
+                    if let toastLook = activeFilmToast {
+                        HStack(spacing: 6) {
+                            Text(toastLook.badgeCode)
+                                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                                .tracking(1.0)
+                                .foregroundStyle(.white)
+                            Text("·")
+                                .foregroundStyle(.white.opacity(0.4))
+                            Text(toastLook.personality)
+                                .pocketHUDFont(10.5, weight: .medium)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: 26)
+                        .background(Color.black.opacity(0.62), in: Capsule())
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                    }
+                }
+                .padding(.bottom, 14)
+            }
+            .overlay {
+                HorizonLevelOverlay()
+            }
+    }
+
+    private var portraitLayout: some View {
         VStack(spacing: 0) {
             TopControls(timerMode: $timerMode,
                         captureMode: $captureMode,
@@ -75,39 +388,7 @@ struct CameraChrome: View {
                 .padding(.bottom, 4)
 
             // 100% unobstructed viewfinder — zero floating technical pills over the photograph.
-            Color.clear
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: ViewfinderAreaKey.self,
-                            value: proxy.frame(in: .named(CameraScreen.cameraSpace))
-                        )
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    if let toastLook = activeFilmToast {
-                        HStack(spacing: 6) {
-                            Text(toastLook.badgeCode)
-                                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
-                                .tracking(1.0)
-                                .foregroundStyle(.white)
-                            Text("·")
-                                .foregroundStyle(.white.opacity(0.4))
-                            Text(toastLook.personality)
-                                .pocketHUDFont(10.5, weight: .medium)
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(height: 26)
-                        .background(Color.black.opacity(0.62), in: Capsule())
-                        .padding(.bottom, 14)
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
-                    }
-                }
-                .overlay {
-                    HorizonLevelOverlay()
-                }
+            viewfinderSlot
 
             VStack(spacing: 0) {
                 // Optional inline EV slider — only appears when user taps ±EV
@@ -119,68 +400,102 @@ struct CameraChrome: View {
                         .transition(.opacity)
                 }
 
-                // Row 1: Clean utility bar above shutter — EV pill (left) · FX pill (right)
+                // Row 1: Clean utility bar above shutter — EV (left) · Optical Lens (center) · FX (right)
                 if !isRecordingVideo {
-                    HStack {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                showExposureSlider.toggle()
-                            }
-                        } label: {
-                            let evActive = showExposureSlider || abs(exposureBias) > 0.05
-                            HStack(spacing: 4) {
-                                Image(systemName: "plusminus")
-                                    .pocketHUDFont(11, weight: .semibold)
-                                Text(evActive ? String(format: "%+.1f", exposureBias) : "EV")
-                                    .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
-                            }
-                            .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.86))
-                            .padding(.horizontal, 12)
-                            .frame(height: 32)
-                            .background(
-                                Capsule()
-                                    .fill(evActive ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
-                                    .overlay(
-                                        Capsule().stroke(
-                                            evActive ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
-                                            lineWidth: 0.6
+                    ZStack {
+                        HStack {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    showExposureSlider.toggle()
+                                }
+                            } label: {
+                                let evActive = showExposureSlider || abs(exposureBias) > 0.05
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plusminus")
+                                        .pocketHUDFont(11, weight: .semibold)
+                                    Text(evActive ? String(format: "%+.1f", exposureBias) : "EV")
+                                        .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
+                                }
+                                .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .background(
+                                    Capsule()
+                                        .fill(evActive ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+                                        .overlay(
+                                            Capsule().stroke(
+                                                evActive ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
+                                                lineWidth: 0.6
+                                            )
                                         )
-                                    )
-                            )
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Exposure compensation")
-
-                        Spacer(minLength: 0)
-
-                        Button(action: onOpenRecipeStudio) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "sparkles")
-                                    .pocketHUDFont(11, weight: .semibold)
-                                Text(activeRecipeName?.uppercased() ?? "FX")
-                                    .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
-                                    .tracking(0.5)
-                                    .lineLimit(1)
+                                )
+                                .contentShape(Capsule())
                             }
-                            .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.86))
-                            .padding(.horizontal, 12)
-                            .frame(maxWidth: 112)
-                            .frame(height: 32)
-                            .background(
-                                Capsule()
-                                    .fill(hasActiveFX ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
-                                    .overlay(
-                                        Capsule().stroke(
-                                            hasActiveFX ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
-                                            lineWidth: 0.6
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Exposure compensation")
+
+                            Spacer(minLength: 0)
+
+                            Button(action: onOpenRecipeStudio) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "sparkles")
+                                        .pocketHUDFont(11, weight: .semibold)
+                                    Text(activeRecipeName?.uppercased() ?? "FX")
+                                        .pocketHUDFont(11.5, weight: .semibold, design: .monospaced)
+                                        .tracking(0.5)
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .padding(.horizontal, 12)
+                                .frame(maxWidth: 112)
+                                .frame(height: 32)
+                                .background(
+                                    Capsule()
+                                        .fill(hasActiveFX ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08))
+                                        .overlay(
+                                            Capsule().stroke(
+                                                hasActiveFX ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12),
+                                                lineWidth: 0.6
+                                            )
                                         )
-                                    )
-                            )
-                            .contentShape(Capsule())
+                                )
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Film Recipes & FX")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Film Recipes & FX")
+
+                        if OpticalLens.isReleaseEnabled {
+                            Button {
+                                showExposureSlider = false
+                                showLensDrawer = true
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: opticalLens.symbolName)
+                                        .pocketHUDFont(11.5, weight: .semibold)
+                                    Text(opticalLens.badgeCode)
+                                        .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
+                                        .tracking(0.8)
+                                }
+                                .foregroundStyle(opticalLens.isActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .padding(.horizontal, 13)
+                                .frame(height: 32)
+                                .background(
+                                    Capsule()
+                                        .fill(opticalLens.isActive ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.08))
+                                        .overlay(
+                                            Capsule().stroke(
+                                                opticalLens.isActive ? CameraTheme.accent.opacity(0.50) : Color.white.opacity(0.12),
+                                                lineWidth: 0.6
+                                            )
+                                        )
+                                )
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Optical Lens")
+                        }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
@@ -226,18 +541,6 @@ struct CameraChrome: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
             .background(Color.black)
-        }
-        .disabled(isCapturing)
-        .fullScreenCover(isPresented: Binding(
-            get: { isCameraDrawerOpen && !isRecordingVideo },
-            set: { isCameraDrawerOpen = $0 }
-        )) {
-            LookSelector(
-                selection: $selectedLook,
-                isFullUnlocked: isFullUnlocked,
-                onLockedLook: onLockedLook,
-                onDismiss: { isCameraDrawerOpen = false }
-            )
         }
     }
 
@@ -522,7 +825,7 @@ struct CameraChrome: View {
         }
     }
 
-    private func modeTab(_ title: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
+    private func modeTab(_ title: LocalizedStringKey, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Text(title)
@@ -872,8 +1175,8 @@ private struct TopControls: View {
             }
         }
         .frame(height: 44)
-        .padding(.horizontal, 16)
-        .padding(.top, 2)
+        .padding(.horizontal, 24)
+        .padding(.top, 6)
         .padding(.bottom, 2)
         .background(Color.black)
         .sheet(isPresented: $showCaptureModes) {
@@ -1261,7 +1564,7 @@ private struct ShutterControls: View {
                     .animation(.easeInOut(duration: 0.24), value: tiltUI.rotationDegrees)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Pocket Roll, \(rollCount) photos")
+                .accessibilityLabel("Film Roll, \(rollCount) photos")
 
                 Spacer(minLength: 0)
 
@@ -1425,6 +1728,293 @@ private struct LiveHistogramOverlay: View {
         }
         .frame(height: 12, alignment: .bottom)
         .animation(.easeOut(duration: 0.18), value: bins)
+    }
+}
+
+/// Tactile darkroom optical lens mount drawer — visually unified with
+/// `LookSelectorView` (Aurel ambient darkroom surface, collector cards with
+/// warm ember selected rim, top-right amber checkmark, and bespoke optical
+/// format glyphs instead of generic SF Symbols).
+private struct OpticalLensDrawer: View {
+    @Binding var selection: OpticalLens
+    let onDismiss: () -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 11),
+        GridItem(.flexible(), spacing: 11)
+    ]
+
+    var body: some View {
+        ZStack {
+            AurelAmbientBackground(intensity: 0.9)
+
+            VStack(spacing: 16) {
+                // Header unified with LookSelector
+                ZStack {
+                    VStack(spacing: 2) {
+                        Text("OPTICAL LENS")
+                            .pocketFont(15.5, weight: .semibold)
+                            .foregroundStyle(CameraTheme.ink)
+                        Text("Mount onto any of 22 film bodies")
+                            .pocketFont(11.5, weight: .medium)
+                            .foregroundStyle(CameraTheme.muted)
+                    }
+                    HStack {
+                        Button(action: onDismiss) {
+                            Image(systemName: "xmark")
+                                .pocketHUDFont(13, weight: .bold)
+                                .foregroundStyle(CameraTheme.ink.opacity(0.85))
+                                .frame(width: 34, height: 34)
+                                .background(Color.white.opacity(0.08), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                    }
+                }
+                .padding(.top, 20)
+
+                LazyVGrid(columns: columns, spacing: 11) {
+                    ForEach(OpticalLens.allCases) { lens in
+                        lensCard(lens)
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
+        }
+    }
+
+    @ViewBuilder
+    private func lensCard(_ lens: OpticalLens) -> some View {
+        let isSelected = selection == lens
+        Button {
+            withAnimation(.easeOut(duration: 0.16)) {
+                selection = lens
+            }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            onDismiss()
+        } label: {
+            VStack(spacing: 8) {
+                // Top row: monospaced lens code (left) + amber checkmark badge (right)
+                HStack(alignment: .center) {
+                    Text(lens.badgeCode)
+                        .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                        .tracking(0.6)
+                        .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.muted)
+
+                    Spacer(minLength: 4)
+
+                    if isSelected {
+                        ZStack {
+                            Circle()
+                                .fill(CameraTheme.accent)
+                                .frame(width: 19, height: 19)
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.black)
+                        }
+                    }
+                }
+                .frame(height: 19)
+
+                // Centerpiece: warm darkroom spotlight + bespoke optical glyph
+                ZStack {
+                    RadialGradient(
+                        colors: [
+                            (isSelected ? CameraTheme.accent : Color.white).opacity(isSelected ? 0.22 : 0.08),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: 38
+                    )
+                    OpticalLensGlyph(lens: lens, isSelected: isSelected)
+                }
+                .frame(height: 46)
+
+                // Title & optical character hint
+                VStack(spacing: 2) {
+                    Text(lens.title)
+                        .pocketFont(12.5, weight: .semibold)
+                        .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(lens.subtitle)
+                        .pocketFont(9.5, weight: .medium)
+                        .foregroundStyle(CameraTheme.muted.opacity(0.88))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity)
+            .background(CameraTheme.cameraWell.opacity(isSelected ? 0.74 : 0.48))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(
+                        isSelected ? AnyShapeStyle(CameraTheme.emberGradient) : AnyShapeStyle(CameraTheme.glassBorder),
+                        lineWidth: isSelected ? 1.6 : 0.75
+                    )
+            }
+            .shadow(
+                color: isSelected ? CameraTheme.accent.opacity(0.28) : Color.black.opacity(0.24),
+                radius: isSelected ? 12 : 6,
+                y: 4
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Bespoke tactile micro-illustrations for each mountable optical lens/format,
+/// matching the studio hardware aesthetic of `CameraBodyThumbnail`.
+private struct OpticalLensGlyph: View {
+    let lens: OpticalLens
+    let isSelected: Bool
+
+    private var strokeColor: Color {
+        isSelected ? CameraTheme.ink : CameraTheme.ink.opacity(0.78)
+    }
+
+    var body: some View {
+        switch lens {
+        case .standard:
+            // Classic 35mm prime lens barrel rings + amber focus index dot
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color(red: 0.14, green: 0.16, blue: 0.20), Color(red: 0.04, green: 0.04, blue: 0.05)],
+                            center: .center, startRadius: 2, endRadius: 19
+                        )
+                    )
+                    .frame(width: 36, height: 36)
+                Circle()
+                    .stroke(strokeColor.opacity(0.55), lineWidth: 1.4)
+                    .frame(width: 36, height: 36)
+                Circle()
+                    .stroke(strokeColor.opacity(0.32), lineWidth: 1)
+                    .frame(width: 24, height: 24)
+                Circle()
+                    .fill(Color.white.opacity(0.35))
+                    .frame(width: 5, height: 5)
+                    .offset(x: -4, y: -4)
+                Circle()
+                    .fill(CameraTheme.accent)
+                    .frame(width: 3.5, height: 3.5)
+                    .offset(y: -15)
+            }
+
+        case .xpan:
+            // Ultra-wide 65:24 Hasselblad XPan panoramic film gate
+            ZStack {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.white.opacity(0.06))
+                    .frame(width: 72, height: 26)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .stroke(strokeColor.opacity(0.75), lineWidth: 1.3)
+                    .frame(width: 72, height: 26)
+                Text("65:24")
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.muted)
+            }
+
+        case .anamorphic:
+            // 2.39:1 cinema gate pierced by a luminous Panavision blue horizontal streak
+            ZStack {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+                    .frame(width: 68, height: 28)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .stroke(strokeColor.opacity(0.72), lineWidth: 1.2)
+                    .frame(width: 68, height: 28)
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, Color(red: 0.25, green: 0.72, blue: 1.0), .white, Color(red: 0.25, green: 0.72, blue: 1.0), .clear],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    )
+                    .frame(width: 78, height: 2.6)
+                    .shadow(color: Color(red: 0.25, green: 0.75, blue: 1.0).opacity(0.9), radius: 4)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 6, height: 6)
+                    .shadow(color: Color(red: 0.3, green: 0.8, blue: 1.0), radius: 4)
+            }
+
+        case .halfFrame:
+            // 35mm diptych split by darkroom septum divider
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .fill(Color.white.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .stroke(strokeColor.opacity(0.75), lineWidth: 1.2)
+                    )
+                    .overlay(
+                        Text("1")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.muted)
+                    )
+                    .frame(width: 22, height: 32)
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .fill(Color.white.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .stroke(strokeColor.opacity(0.75), lineWidth: 1.2)
+                    )
+                    .overlay(
+                        Text("2")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.muted)
+                    )
+                    .frame(width: 22, height: 32)
+            }
+
+        case .fisheye:
+            // 8mm circular barrel with spherical convex glass reflection
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color.white.opacity(0.16), Color.black.opacity(0.85)],
+                            center: UnitPoint(x: 0.36, y: 0.34),
+                            startRadius: 2,
+                            endRadius: 20
+                        )
+                    )
+                    .frame(width: 36, height: 36)
+                Circle()
+                    .stroke(strokeColor.opacity(0.85), lineWidth: 1.6)
+                    .frame(width: 36, height: 36)
+                Circle()
+                    .trim(from: 0.56, to: 0.78)
+                    .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    .frame(width: 26, height: 26)
+            }
+
+        case .swirly:
+            // Helios 44-2 sharp center subject + concentric tangential bokeh swirl arcs
+            ZStack {
+                Circle()
+                    .stroke(strokeColor.opacity(0.28), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5]))
+                    .frame(width: 38, height: 38)
+                Circle()
+                    .stroke(strokeColor.opacity(0.55), style: StrokeStyle(lineWidth: 1.3, dash: [8, 4]))
+                    .frame(width: 26, height: 26)
+                    .rotationEffect(.degrees(25))
+                Circle()
+                    .fill(isSelected ? CameraTheme.accent : strokeColor)
+                    .frame(width: 7, height: 7)
+                    .shadow(color: (isSelected ? CameraTheme.accent : .white).opacity(0.5), radius: 3)
+            }
+        }
     }
 }
 

@@ -54,6 +54,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var customRecipe: CustomRecipe?
     private var lightLeakEnabled = false
     private var starburstEnabled = false
+    private var opticalLens: OpticalLens = .standard
     private weak var videoRecorder: CCDVideoRecorder?
 
     override init() {
@@ -158,6 +159,13 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
     }
 
+    func update(opticalLens: OpticalLens) {
+        lock.withLock {
+            if self.opticalLens != opticalLens { configurationRevision += 1 }
+            self.opticalLens = opticalLens
+        }
+    }
+
     func setVideoRecorder(_ recorder: CCDVideoRecorder?) {
         lock.withLock { videoRecorder = recorder }
     }
@@ -248,7 +256,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         let orientation: CGImagePropertyOrientation = state.isFrontCamera ? .leftMirrored : .right
         let orientedSource = CIImage(cvPixelBuffer: buffer).oriented(orientation)
-        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder) }
+        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder, opticalLens) }
         let isRecordingVideo = fxState.3?.isRecording == true
         // Match the saved photo's centered crop before applying the look.
         let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent, focalCrop: state.focalCrop))
@@ -314,12 +322,13 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             conditions: conditions,
             effects: isRecordingVideo ? .videoFast : .livePreviewFast
         )
-        let filtered = RecipeFXPipeline.apply(
+        let recipeFiltered = RecipeFXPipeline.apply(
             baseFiltered,
             recipe: fxState.0,
             lightLeakOverride: fxState.1,
             starburstOverride: fxState.2
         )
+        let filtered = OpticalLensRenderer.applyPreview(recipeFiltered, lens: fxState.4)
         if let recorder = fxState.3, recorder.isRecording {
             recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         }

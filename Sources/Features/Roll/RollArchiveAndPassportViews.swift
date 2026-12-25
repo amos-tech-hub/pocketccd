@@ -18,7 +18,7 @@ struct ArchivedRollsView: View {
                             .pocketFont(8, weight: .bold, design: .monospaced)
                             .tracking(2)
                             .foregroundStyle(CameraTheme.muted)
-                        Text("Completed Pocket Rolls will stay here.")
+                        Text("Completed film rolls will stay here.")
                             .pocketFont(13)
                             .foregroundStyle(CameraTheme.ink)
                     }

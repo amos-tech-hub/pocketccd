@@ -17,7 +17,7 @@ struct CameraScreen: View {
     @State private var selectedLook: CCDLook
     @State private var didRestoreIdentity = false
     @AppStorage(OriginalFrameArchive.enabledKey) private var keepOriginalFrames = false
-    @AppStorage("dateStampEnabled") private var dateStampEnabled = true
+    @AppStorage("dateStampEnabled") private var dateStampEnabled = false
     @AppStorage("gridEnabled") private var gridEnabled = true
     @AppStorage("captureAspectRatio") private var aspectRatio = CaptureAspectRatio.fourThree
     @AppStorage("captureAspectRatioBeforeSeagull") private var aspectRatioBeforeSeagullRaw = ""
@@ -43,7 +43,9 @@ struct CameraScreen: View {
     @AppStorage("ccdVideoQuality") private var videoQualityRaw = CCDVideoQuality.hd1080.rawValue
     @AppStorage("videoStabilizationEnabled") private var videoStabilizationEnabled = true
     @AppStorage("filmLivePhotoEnabled") private var filmLivePhotoEnabled = false
+    @AppStorage("pocketCCD.opticalLens") private var opticalLensRaw = OpticalLens.standard.rawValue
     @AppStorage("pocketCCD.rollCapacity") private var rollCapacity = 24
+    @State private var pendingHalfFrame: (image: UIImage, original: UIImage?, metadata: PhotoFrameMetadata?)? = nil
     @State private var isVideoMode = false
     @State private var recordedVideoURL: URL?
     @State private var showRecipeStudio = false
@@ -135,6 +137,18 @@ struct CameraScreen: View {
         )
     }
 
+    private var opticalLens: OpticalLens {
+        guard OpticalLens.isReleaseEnabled else { return .standard }
+        return OpticalLens(rawValue: opticalLensRaw) ?? .standard
+    }
+
+    private var opticalLensBinding: Binding<OpticalLens> {
+        Binding(
+            get: { OpticalLens(rawValue: opticalLensRaw) ?? .standard },
+            set: { opticalLensRaw = $0.rawValue }
+        )
+    }
+
     init() {
         // Read the remembered body before the first frame so the viewfinder
         // never flashes A7 on the way to the camera the user actually uses.
@@ -211,6 +225,7 @@ struct CameraScreen: View {
                 viewfinderView
                 CameraChrome(
                     selectedLook: $selectedLook,
+                    opticalLens: opticalLensBinding,
                     timerMode: $timerMode,
                     captureMode: $captureMode,
                     pickedItem: $pickedItem,
@@ -233,6 +248,11 @@ struct CameraScreen: View {
                     activeRecipeName: entitledRecipe?.name,
                     isFullUnlocked: purchaseStore.isFullUnlocked,
                     lastThumbnail: lastCaptureThumbnail,
+                    pendingHalfFrameThumbnail: pendingHalfFrame?.image,
+                    onClearHalfFrame: {
+                        pendingHalfFrame = nil
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    },
                     onLockedLook: { paywallSource = .camera; showUpgrade = true },
                     onToggleVideoQuality: {
                         videoQualityRaw = videoQuality.next.rawValue
@@ -440,6 +460,7 @@ struct CameraScreen: View {
             camera.previewPipeline.update(focalCrop: CGFloat(focalLengthRaw) / 35.0)
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
+            camera.previewPipeline.update(opticalLens: opticalLens)
             pairedCapture.onRemoteShutter = { beginPairedCapture() }
             scheduleCaptureGuideIfReady()
             handleShortcutLaunchIfNeeded()
@@ -496,9 +517,29 @@ struct CameraScreen: View {
         }
         .onChange(of: lightLeakEnabled) { _, _ in
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
+            camera.previewPipeline.update(opticalLens: opticalLens)
         }
         .onChange(of: starburstEnabled) { _, _ in
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
+            camera.previewPipeline.update(opticalLens: opticalLens)
+        }
+        .onChange(of: opticalLensRaw) { oldValue, newValue in
+            let oldLens = OpticalLens(rawValue: oldValue) ?? .standard
+            let newLens = OpticalLens(rawValue: newValue) ?? .standard
+            camera.previewPipeline.update(opticalLens: newLens)
+            if oldLens != newLens {
+                TelemetryService.send("lensSelected", parameters: [
+                    "lens": newLens.badgeCode,
+                    "previous": oldLens.badgeCode,
+                    "isPro": purchaseStore.isFullUnlocked ? "true" : "false",
+                ])
+            }
+            if newLens != .halfFrame { pendingHalfFrame = nil }
+            if newLens == .fisheye, camera.cameraPosition == .back, camera.availableLenses.contains(.ultraWide) {
+                Task { await camera.switchLens(to: .ultraWide) }
+            } else if oldLens == .fisheye, newLens != .fisheye, camera.cameraPosition == .back, camera.availableLenses.contains(.wide) {
+                Task { await camera.switchLens(to: .wide) }
+            }
         }
         .fullScreenCover(isPresented: $showRecipeStudio) {
             RecipeStudioSheet(
@@ -518,6 +559,7 @@ struct CameraScreen: View {
             .onDisappear {
                 camera.previewPipeline.update(recipe: entitledRecipe)
                 camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
+            camera.previewPipeline.update(opticalLens: opticalLens)
             }
         }
         .fullScreenCover(isPresented: Binding(
@@ -545,10 +587,19 @@ struct CameraScreen: View {
             // a paid camera may still be selected; fall back to a free camera.
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
+            camera.previewPipeline.update(opticalLens: opticalLens)
             if !unlocked && !selectedLook.isFree { selectedLook = ShootingIdentity.defaultLook }
         }
         .onChange(of: selectedLook) { previous, look in
             ShootingIdentity.remember(look: look)
+            if previous != look {
+                TelemetryService.send("bodySelected", parameters: [
+                    "look": look.badgeCode,
+                    "previous": previous.badgeCode,
+                    "isFree": look.isFree ? "true" : "false",
+                    "isPro": purchaseStore.isFullUnlocked ? "true" : "false",
+                ])
+            }
             if look == .seagull {
                 if aspectRatio != .square {
                     aspectRatioBeforeSeagullRaw = aspectRatio.rawValue
@@ -694,7 +745,7 @@ struct CameraScreen: View {
             )
         }
         .overlay {
-            PocketSheet("POCKET ROLL IS FULL", isPresented: $showRollFull) {
+            PocketSheet("FILM ROLL IS FULL", isPresented: $showRollFull) {
                 Text("This roll already has \(rollStore.capacity) photos, so a new shot would be thrown away. Archive this roll and start a new one to keep shooting.")
                     .pocketFont(11)
                     .foregroundStyle(CameraTheme.muted)
@@ -818,22 +869,6 @@ struct CameraScreen: View {
         if camera.availableLenses.contains(rememberedLens) {
             await camera.switchLens(to: rememberedLens)
         }
-
-        guard !ShootingIdentity.isFactoryDefault(
-            look: selectedLook,
-            flash: camera.flashMode,
-            lens: camera.selectedLens
-        ) else { return }
-
-        // Say what was restored instead of silently changing the camera. Brand
-        // tokens (A8, FLASH, 1×) stay untranslated by design.
-        showToast(LocalizedStringResource(stringLiteral: String(localized: "RESUMED")
-            + "  ·  "
-            + ShootingIdentity.summary(
-                look: selectedLook,
-                flash: camera.flashMode,
-                lens: camera.selectedLens
-            )))
     }
 
     /// Low space is a warning, not a block: a 24-frame roll still fits in a few
@@ -1055,6 +1090,7 @@ struct CameraScreen: View {
             var exposureReleased = false
             var startedLiveClip = false
             do {
+                var liveClipStartedAt: Date?
                 if wantsFilmLive {
                     startedLiveClip = await camera.startCCDVideoRecording(
                         quality: .hd1080,
@@ -1062,7 +1098,10 @@ struct CameraScreen: View {
                         dateStamp: stamp
                     )
                     if startedLiveClip {
-                        try? await Task.sleep(for: .milliseconds(280))
+                        liveClipStartedAt = Date()
+                        // Allow audio-attach & preview pipeline to settle before shutter
+                        // so the Live Photo has a clean, glitch-free pre-roll.
+                        try? await Task.sleep(for: .milliseconds(420))
                     }
                 }
                 let photo: CapturedPhoto
@@ -1075,9 +1114,15 @@ struct CameraScreen: View {
                     photo = try await camera.capture(flashMode: nil)
                 }
 
+                // Measure the real shutter instant relative to the Live clip start so
+                // iOS Photos anchors the still keyframe without a temporal flash/jump.
+                let liveStillTimeOffset: TimeInterval = liveClipStartedAt.map {
+                    max(0.20, Date().timeIntervalSince($0) - 0.12)
+                } ?? 0.45
+
                 var liveVideoURL: URL?
                 if startedLiveClip {
-                    try? await Task.sleep(for: .milliseconds(900))
+                    try? await Task.sleep(for: .milliseconds(850))
                     liveVideoURL = await camera.stopCCDVideoRecording()
                     startedLiveClip = false
                 }
@@ -1123,7 +1168,8 @@ struct CameraScreen: View {
                     suggestedIndex: 0,
                     momentVideoURL: liveVideoURL,
                     recipeName: recipe?.name,
-                    isFilmLivePhoto: liveVideoURL != nil
+                    isFilmLivePhoto: liveVideoURL != nil,
+                    livePhotoStillTime: liveStillTimeOffset
                 )
                 await presentResult(result, wasTrial: false)
                 inFlightRollWrites = max(0, inFlightRollWrites - 1)
@@ -1247,6 +1293,7 @@ struct CameraScreen: View {
     ) async -> UIImage? {
         let leakOn = entitledLightLeak
         let starOn = entitledStarburst
+        let activeOpticalLens = opticalLens
         let grade: @Sendable () -> UIImage? = {
             let source = mirror ? image.mirroredForSelfie() : image
             let faces = (look.faceSkinProtection > 0 && conditions.faceRects.isEmpty)
@@ -1266,11 +1313,16 @@ struct CameraScreen: View {
                 conditions: conditions.withFaceRects(faces),
                 wideGamut: true
             ) else { return nil }
-            let graded = RecipeFXPipeline.apply(
+            let recipeGraded = RecipeFXPipeline.apply(
                 to: base,
                 recipe: recipe,
                 lightLeakOverride: leakOn,
                 starburstOverride: starOn,
+                context: CCDLook.sharedRenderContext
+            )
+            let graded = OpticalLensRenderer.applyCapture(
+                to: recipeGraded,
+                lens: activeOpticalLens,
                 context: CCDLook.sharedRenderContext
             )
             return dateStamp
@@ -1676,31 +1728,79 @@ struct CameraScreen: View {
         }
     }
 
-    private func presentResult(_ rawResult: CaptureResult, wasTrial: Bool, forcePreview: Bool = false) async {
+    private func presentResult(_ incomingResult: CaptureResult, wasTrial: Bool, forcePreview: Bool = false) async {
+        // Half-Frame 17mm 2-shot storytelling: first shutter winds frame 1/2,
+        // second shutter automatically stitches both frames into a 35mm diptych.
+        var rawResult = incomingResult
+        if opticalLens == .halfFrame, rawResult.mode == .standard, !forcePreview, !rawResult.isFilmLivePhoto {
+            let current = rawResult.suggestedFrame
+            if let first = pendingHalfFrame {
+                pendingHalfFrame = nil
+                let stitchedImage = await Task.detached(priority: .userInitiated) {
+                    OpticalLensRenderer.stitchHalfFrame(left: first.image, right: current.image)
+                }.value
+                let stitchedOriginal: UIImage?
+                if let origL = first.original, let origR = current.originalImage {
+                    stitchedOriginal = await Task.detached(priority: .userInitiated) {
+                        OpticalLensRenderer.stitchHalfFrame(left: origL, right: origR)
+                    }.value
+                } else {
+                    stitchedOriginal = nil
+                }
+                let combinedFrame = CapturedFrame(
+                    image: stitchedImage,
+                    role: .standard,
+                    qualityScore: current.qualityScore,
+                    eyeOpenness: current.eyeOpenness,
+                    sharpness: current.sharpness,
+                    hasFaces: current.hasFaces,
+                    rescue: current.rescue,
+                    metadata: current.metadata,
+                    originalImage: stitchedOriginal
+                )
+                rawResult = CaptureResult(
+                    mode: .standard,
+                    camera: rawResult.camera,
+                    createdAt: rawResult.createdAt,
+                    frames: [combinedFrame],
+                    suggestedIndex: 0,
+                    momentVideoURL: nil,
+                    recipeName: rawResult.recipeName,
+                    hasBakedFrame: true
+                )
+            } else {
+                pendingHalfFrame = (image: current.image, original: current.originalImage, metadata: current.metadata)
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                showToast("HALF 1/2 · Shoot 2nd frame")
+                return
+            }
+        }
+
         // Apply the user's selected frame style (Gallery White/Dark, Recipe Card, Instant,
         // 35mm Film, Digicam) right at capture finish so preview, roll, and saved Photos all match.
         let selectedStyle = ShareFrameStyle(rawValue: shareFrameStyleRaw) ?? .none
         let effectiveStyle: ShareFrameStyle = rawResult.camera == .instant ? .polaroid : selectedStyle
         let activeRecipe = recipeStore.activeRecipe
+        let immutableRaw = rawResult
         let result: CaptureResult
-        if shareBorderEnabled, effectiveStyle != .none, !rawResult.hasBakedFrame, !rawResult.isFilmLivePhoto {
+        if shareBorderEnabled, effectiveStyle != .none, !immutableRaw.hasBakedFrame, !immutableRaw.isFilmLivePhoto {
             let framedFrames = await Task.detached(priority: .userInitiated) {
-                rawResult.frames.map { frame -> CapturedFrame in
+                immutableRaw.frames.map { frame -> CapturedFrame in
                     let framed: UIImage
                     if effectiveStyle == .recipeCard, let activeRecipe {
                         framed = RecipeCardRenderer.render(
                             recipe: activeRecipe,
                             sample: frame.image,
                             opticalReadout: frame.metadata?.opticalReadout,
-                            date: rawResult.createdAt
+                            date: immutableRaw.createdAt
                         )
                     } else {
                         framed = StylizedFrameRenderer.render(
                             frame.image,
                             style: effectiveStyle,
-                            camera: rawResult.camera,
-                            date: rawResult.createdAt,
-                            recipeName: rawResult.recipeName,
+                            camera: immutableRaw.camera,
+                            date: immutableRaw.createdAt,
+                            recipeName: immutableRaw.recipeName,
                             opticalReadout: frame.metadata?.opticalReadout
                         )
                     }
@@ -1708,17 +1808,17 @@ struct CameraScreen: View {
                 }
             }.value
             result = CaptureResult(
-                mode: rawResult.mode,
-                camera: rawResult.camera,
-                createdAt: rawResult.createdAt,
+                mode: immutableRaw.mode,
+                camera: immutableRaw.camera,
+                createdAt: immutableRaw.createdAt,
                 frames: framedFrames,
-                suggestedIndex: rawResult.suggestedIndex,
-                momentVideoURL: rawResult.momentVideoURL,
-                recipeName: rawResult.recipeName,
+                suggestedIndex: immutableRaw.suggestedIndex,
+                momentVideoURL: immutableRaw.momentVideoURL,
+                recipeName: immutableRaw.recipeName,
                 hasBakedFrame: true
             )
         } else {
-            result = rawResult
+            result = immutableRaw
         }
 
         let needsAllowance = !purchaseStore.canUse(result.camera)
@@ -1729,9 +1829,13 @@ struct CameraScreen: View {
         let presentation = ResultPresentation(result: result, isTrial: isTrial)
         TelemetryService.send("captureRendered", parameters: [
             "look": result.camera.badgeCode,
+            "lens": opticalLens.badgeCode,
             "mode": result.mode.rawValue,
             "access": isTrial ? "previewOnly" : (needsAllowance ? "freeAllowance" : "available"),
             "livePhoto": result.isFilmLivePhoto ? "true" : "false",
+            "isPro": purchaseStore.isFullUnlocked ? "true" : "false",
+            "hasRecipe": result.recipeName != nil ? "true" : "false",
+            "cameraPosition": camera.cameraPosition == .front ? "front" : "back",
         ])
         if !isTrial {
             let source = result.suggestedFrame.image
@@ -1763,9 +1867,12 @@ struct CameraScreen: View {
                         image: result.suggestedFrame.image,
                         videoURL: liveURL,
                         capturedAt: result.createdAt,
-                        look: result.camera
+                        look: result.camera,
+                        recipeName: result.recipeName,
+                        stillImageTime: result.livePhotoStillTime
                     )
                     if !shouldShowPreview {
+                        if let rollTask = presentation.rollTask { _ = await rollTask.value }
                         try? FileManager.default.removeItem(at: liveURL)
                     }
                     if saved {
@@ -1776,7 +1883,8 @@ struct CameraScreen: View {
                         result.suggestedFrame.image,
                         capturedAt: result.createdAt,
                         metadata: result.suggestedFrame.metadata,
-                        look: result.camera
+                        look: result.camera,
+                        recipeName: result.recipeName
                     )
                 }
                 if saved { consumeFreeSaveIfNeeded(for: result) }
@@ -1827,7 +1935,13 @@ struct CameraScreen: View {
                 pairedCapture: pairedCapture,
                 onSave: { image, frame in
                     guard canKeepResult(presentation) else { return false }
-                    let saved = await camera.save(image, capturedAt: captureResult.createdAt, metadata: frame.metadata, look: captureResult.camera)
+                    let saved = await camera.save(
+                        image,
+                        capturedAt: captureResult.createdAt,
+                        metadata: frame.metadata,
+                        look: captureResult.camera,
+                        recipeName: captureResult.recipeName
+                    )
                     if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
@@ -1839,7 +1953,14 @@ struct CameraScreen: View {
                 },
                 onSaveLivePhoto: { image, video in
                     guard canKeepResult(presentation) else { return false }
-                    let saved = await camera.saveLivePhoto(image: image, videoURL: video, capturedAt: captureResult.createdAt, look: captureResult.camera)
+                    let saved = await camera.saveLivePhoto(
+                        image: image,
+                        videoURL: video,
+                        capturedAt: captureResult.createdAt,
+                        look: captureResult.camera,
+                        recipeName: captureResult.recipeName,
+                        stillImageTime: captureResult.livePhotoStillTime
+                    )
                     if saved && !presentation.isTrial { consumeFreeSaveIfNeeded(for: captureResult) }
                     return saved
                 },
@@ -1874,8 +1995,14 @@ struct CameraScreen: View {
         let result = presentation.result
         // Encoding yields off the main actor, but callers await the receipt.
         let frames = result.mode == .moment ? [result.suggestedFrame] : result.frames
-        let receipt = await rollStore.addFrames(frames, camera: result.camera, mode: result.mode,
-                                                createdAt: result.createdAt)
+        let receipt = await rollStore.addFrames(
+            frames,
+            camera: result.camera,
+            mode: result.mode,
+            createdAt: result.createdAt,
+            liveVideoURL: result.isFilmLivePhoto ? result.momentVideoURL : nil,
+            livePhotoStillTime: result.isFilmLivePhoto ? result.livePhotoStillTime : nil
+        )
         presentation.entryIDs.merge(receipt.entryIDs) { _, new in new }
         presentation.rollSaveFailed = !receipt.isComplete
         let failureReason: String
@@ -1897,8 +2024,8 @@ struct CameraScreen: View {
         switch receipt.failure {
         case .full:
             showToast(receipt.storedCount == 0
-                ? "Pocket Roll is full — start a new roll in Settings"
-                : "Pocket Roll is full — saved \(receipt.storedCount) of \(receipt.requestedCount) frames")
+                ? "Film roll is full — start a new roll in Settings"
+                : "Film roll is full — saved \(receipt.storedCount) of \(receipt.requestedCount) frames")
         case .storage:
             showToast("Not enough storage — develop this roll or clear negatives.")
         case .write:

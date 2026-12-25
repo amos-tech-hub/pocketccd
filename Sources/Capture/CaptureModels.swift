@@ -150,6 +150,7 @@ struct CaptureResult: Identifiable {
     let recipeName: String?
     let hasBakedFrame: Bool
     let isFilmLivePhoto: Bool
+    let livePhotoStillTime: TimeInterval
 
     init(
         mode: CaptureMode,
@@ -160,7 +161,8 @@ struct CaptureResult: Identifiable {
         momentVideoURL: URL? = nil,
         recipeName: String? = nil,
         hasBakedFrame: Bool = false,
-        isFilmLivePhoto: Bool = false
+        isFilmLivePhoto: Bool = false,
+        livePhotoStillTime: TimeInterval = 0.45
     ) {
         // A result without frames used to crash later on `suggestedFrame`;
         // fail at the construction site where the missing capture is obvious.
@@ -174,6 +176,7 @@ struct CaptureResult: Identifiable {
         self.recipeName = recipeName
         self.hasBakedFrame = hasBakedFrame
         self.isFilmLivePhoto = isFilmLivePhoto
+        self.livePhotoStillTime = livePhotoStillTime
     }
 
     var suggestedFrame: CapturedFrame {

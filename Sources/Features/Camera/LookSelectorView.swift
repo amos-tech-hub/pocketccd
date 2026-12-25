@@ -365,7 +365,7 @@ struct LookSelector: View {
                 isManaging.toggle()
             }
         } label: {
-            Text(isManaging ? "DONE" : "MANAGE")
+            Text(LocalizedStringKey(isManaging ? "DONE" : "MANAGE"))
                 .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
                 .tracking(0.8)
                 .foregroundStyle(isManaging ? Color.black : CameraTheme.ink.opacity(0.92))
@@ -441,7 +441,7 @@ struct LookSelector: View {
             }
 
             VStack(spacing: 2) {
-                Text(isManaging ? "Camera Manager" : "Select Camera")
+                Text(LocalizedStringKey(isManaging ? "Camera Manager" : "Select Camera"))
                     .pocketFont(16, weight: .bold)
                     .foregroundStyle(CameraTheme.ink)
                 Text("Showing \(visibleCount) cameras")
