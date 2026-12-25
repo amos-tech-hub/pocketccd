@@ -2358,30 +2358,60 @@ extension CameraController: AVCaptureFileOutputRecordingDelegate {
 
 /// Synthesised mechanical shutter. Each fictional camera gets its own weight so
 /// A7 sounds soft, A8 a hard click, C1 crisp and N2 dull, without shipping audio assets.
+/// Audio session activation and AVAudioEngine playback run strictly on a dedicated
+/// serial audio queue so AVAudioSession never blocks the main thread.
 @MainActor
 final class ShutterSoundPlayer {
     static let shared = ShutterSoundPlayer()
 
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private var buffers: [CCDLook: AVAudioPCMBuffer] = [:]
-    private var flashBuffers: [CCDLook: AVAudioPCMBuffer] = [:]
-    private var prepared = false
+    private final class AudioBackend: @unchecked Sendable {
+        private let queue = DispatchQueue(label: "app.pocketccd.shutter.audio", qos: .userInteractive)
+        private let engine = AVAudioEngine()
+        private let player = AVAudioPlayerNode()
+        private var buffers: [CCDLook: AVAudioPCMBuffer] = [:]
+        private var flashBuffers: [CCDLook: AVAudioPCMBuffer] = [:]
+        private var prepared = false
+
+        func play(for look: CCDLook, flashed: Bool) {
+            queue.async { [self] in
+                prepareIfNeededOnQueue()
+                let buffer = flashed ? (flashBuffers[look] ?? buffers[look]) : buffers[look]
+                guard let buffer else { return }
+                if !engine.isRunning {
+                    // A Pocket Moment may have deactivated the shared session.
+                    try? AVAudioSession.sharedInstance().setActive(true)
+                    try? engine.start()
+                }
+                player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+                if !player.isPlaying { player.play() }
+            }
+        }
+
+        private func prepareIfNeededOnQueue() {
+            guard !prepared else { return }
+            prepared = true
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.ambient, options: [.mixWithOthers])
+            try? session.setActive(true)
+            guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1) else { return }
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+            engine.prepare()
+            try? engine.start()
+            for look in CCDLook.allCases {
+                buffers[look] = ShutterSoundPlayer.makeBuffer(for: look, format: format)
+                flashBuffers[look] = ShutterSoundPlayer.makeFlushedBuffer(for: look, format: format)
+            }
+        }
+    }
+
+    private let backend = AudioBackend()
 
     func play(for look: CCDLook, flashed: Bool = false) {
         triggerMechanicalHaptic(for: look)
         let enabled = UserDefaults.standard.object(forKey: "shutterSoundEnabled") as? Bool ?? true
         guard enabled else { return }
-        prepareIfNeeded()
-        let buffer = flashed ? (flashBuffers[look] ?? buffers[look]) : buffers[look]
-        guard let buffer else { return }
-        if !engine.isRunning {
-            // A Pocket Moment may have deactivated the shared session.
-            try? AVAudioSession.sharedInstance().setActive(true)
-            try? engine.start()
-        }
-        player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
-        if !player.isPlaying { player.play() }
+        backend.play(for: look, flashed: flashed)
     }
 
     /// Two-stage physical mechanical shutter feel (first curtain crisp release +
@@ -2397,24 +2427,7 @@ final class ShutterSoundPlayer {
         }
     }
 
-    private func prepareIfNeeded() {
-        guard !prepared else { return }
-        prepared = true
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient, options: [.mixWithOthers])
-        try? session.setActive(true)
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1) else { return }
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-        engine.prepare()
-        try? engine.start()
-        for look in CCDLook.allCases {
-            buffers[look] = Self.makeBuffer(for: look, format: format)
-            flashBuffers[look] = Self.makeFlushedBuffer(for: look, format: format)
-        }
-    }
-
-    private static func makeFlushedBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+    nonisolated private static func makeFlushedBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
         guard let base = makeBuffer(for: look, format: format) else { return nil }
         let sampleRate = format.sampleRate
         let whineDuration = 0.28
@@ -2440,7 +2453,7 @@ final class ShutterSoundPlayer {
         return buffer
     }
 
-    private static func makeBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+    nonisolated private static func makeBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
         let (frequency, duration, decay): (Double, Double, Double)
         switch look {
         case .amber: (frequency, duration, decay) = (208, 0.105, 34)
