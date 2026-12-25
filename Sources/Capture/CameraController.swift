@@ -169,6 +169,15 @@ enum CameraLens: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    /// User-facing zoom label that reflects the device's real physical telephoto
+    /// optical multiplier (e.g. `3×` on 15 Pro, `4×` on 17 Pro, `5×` on 16 Pro).
+    func displayLabel(telephotoMultiplier: Int) -> String {
+        switch self {
+        case .telephoto: "\(telephotoMultiplier)×"
+        default: rawValue
+        }
+    }
+
     /// 35 mm equivalent for the fictional body. It is product flavour rather
     /// than a spec sheet: the whole point of these cameras is that they are
     /// not the phone's lenses.
@@ -254,6 +263,8 @@ final class CameraController: NSObject {
     var zoomFactor: CGFloat = 1
     var exposureBias: Float = 0
     var availableLenses: [CameraLens] = [.wide]
+    var nativeTelephotoMultiplier: Int = 3
+    var hasPhysicalTelephoto: Bool = false
     var selectedLens: CameraLens = .wide
     var proModeEnabled = false
     var manualISO: Float = 100
@@ -1724,7 +1735,35 @@ final class CameraController: NSObject {
         lenses.append(.wide)
         lenses.append(.twoX)
         lenses.append(.telephoto)
+        let teleInfo = Self.detectNativeTelephotoMultiplier()
+        hasPhysicalTelephoto = teleInfo.hasPhysical
+        nativeTelephotoMultiplier = teleInfo.multiplier
         availableLenses = lenses
+    }
+
+    /// Reads the physical optical telephoto factor relative to 1× Wide directly from
+    /// Apple's virtual multi-camera switch-over zoom factors (3× on 13–15 Pro,
+    /// 4× on 17 Pro/Pro Max, 5× on 15 Pro Max / 16 Pro/Pro Max).
+    private static func detectNativeTelephotoMultiplier() -> (hasPhysical: Bool, multiplier: Int) {
+        guard AVCaptureDevice.default(.builtInTelephotoCamera, for: .video, position: .back) != nil else {
+            return (false, 3)
+        }
+        if let triple = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back) {
+            let factors = triple.virtualDeviceSwitchOverVideoZoomFactors
+            if factors.count >= 2 {
+                let wideFactor = factors[0].doubleValue
+                let teleFactor = factors[1].doubleValue
+                if wideFactor > 0, teleFactor > wideFactor {
+                    return (true, max(2, Int((teleFactor / wideFactor).rounded())))
+                }
+            }
+        }
+        if let dual = AVCaptureDevice.default(.builtInDualCamera, for: .video, position: .back),
+           let first = dual.virtualDeviceSwitchOverVideoZoomFactors.first,
+           first.doubleValue >= 2 {
+            return (true, Int(first.doubleValue.rounded()))
+        }
+        return (true, 3)
     }
 
     private func replaceInput(

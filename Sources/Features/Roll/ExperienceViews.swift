@@ -1205,11 +1205,12 @@ struct RollImageExportPreview: View {
     @State private var saveMessage: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            PocketDismissBar(label: "CLOSE")
-            ZoomableImage(image: export.image, onSwipeDownDismiss: { dismiss() })
-                .background(Color.black)
-            .safeAreaInset(edge: .bottom) {
+        ZoomableImage(image: export.image, onSwipeDownDismiss: { dismiss() })
+            .background(Color.black.ignoresSafeArea())
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PocketDismissBar(label: "CLOSE")
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     PocketButton(title: isSaving ? "SAVING…" : "SAVE IMAGE", filled: true) {
                         saveImage()
@@ -1221,11 +1222,9 @@ struct RollImageExportPreview: View {
                     }
                 }
                 .padding(12)
-                .background(CameraTheme.background)
+                .background(CameraTheme.background.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
             }
-        }
-        .background(Color.black.ignoresSafeArea())
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(items: payload.items, onComplete: { _ in sharePayload = nil })
         }
@@ -1297,25 +1296,25 @@ private struct RollVideoExportPreview: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            PocketDismissBar(label: "CLOSE")
-            VideoPlayer(player: player)
-                .safeAreaInset(edge: .bottom) {
-                    VStack(spacing: 8) {
-                        PocketButton(title: isSaving ? "SAVING…" : "SAVE VIDEO", filled: true, action: saveVideo)
-                            .disabled(isSaving)
-                        PocketButton(title: "SHARE", filled: false) {
-                            sharePayload = RollSharePayload(items: [export.url])
-                        }
+        VideoPlayer(player: player)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PocketDismissBar(label: "CLOSE")
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    PocketButton(title: isSaving ? "SAVING…" : "SAVE VIDEO", filled: true, action: saveVideo)
+                        .disabled(isSaving)
+                    PocketButton(title: "SHARE", filled: false) {
+                        sharePayload = RollSharePayload(items: [export.url])
                     }
-                    .padding(12)
-                    .background(CameraTheme.background)
-                    .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
                 }
-                .onAppear { player.play() }
-                .onDisappear { player.pause() }
-        }
-        .background(Color.black.ignoresSafeArea())
+                .padding(12)
+                .background(CameraTheme.background.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
+            }
+            .onAppear { player.play() }
+            .onDisappear { player.pause() }
+            .background(Color.black.ignoresSafeArea())
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(items: payload.items, onComplete: { _ in sharePayload = nil })
         }

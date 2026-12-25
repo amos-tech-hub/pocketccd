@@ -12,6 +12,7 @@ struct CameraChrome: View {
     let isFrontCamera: Bool
     let availableLenses: [CameraLens]
     let selectedLens: CameraLens
+    var telephotoMultiplier: Int = 3
     let exposureBias: Float
     let isCapturing: Bool
     @Binding var isVideoMode: Bool
@@ -675,7 +676,8 @@ struct CameraChrome: View {
                             onLens(lens)
                             UISelectionFeedbackGenerator().selectionChanged()
                         } label: {
-                            Text(verbatim: lens.rawValue)
+                            let label = lens.displayLabel(telephotoMultiplier: telephotoMultiplier)
+                            Text(verbatim: label)
                                 .pocketHUDFont(8.5, weight: .bold, design: .monospaced)
                                 .foregroundStyle(isSelected ? Color.black : CameraTheme.ink.opacity(0.86))
                                 .frame(minWidth: 34, minHeight: 24)
@@ -684,7 +686,7 @@ struct CameraChrome: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Lens \(lens.rawValue)")
+                        .accessibilityLabel("Lens \(lens.displayLabel(telephotoMultiplier: telephotoMultiplier))")
                     }
                 }
                 .padding(2)
@@ -1176,9 +1178,9 @@ private struct TopControls: View {
         }
         .frame(height: 44)
         .padding(.horizontal, 24)
-        .padding(.top, 6)
+        .padding(.top, 8)
         .padding(.bottom, 2)
-        .background(Color.black)
+        .background(Color.black.ignoresSafeArea(edges: .top))
         .sheet(isPresented: $showCaptureModes) {
             CaptureModePicker(selection: $captureMode, timerMode: $timerMode) {
                 showCaptureModes = false

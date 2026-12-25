@@ -382,8 +382,9 @@ struct PocketBackBar: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(CameraTheme.background)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
+        .background(CameraTheme.background.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
     }
 }
@@ -418,8 +419,9 @@ struct PocketDismissBar: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(CameraTheme.background)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
+        .background(CameraTheme.background.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
     }
 }

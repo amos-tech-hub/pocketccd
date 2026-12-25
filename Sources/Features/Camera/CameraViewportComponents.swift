@@ -30,6 +30,7 @@ struct CameraViewport: View {
     let onCycleAspectRatio: () -> Void
     let availableLenses: [CameraLens]
     let selectedLens: CameraLens
+    var telephotoMultiplier: Int = 3
     let isFrontCamera: Bool
     let isRecordingVideo: Bool
     let selfieFillColor: SelfieFillColor
@@ -137,7 +138,8 @@ struct CameraViewport: View {
                                         onLens(lens)
                                         UISelectionFeedbackGenerator().selectionChanged()
                                     } label: {
-                                        Text(verbatim: lens.rawValue)
+                                        let label = lens.displayLabel(telephotoMultiplier: telephotoMultiplier)
+                                        Text(verbatim: label)
                                             .pocketHUDFont(9.5, weight: isSelected ? .bold : .medium, design: .monospaced)
                                             .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.66))
                                             .frame(minWidth: 34, minHeight: 24)
@@ -146,7 +148,7 @@ struct CameraViewport: View {
                                             .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("Lens \(lens.rawValue)")
+                                    .accessibilityLabel("Lens \(lens.displayLabel(telephotoMultiplier: telephotoMultiplier))")
                                 }
                             }
                             .padding(3)

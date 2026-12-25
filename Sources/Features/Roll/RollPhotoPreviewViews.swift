@@ -259,166 +259,171 @@ struct RollPhotoPreview: View {
     var body: some View {
         ZStack {
             CameraTheme.background.ignoresSafeArea()
+            if currentEntry != nil {
+                TabView(selection: $selectedID) {
+                    ForEach(items) { item in
+                        RollPreviewPage(
+                            url: store.thumbnailURL(for: item),
+                            liveVideoURL: store.liveVideoURL(for: item),
+                            lookBadge: CCDLook(rawValue: item.cameraRawValue)?.badgeCode ?? item.cameraRawValue,
+                            isCurrent: item.id == selectedID,
+                            overrideImage: redevelopedByID[item.id]?.image,
+                            onDismiss: { dismiss() }
+                        )
+                        .equatable()
+                        .tag(item.id)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .overlay {
+                    if isRedeveloping {
+                        ProgressView()
+                            .controlSize(.regular)
+                            .tint(CameraTheme.accent)
+                            .padding(18)
+                            .background(CameraTheme.panel.opacity(0.92), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let entry = currentEntry {
+                HStack(spacing: 6) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .pocketFont(16, weight: .semibold)
+                            .foregroundStyle(CameraTheme.ink)
+                            .frame(width: 42, height: 42)
+                            .background(Color.white.opacity(0.10), in: Circle())
+                            .overlay { Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.5) }
+                            .frame(width: CameraTheme.hit, height: CameraTheme.hit)
+                            .contentShape(Circle())
+                    }
+                    Spacer(minLength: 4)
+                    VStack(spacing: 2) {
+                        let originalBadge = CCDLook(rawValue: entry.cameraRawValue)?.badgeCode ?? entry.cameraRawValue
+                        let activeTitle = redevelopedByID[entry.id].map { "\($0.look.badgeCode)  \(min(currentIndex + 1, items.count))/\(items.count)" }
+                            ?? "\(originalBadge)  \(min(currentIndex + 1, items.count))/\(items.count)"
+                        Text(verbatim: activeTitle)
+                            .foregroundStyle(redevelopedByID[entry.id] != nil ? CameraTheme.accent : CameraTheme.ink)
+                        Text(entry.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                            .foregroundStyle(CameraTheme.muted)
+                    }
+                    .pocketFont(9, weight: .bold, design: .monospaced)
+                    .tracking(1)
+                    Spacer(minLength: 4)
+                    if redevelopedByID[entry.id] != nil {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                redevelopedByID.removeValue(forKey: entry.id)
+                                savedIDs.remove(entry.id)
+                            }
+                            showNote(String(localized: "Restored original"))
+                        } label: {
+                            Text("REVERT")
+                                .pocketFont(10.5, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
+                                .padding(.horizontal, 11)
+                                .frame(height: 36)
+                                .background(Color.white.opacity(0.10), in: Capsule())
+                                .overlay { Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6) }
+                        }
+                    }
+                    Button {
+                        showLookPicker = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "camera.filters")
+                                .font(.system(size: 12.5, weight: .semibold))
+                            Text("RE-DEVELOP")
+                                .pocketFont(11, weight: .semibold)
+                        }
+                        .foregroundStyle(CameraTheme.accent)
+                        .padding(.horizontal, 12)
+                        .frame(height: 36)
+                        .background(CameraTheme.accent.opacity(0.15), in: Capsule())
+                        .overlay { Capsule().stroke(CameraTheme.accent.opacity(0.45), lineWidth: 0.75) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+                .background(CameraTheme.panel.ignoresSafeArea(edges: .top))
+                .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let entry = currentEntry {
                 let isSaved = savedIDs.contains(entry.id)
                 VStack(spacing: 0) {
-                    HStack(spacing: 6) {
-                        Button { dismiss() } label: {
-                            Image(systemName: "xmark")
-                                .pocketFont(16, weight: .semibold)
-                                .foregroundStyle(CameraTheme.ink)
-                                .frame(width: 42, height: 42)
-                                .background(Color.white.opacity(0.10), in: Circle())
-                                .overlay { Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.5) }
-                                .frame(width: CameraTheme.hit, height: CameraTheme.hit)
-                                .contentShape(Circle())
-                        }
-                        Spacer(minLength: 4)
-                        VStack(spacing: 2) {
-                            let originalBadge = CCDLook(rawValue: entry.cameraRawValue)?.badgeCode ?? entry.cameraRawValue
-                            let activeTitle = redevelopedByID[entry.id].map { "\($0.look.badgeCode)  \(min(currentIndex + 1, items.count))/\(items.count)" }
-                                ?? "\(originalBadge)  \(min(currentIndex + 1, items.count))/\(items.count)"
-                            Text(verbatim: activeTitle)
-                                .foregroundStyle(redevelopedByID[entry.id] != nil ? CameraTheme.accent : CameraTheme.ink)
-                            Text(entry.createdAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
-                                .foregroundStyle(CameraTheme.muted)
-                        }
-                        .pocketFont(9, weight: .bold, design: .monospaced)
-                        .tracking(1)
-                        Spacer(minLength: 4)
-                        if redevelopedByID[entry.id] != nil {
-                            Button {
-                                withAnimation(.easeOut(duration: 0.16)) {
-                                    redevelopedByID.removeValue(forKey: entry.id)
-                                    savedIDs.remove(entry.id)
+                    HStack(spacing: 10) {
+                        Button { save(entry) } label: {
+                            HStack(spacing: 6) {
+                                if isSaving {
+                                    ProgressView().controlSize(.mini).tint(.black)
+                                } else {
+                                    Image(systemName: isSaved ? "checkmark" : "square.and.arrow.down")
+                                        .pocketFont(12.5, weight: .semibold)
                                 }
-                                showNote(String(localized: "Restored original"))
-                            } label: {
-                                Text("REVERT")
-                                    .pocketFont(10.5, weight: .semibold)
-                                    .foregroundStyle(CameraTheme.ink)
-                                    .padding(.horizontal, 11)
-                                    .frame(height: 36)
-                                    .background(Color.white.opacity(0.10), in: Capsule())
-                                    .overlay { Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6) }
+                                Text(LocalizedStringKey(isSaved ? "SAVED TO PHOTOS" : "SAVE TO PHOTOS"))
+                                    .pocketFont(13.5, weight: .semibold)
                             }
-                        }
-                        Button {
-                            showLookPicker = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "camera.filters")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                Text("RE-DEVELOP")
-                                    .pocketFont(11, weight: .semibold)
-                            }
-                            .foregroundStyle(CameraTheme.accent)
-                            .padding(.horizontal, 12)
-                            .frame(height: 36)
-                            .background(CameraTheme.accent.opacity(0.15), in: Capsule())
-                            .overlay { Capsule().stroke(CameraTheme.accent.opacity(0.45), lineWidth: 0.75) }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 10)
-                    .frame(height: 54)
-                    .background(CameraTheme.panel)
-                    .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
-
-                    TabView(selection: $selectedID) {
-                        ForEach(items) { item in
-                            RollPreviewPage(
-                                url: store.thumbnailURL(for: item),
-                                liveVideoURL: store.liveVideoURL(for: item),
-                                lookBadge: CCDLook(rawValue: item.cameraRawValue)?.badgeCode ?? item.cameraRawValue,
-                                isCurrent: item.id == selectedID,
-                                overrideImage: redevelopedByID[item.id]?.image,
-                                onDismiss: { dismiss() }
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(
+                                CameraTheme.accent,
+                                in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
                             )
-                            .equatable()
-                            .tag(item.id)
+                            .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
                         }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .overlay {
-                        if isRedeveloping {
-                            ProgressView()
-                                .controlSize(.regular)
-                                .tint(CameraTheme.accent)
-                                .padding(18)
-                                .background(CameraTheme.panel.opacity(0.92), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                    }
+                        .buttonStyle(.plain)
+                        .disabled(isSaving)
 
-                    VStack(spacing: 0) {
-                        HStack(spacing: 10) {
-                            Button { save(entry) } label: {
-                                HStack(spacing: 6) {
-                                    if isSaving {
-                                        ProgressView().controlSize(.mini).tint(.black)
-                                    } else {
-                                        Image(systemName: isSaved ? "checkmark" : "square.and.arrow.down")
-                                            .pocketFont(12.5, weight: .semibold)
-                                    }
-                                    Text(LocalizedStringKey(isSaved ? "SAVED TO PHOTOS" : "SAVE TO PHOTOS"))
-                                        .pocketFont(13.5, weight: .semibold)
-                                }
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity, minHeight: 48)
+                        Button { share(entry) } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .pocketFont(15, weight: .semibold)
+                                .foregroundStyle(CameraTheme.ink)
+                                .frame(width: 48, height: 48)
                                 .background(
-                                    CameraTheme.accent,
+                                    CameraTheme.cameraWell,
                                     in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
                                 )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                                        .stroke(Color.white.opacity(0.09), lineWidth: 0.75)
+                                }
                                 .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isSaving)
-
-                            Button { share(entry) } label: {
-                                Image(systemName: "square.and.arrow.up")
-                                    .pocketFont(15, weight: .semibold)
-                                    .foregroundStyle(CameraTheme.ink)
-                                    .frame(width: 48, height: 48)
-                                    .background(
-                                        CameraTheme.cameraWell,
-                                        in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                    )
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                            .stroke(Color.white.opacity(0.09), lineWidth: 0.75)
-                                    }
-                                    .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Share photo")
-
-                            Button {
-                                withAnimation(.easeOut(duration: 0.16)) { showDeleteConfirm = true }
-                            } label: {
-                                Image(systemName: "trash")
-                                    .pocketFont(15, weight: .semibold)
-                                    .foregroundStyle(CameraTheme.record)
-                                    .frame(width: 48, height: 48)
-                                    .background(
-                                        CameraTheme.record.opacity(0.14),
-                                        in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                    )
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                                            .stroke(CameraTheme.record.opacity(0.35), lineWidth: 0.75)
-                                    }
-                                    .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Delete photo")
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.top, 12)
-                        .padding(.bottom, 14)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Share photo")
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) { showDeleteConfirm = true }
+                        } label: {
+                            Image(systemName: "trash")
+                                .pocketFont(15, weight: .semibold)
+                                .foregroundStyle(CameraTheme.record)
+                                .frame(width: 48, height: 48)
+                                .background(
+                                    CameraTheme.record.opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                                        .stroke(CameraTheme.record.opacity(0.35), lineWidth: 0.75)
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Delete photo")
                     }
-                    .background(CameraTheme.panel)
-                    .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 12)
+                    .padding(.bottom, 14)
                 }
+                .background(CameraTheme.panel.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
             }
         }
         .preferredColorScheme(.dark)

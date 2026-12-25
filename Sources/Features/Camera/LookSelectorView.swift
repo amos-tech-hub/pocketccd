@@ -162,7 +162,9 @@ struct LookSelector: View {
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 22) {
+                    // Use non-lazy VStack so off-screen sections (e.g. Cinema 5219 / Instant / CCD)
+                    // register their `.id(look)` anchors immediately for `proxy.scrollTo(selection)`.
+                    VStack(alignment: .leading, spacing: 22) {
                         ForEach(sections) { section in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(section.title)
@@ -171,13 +173,27 @@ struct LookSelector: View {
                                     .foregroundStyle(CameraTheme.muted)
                                     .padding(.leading, 2)
 
-                                LazyVGrid(columns: gridColumns(isLandscape: false), spacing: 10) {
-                                    ForEach(section.looks) { look in
-                                        cameraCard(for: look, compact: false)
-                                            .id(look)
+                                let rows = stride(from: 0, to: section.looks.count, by: 3).map {
+                                    Array(section.looks[$0..<min($0 + 3, section.looks.count)])
+                                }
+                                VStack(spacing: 10) {
+                                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                                        HStack(spacing: 10) {
+                                            ForEach(row) { look in
+                                                cameraCard(for: look, compact: false)
+                                                    .frame(maxWidth: .infinity)
+                                                    .id(look)
+                                            }
+                                            if row.count < 3 {
+                                                ForEach(0..<(3 - row.count), id: \.self) { _ in
+                                                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            .id(section.id)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -186,11 +202,16 @@ struct LookSelector: View {
                 }
                 .scrollIndicators(.hidden)
                 .onAppear {
+                    if selectedScene != nil && !sections.contains(where: { $0.looks.contains(selection) }) {
+                        selectedScene = nil
+                    }
                     proxy.scrollTo(selection, anchor: .center)
                 }
                 .task(id: selection) {
-                    try? await Task.sleep(for: .milliseconds(40))
-                    proxy.scrollTo(selection, anchor: .center)
+                    try? await Task.sleep(for: .milliseconds(80))
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        proxy.scrollTo(selection, anchor: .center)
+                    }
                 }
             }
         }

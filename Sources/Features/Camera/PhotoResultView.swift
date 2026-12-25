@@ -96,88 +96,91 @@ struct PhotoResultView: View {
                 .task {
                     canShareToStory = InstagramStoriesSharer.isAvailable
                 }
-            VStack(spacing: 0) {
-                resultHeader
+            ZStack {
                 ZStack {
-                    ZStack {
-                        if isTrial {
-                            // A trial result is shown inside a secure host: the
-                            // system screenshot of this area comes out black.
-                            SecurePreview {
-                                Image(uiImage: previewImage)
-                                    .resizable()
-                                    .scaledToFill()
-                            }
-                        } else {
-                            let displayed = (isComparingOriginal ? selectedFrame.originalImage : nil) ?? previewImage
-                            ZoomableImage(
-                                image: displayed,
-                                onSwipeDownDismiss: { dismiss() },
-                                onComparePressChanged: selectedFrame.originalImage == nil ? nil : { pressing in
-                                    if pressing != isComparingOriginal {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
-                                        isComparingOriginal = pressing
-                                        if pressing && !hasComparedOnce {
-                                            hasComparedOnce = true
-                                            TelemetryService.send("longPressCompare", parameters: [
-                                                "look": result.camera.badgeCode,
-                                            ])
-                                        }
-                                    }
-                                }
-                            )
-                            .overlay(alignment: .bottomLeading) {
-                                if selectedFrame.originalImage != nil {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: isComparingOriginal ? "eye.fill" : "hand.tap")
-                                            .font(.system(size: 10, weight: .semibold))
-                                        Text(LocalizedStringKey(isComparingOriginal ? "ORIGINAL" : "HOLD TO COMPARE"))
-                                            .pocketFont(9.5, weight: .bold, design: .monospaced)
-                                            .tracking(1.1)
-                                    }
-                                    .foregroundStyle(isComparingOriginal ? Color.black : Color.white.opacity(0.92))
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        isComparingOriginal
-                                            ? AnyShapeStyle(CameraTheme.accent)
-                                            : AnyShapeStyle(.ultraThinMaterial),
-                                        in: Capsule()
-                                    )
-                                    .overlay {
-                                        Capsule().stroke(
-                                            isComparingOriginal ? Color.clear : Color.white.opacity(0.18),
-                                            lineWidth: 0.75
-                                        )
-                                    }
-                                    .opacity(isComparingOriginal ? 1 : (hasComparedOnce ? 0.52 : 0.92))
-                                    .padding(14)
-                                    .allowsHitTesting(false)
-                                    .animation(.easeOut(duration: 0.16), value: isComparingOriginal)
-                                }
-                            }
+                    if isTrial {
+                        // A trial result is shown inside a secure host: the
+                        // system screenshot of this area comes out black.
+                        SecurePreview {
+                            Image(uiImage: previewImage)
+                                .resizable()
+                                .scaledToFill()
                         }
-                    }
-                    .aspectRatio(previewAspect, contentMode: .fit)
-                    .background(CameraTheme.cameraWell)
-                    .clipShape(RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
-                    .opacity(printRevealed ? 1 : 0.12)
-                    .scaleEffect(printRevealed ? 1.0 : 0.985)
-                    .onAppear {
-                        withAnimation(.easeOut(duration: 0.42)) {
-                            printRevealed = true
+                    } else {
+                        let displayed = (isComparingOriginal ? selectedFrame.originalImage : nil) ?? previewImage
+                        ZoomableImage(
+                            image: displayed,
+                            onSwipeDownDismiss: { dismiss() },
+                            onComparePressChanged: selectedFrame.originalImage == nil ? nil : { pressing in
+                                if pressing != isComparingOriginal {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
+                                    isComparingOriginal = pressing
+                                    if pressing && !hasComparedOnce {
+                                        hasComparedOnce = true
+                                        TelemetryService.send("longPressCompare", parameters: [
+                                            "look": result.camera.badgeCode,
+                                        ])
+                                    }
+                                }
+                            }
+                        )
+                        .overlay(alignment: .bottomLeading) {
+                            if selectedFrame.originalImage != nil {
+                                HStack(spacing: 5) {
+                                    Image(systemName: isComparingOriginal ? "eye.fill" : "hand.tap")
+                                        .font(.system(size: 10, weight: .semibold))
+                                    Text(LocalizedStringKey(isComparingOriginal ? "ORIGINAL" : "HOLD TO COMPARE"))
+                                        .pocketFont(9.5, weight: .bold, design: .monospaced)
+                                        .tracking(1.1)
+                                }
+                                .foregroundStyle(isComparingOriginal ? Color.black : Color.white.opacity(0.92))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
+                                .background(
+                                    isComparingOriginal
+                                        ? AnyShapeStyle(CameraTheme.accent)
+                                        : AnyShapeStyle(.ultraThinMaterial),
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule().stroke(
+                                        isComparingOriginal ? Color.clear : Color.white.opacity(0.18),
+                                        lineWidth: 0.75
+                                    )
+                                }
+                                .opacity(isComparingOriginal ? 1 : (hasComparedOnce ? 0.52 : 0.92))
+                                .padding(14)
+                                .allowsHitTesting(false)
+                                .animation(.easeOut(duration: 0.16), value: isComparingOriginal)
+                            }
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-
+                .aspectRatio(previewAspect, contentMode: .fit)
+                .background(CameraTheme.cameraWell)
+                .clipShape(RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: CameraTheme.heroRadius, style: .continuous)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
+                .opacity(printRevealed ? 1 : 0.12)
+                .scaleEffect(printRevealed ? 1.0 : 0.985)
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.42)) {
+                        printRevealed = true
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            resultHeader
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
                 if result.frames.count > 1 {
                     ResultFilmstrip(
                         frames: result.frames,
@@ -454,7 +457,9 @@ struct PhotoResultView: View {
         }
         .foregroundStyle(CameraTheme.ink)
         .padding(.horizontal, 14)
-        .frame(height: 48)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .frame(minHeight: 54)
     }
 
     private var resultDock: some View {
@@ -610,7 +615,7 @@ struct PhotoResultView: View {
             .padding(.top, 6)
             .padding(.bottom, 14)
         }
-        .background(CameraTheme.panel)
+        .background(CameraTheme.panel.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 0.5) }
     }
 
@@ -973,32 +978,32 @@ private struct MomentVideoPreview: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            PocketDismissBar(label: "CLOSE")
-            VideoPlayer(player: player)
-                .safeAreaInset(edge: .bottom) {
-                    VStack(spacing: 8) {
-                        PocketButton(title: "SAVE VIDEO", filled: true) {
-                            save(asLivePhoto: false)
-                        }
-                        PocketButton(title: "SAVE AS LIVE PHOTO", filled: false) {
-                            save(asLivePhoto: true)
-                        }
-                        .disabled(isSaving)
+        VideoPlayer(player: player)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PocketDismissBar(label: "CLOSE")
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    PocketButton(title: "SAVE VIDEO", filled: true) {
+                        save(asLivePhoto: false)
                     }
-                    .padding(12)
-                    .background(CameraTheme.background)
-                    .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
-                }
-                .overlay {
-                    if isSaving {
-                        ProgressView().tint(CameraTheme.accent)
+                    PocketButton(title: "SAVE AS LIVE PHOTO", filled: false) {
+                        save(asLivePhoto: true)
                     }
+                    .disabled(isSaving)
                 }
-                .onAppear { player.play() }
-                .onDisappear { player.pause() }
-        }
-        .background(Color.black.ignoresSafeArea())
+                .padding(12)
+                .background(CameraTheme.background.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
+            }
+            .overlay {
+                if isSaving {
+                    ProgressView().tint(CameraTheme.accent)
+                }
+            }
+            .onAppear { player.play() }
+            .onDisappear { player.pause() }
+            .background(Color.black.ignoresSafeArea())
         .overlay {
             PocketAlert(
                 title: "POCKET MOMENT",
