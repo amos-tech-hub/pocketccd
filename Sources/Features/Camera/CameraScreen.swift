@@ -1065,6 +1065,14 @@ struct CameraScreen: View {
                 #if DEBUG
                 print("[PocketCCD] beginCapture error: \(error)")
                 #endif
+                let nsErr = error as NSError
+                TelemetryService.send("captureFailed", parameters: [
+                    "stage": "beginCapture",
+                    "look": selectedLook.badgeCode,
+                    "mode": captureMode.rawValue,
+                    "error_domain": nsErr.domain,
+                    "error_code": String(nsErr.code),
+                ])
                 statusMessage = "Couldn’t take this photo."
             }
         }
@@ -1179,6 +1187,14 @@ struct CameraScreen: View {
                 #if DEBUG
                 print("[PocketCCD] fastCapture error: \(error)")
                 #endif
+                let nsErr = error as NSError
+                TelemetryService.send("captureFailed", parameters: [
+                    "stage": "fastCapture",
+                    "look": selectedLook.badgeCode,
+                    "mode": captureMode.rawValue,
+                    "error_domain": nsErr.domain,
+                    "error_code": String(nsErr.code),
+                ])
                 if startedLiveClip {
                     if let orphan = await camera.stopCCDVideoRecording() {
                         try? FileManager.default.removeItem(at: orphan)
@@ -1258,6 +1274,13 @@ struct CameraScreen: View {
                 ]
                 await presentResult(CaptureResult(mode: .flashPair, camera: look, createdAt: capturedAt, frames: frames, suggestedIndex: 0, recipeName: recipe?.name), wasTrial: wasTrial)
             } catch {
+                let nsErr = error as NSError
+                TelemetryService.send("captureFailed", parameters: [
+                    "stage": "dualMemory",
+                    "look": selectedLook.badgeCode,
+                    "error_domain": nsErr.domain,
+                    "error_code": String(nsErr.code),
+                ])
                 statusMessage = "Couldn’t capture Dual Memory."
             }
         }
@@ -2022,6 +2045,13 @@ struct CameraScreen: View {
             "reason": failureReason,
             "mode": result.mode.rawValue,
         ])
+        if !receipt.isComplete {
+            TelemetryService.send("rollWriteFailed", parameters: [
+                "look": result.camera.badgeCode,
+                "reason": failureReason,
+                "mode": result.mode.rawValue,
+            ])
+        }
         if receipt.storedCount > 0 { consumeFreeSaveIfNeeded(for: result) }
         switch receipt.failure {
         case .full:

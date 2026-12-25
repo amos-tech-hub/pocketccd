@@ -424,6 +424,7 @@ final class CameraController: NSObject {
 
         guard configured else {
             issue = .configurationFailed
+            TelemetryService.send("cameraUnavailable", parameters: ["stage": "configure"])
             return
         }
         activeInput = session.inputs.compactMap { $0 as? AVCaptureDeviceInput }.first
@@ -480,6 +481,10 @@ final class CameraController: NSObject {
             }
         }
         issue = .configurationFailed
+        TelemetryService.send("cameraUnavailable", parameters: [
+            "stage": "start",
+            "allowRebuild": allowRebuild ? "true" : "false",
+        ])
     }
 
     func stop() {
@@ -1566,8 +1571,14 @@ final class CameraController: NSObject {
             queue: nil
         ) { [weak self] notification in
             let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            let errorCode = error.map { String($0.code.rawValue) } ?? "unknown"
             Task { @MainActor in
                 guard let self else { return }
+                TelemetryService.send("cameraUnavailable", parameters: [
+                    "stage": "runtimeError",
+                    "error_code": errorCode,
+                    "app_state": UIApplication.shared.applicationState == .active ? "active" : "background",
+                ])
                 if error?.code == .mediaServicesWereReset {
                     self.interruptionMessage = "Restarting camera…"
                     await self.rebuildSession()
