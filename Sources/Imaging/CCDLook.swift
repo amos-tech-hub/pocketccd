@@ -326,6 +326,15 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // warm rattan/skin midtones, glowing 248 lamps) across BOTH dim interiors
         // and bright daylight portraits without clipping whites or crushing blacks.
         var graded = self == .mono ? Self.monochrome(input) : input
+        if let gain = balanceGain, abs(gain - 1.0) > 0.005 {
+            let clampedGain = min(max(gain, 0.85), 1.15)
+            graded = graded.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: clampedGain, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        }
         if bundledLUT != nil {
             if effects.contains(.toneCurve), self != .pocket4 {
                 graded = applyFilmicDensityPreCurve(graded)
@@ -394,14 +403,15 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             optical = diffusionGlow(optical, pitch: pitch, scale: glowScale)
         }
 
-        // STAGE 4: Whisper-light Optical Vignette (keeps station skylights,
-        // skies, and corners airy and luminous instead of dim grey).
-        if vignette > 0.005 {
+        // STAGE 4: Per-Body Optical Vignette (clean corners on medium-format /
+        // documentary bodies, tactile 35mm falloff on classic film & vintage stocks).
+        let effectiveVignette = vignette * opticalVignetteScale
+        if effectiveVignette > 0.005 {
             optical = optical.applyingFilter("CIVignetteEffect", parameters: [
                 "inputCenter": CIVector(x: extent.midX, y: extent.midY),
-                "inputRadius": min(extent.width, extent.height) * 0.94,
-                "inputIntensity": vignette * 0.30,
-                "inputFalloff": 0.78
+                "inputRadius": min(extent.width, extent.height) * 0.92,
+                "inputIntensity": effectiveVignette,
+                "inputFalloff": 0.76
             ])
         }
 
@@ -433,7 +443,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         let offsetX = CGFloat(sensorSeed & 0x3FF)
         let offsetY = CGFloat((sensorSeed >> 10) & 0x3FF)
         let textureScale = self == .night || self == .mono ? Self.nightGrainScale(iso: conditions.iso) : conditions.grainScale
-        let noiseAmount = effects.contains(.grain) ? grain * grainStrength * textureScale : 0
+        let bodyGrain = isZeroGrainBody ? 0 : grain
+        let noiseAmount = effects.contains(.grain) ? bodyGrain * grainStrength * textureScale : 0
         let withNoise: CIImage
         if noiseAmount > 0.0005, let rawNoise = CIFilter(name: "CIRandomGenerator")?.outputImage {
             let isFullRes = max(extent.width, extent.height) >= 1200
@@ -483,11 +494,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             let grainSource = isColorFilmEmulsion
                 ? Self.emulsionGrainSource(combinedNoise, chromaMix: 0.16)
                 : Self.neutralGrainSource(combinedNoise)
-            // Restrained midtone-focused organic 35mm silver-halide grain:
-            // Digital noise lives in shadows; real film grain peaks in midtones
-            // and stays velvety in shadows & silky in bright skies.
-            let floorAmp: CGFloat = (isColorFilmEmulsion || self == .mono) ? 0.095 : 0.045
-            let amplitude = min(max(noiseAmount * 10.0, floorAmp), 0.14)
+            // Per-body organic 35mm silver-halide grain: scales faithfully from
+            // ultra-fine rangefinder/documentary grain to tactile 35mm film stocks
+            // instead of forcing a uniform floor across every body.
+            let amplitude = min(max(noiseAmount * 9.5, isColorFilmEmulsion || self == .mono ? 0.055 : 0.022), 0.145)
             let centeredGrain = grainSource.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: amplitude * 1.15, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: amplitude * 0.95, z: 0, w: 0),
@@ -616,22 +626,27 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    /// Atmospheric 1/4 Black-Mist highlight scatter weight (silky highlight rolloff).
-    private var atmosphericBloomWeight: Double {
+    /// Pure medium-format glass (X2D / 645D) renders clean, grain-free tonal transitions.
+    private var isZeroGrainBody: Bool {
+        self == .medium || self == .kodak645
+    }
+
+    /// Per-body optical vignette multiplier so medium-format & documentary bodies
+    /// stay crisp edge-to-edge while 35mm film & vintage bodies carry authentic lens falloff.
+    private var opticalVignetteScale: Double {
         switch self {
-        case .kodakGold, .negative, .cinema, .nostalgic, .instant: 0.44
-        case .fujiNeg, .filmLook, .night, .amber, .party:          0.38
-        case .street, .leica, .medium, .portrait, .kodak645:       0.32
-        case .fujiReala, .glow:                                    0.34
-        default:                                                   0.22
+        case .medium, .kodak645, .fujiReala, .portrait, .pocket4: 0.18
+        case .kodakGold, .negative, .fujiNeg, .leica, .street, .filmLook, .cinema, .nostalgic: 0.42
+        default: 0.54
         }
     }
 
     private func halationGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
-        // Combine per-body calibrated halationIntensity with atmospheric bloom
-        // weight so every camera expresses its authentic optical highlight aura
-        // (warm crimson-amber on 5219/G200/T3, restrained neutral breath on X2D/GR3).
-        let bloomW = min(0.72, max(halationIntensity * 1.15, atmosphericBloomWeight * 0.72) * Self.halationScale)
+        // Drive highlight halation directly from each body's calibrated
+        // `halationIntensity` (capped at 0.62 even at HalationLevel.maximum) so
+        // crisp modern bodies (X2D/M11/5D/645D) stay clean while 35mm cinema &
+        // film stocks (5219/G200/T3/GFX) radiate authentic optical highlight aura.
+        let bloomW = min(0.62, halationIntensity * 1.18 * Self.halationScale)
         guard bloomW > 0.01 else { return image }
         // Threshold 0.54 linear (≈ 0.76 sRGB) ensures station lightboxes,
         // sunlit skylights, and lamps truly glow with soft optical airiness.

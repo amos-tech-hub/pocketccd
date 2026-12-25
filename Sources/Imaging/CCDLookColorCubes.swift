@@ -441,23 +441,77 @@ extension CCDLook {
     /// to avoid first-frame hiccups without eagerly inflating all 18 bodies into RAM.
     /// Shared shoulder configuration used by both `prewarmCubes()` and
     /// `processed()` so prewarming always hits the exact runtime cache entry.
+    /// Five explicit filmic finishing archetypes for `.plut` bodies so each camera
+    /// expresses its own tonal curve (contrast, midtone lift, shadow toe density,
+    /// dye richness) WITHOUT smearing a second global split-tone over the `.plut`!
     var finishingShoulderConfig: (aesthetic: FilmAestheticProfile, shadowToeFloor: Float) {
         let a = filmAesthetic
         guard bundledLUT != nil else { return (a, shadowToeFloor) }
-        return (
-            FilmAestheticProfile(
-                shadowR: a.shadowR,
-                shadowG: a.shadowG,
-                shadowB: a.shadowB,
-                highlightR: a.highlightR * 0.65,
-                highlightG: a.highlightG * 0.65,
-                highlightB: a.highlightB * 0.65,
-                filmContrast: 0.0,
-                midtoneLift: 0.0,
-                hueSignature: a.hueSignature * 0.65
-            ),
-            0.0
-        )
+        switch self {
+        case .medium, .leica, .kodak645, .fujiReala, .street:
+            // Medium-format / rangefinder / documentary: crisp editorial contrast,
+            // clean deep ink blacks, strong subtractive dye density, zero color smear.
+            return (
+                FilmAestheticProfile(
+                    shadowR: 0, shadowG: 0, shadowB: 0,
+                    highlightR: 0, highlightG: 0, highlightB: 0,
+                    filmContrast: 0.07,
+                    midtoneLift: 0.0,
+                    hueSignature: a.hueSignature * 0.70
+                ),
+                0.002
+            )
+        case .cinema, .filmLook, .night, .chrome:
+            // Cinema & night density: sculpted contrast, deep shadows, rich dye separation.
+            return (
+                FilmAestheticProfile(
+                    shadowR: 0, shadowG: 0, shadowB: 0,
+                    highlightR: 0, highlightG: 0, highlightB: 0,
+                    filmContrast: 0.08,
+                    midtoneLift: -0.008,
+                    hueSignature: a.hueSignature * 0.65
+                ),
+                0.010
+            )
+        case .negative, .fujiNeg, .portrait, .glow, .instant:
+            // Airy Japanese 35mm / portrait / instant: silky matte shadow toe,
+            // gentle pastel midtone lift, soft highlight transition.
+            return (
+                FilmAestheticProfile(
+                    shadowR: 0, shadowG: 0, shadowB: 0,
+                    highlightR: 0, highlightG: 0, highlightB: 0,
+                    filmContrast: -0.02,
+                    midtoneLift: 0.016,
+                    hueSignature: a.hueSignature * 0.35
+                ),
+                0.018
+            )
+        case .mono:
+            // Silver-halide monochrome: classic darkroom punch & velvety paper toe.
+            return (
+                FilmAestheticProfile(
+                    shadowR: 0, shadowG: 0, shadowB: 0,
+                    highlightR: 0, highlightG: 0, highlightB: 0,
+                    filmContrast: 0.10,
+                    midtoneLift: -0.005,
+                    hueSignature: 0.0
+                ),
+                0.008
+            )
+        default:
+            // Daylight warm film & nostalgic CCD (G200, GFX, A70, G12, IX8):
+            // balanced organic contrast, warm matte toe, clean dye density.
+            return (
+                FilmAestheticProfile(
+                    shadowR: 0, shadowG: 0, shadowB: 0,
+                    highlightR: 0, highlightG: 0, highlightB: 0,
+                    filmContrast: 0.04,
+                    midtoneLift: 0.010,
+                    hueSignature: a.hueSignature * 0.48
+                ),
+                0.012
+            )
+        }
     }
 
     static func prewarmCubes() {
