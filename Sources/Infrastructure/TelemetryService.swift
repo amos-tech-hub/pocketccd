@@ -3,18 +3,14 @@ import Foundation
 import UIKit
 
 /// Privacy-first, zero-SDK anonymous funnel telemetry.
-/// Supports real-time PostHog Cloud HTTP `/capture/` (1M free events/mo, second-level
-/// Live Events, funnels & retention, zero third-party SDK, `$geoip_disable: true`)
-/// alongside TelemetryDeck during migration.
+/// Sends real-time events via PostHog Cloud HTTP `/capture/` (proxied through
+/// `ph.doublenine.work`, zero third-party SDK, `$geoip_disable: true`).
 /// Sends no IDFA, IDFV, IP-derived location, photos, or personal data.
 enum TelemetryService {
-    /// Paste your PostHog Project API Key (`phc_...`) from PostHog Cloud (US or EU)
-    /// to enable real-time second-level analytics with zero third-party SDK.
+    /// PostHog Project API Key (`phc_...`) for real-time second-level analytics.
     static let postHogAPIKey = "phc_kAqMgY6JbDeJetpLWFESeSyEnaz7bfsQ6qVYpDL2CKSU"
     static let postHogHost = "https://ph.doublenine.work"
 
-    static let appID = "E78E1172-70FE-4A04-B977-8158E6F95636"
-    private static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/")!
     private static let installIDKey = "pocketCCD.telemetry.anonInstallID"
     private static let firstSessionDateKey = "pocketCCD.telemetry.firstSessionDate"
     private static let sessionID = UUID().uuidString
@@ -86,73 +82,39 @@ enum TelemetryService {
         isTestMode = false
         #endif
 
-        // 1. Real-time PostHog Cloud HTTP capture (zero SDK, <1s live events)
-        if !postHogAPIKey.isEmpty, let postHogURL = URL(string: "\(postHogHost)/capture/") {
-            var props: [String: Any] = [
-                "$geoip_disable": true,
-                "$session_id": sessionID,
-                "$lib": "aurel-ios",
-                "$os": "iOS",
-                "$device_model": hardwareModel,
-                "$app_version": version,
-                "app_version": version,
-                "build_number": build,
-                "first_session_date": firstSessionDate,
-                "os_version": osVersion,
-                "device_model": hardwareModel,
-                "country_code": countryCode,
-                "locale": localeID,
-                "is_debug": isTestMode,
-            ]
-            for (key, value) in parameters {
-                props[key] = value
-            }
-            let phBody: [String: Any] = [
-                "api_key": postHogAPIKey,
-                "event": type,
-                "distinct_id": anonymousUserHash,
-                "properties": props,
-            ]
-            if let phData = try? JSONSerialization.data(withJSONObject: phBody) {
-                var phRequest = URLRequest(url: postHogURL)
-                phRequest.httpMethod = "POST"
-                phRequest.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-                phRequest.httpBody = phData
-                session.dataTask(with: phRequest) { _, _, _ in }.resume()
-            }
-        }
-
-        // 2. TelemetryDeck parallel fallback (can be removed after 7-day PostHog verification)
-        guard !appID.isEmpty else { return }
-        var payload: [String: String] = [
-            "appVersion": version,
-            "buildNumber": build,
-            "TelemetryDeck.AppInfo.version": version,
-            "TelemetryDeck.AppInfo.buildNumber": build,
-            "TelemetryDeck.AppInfo.versionAndBuildNumber": "\(version) \(build)",
-            "TelemetryDeck.Acquisition.firstSessionDate": firstSessionDate,
-            "systemVersion": osVersion,
+        // Real-time PostHog Cloud HTTP capture (zero SDK, <1s live events)
+        guard !postHogAPIKey.isEmpty, let postHogURL = URL(string: "\(postHogHost)/capture/") else { return }
+        var props: [String: Any] = [
+            "$geoip_disable": true,
+            "$session_id": sessionID,
+            "$lib": "aurel-ios",
+            "$os": "iOS",
+            "$device_model": hardwareModel,
+            "$app_version": version,
+            "app_version": version,
+            "build_number": build,
+            "first_session_date": firstSessionDate,
+            "os_version": osVersion,
+            "device_model": hardwareModel,
+            "country_code": countryCode,
             "locale": localeID,
+            "is_debug": isTestMode,
         ]
         for (key, value) in parameters {
-            payload[key] = value
+            props[key] = value
         }
-
-        let body: [[String: Any]] = [[
-            "appID": appID,
-            "clientUser": anonymousUserHash,
-            "sessionID": sessionID,
-            "type": type,
-            "isTestMode": isTestMode,
-            "payload": payload,
-        ]]
-
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: body) else { return }
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = jsonData
-
-        session.dataTask(with: request) { _, _, _ in }.resume()
+        let phBody: [String: Any] = [
+            "api_key": postHogAPIKey,
+            "event": type,
+            "distinct_id": anonymousUserHash,
+            "properties": props,
+        ]
+        if let phData = try? JSONSerialization.data(withJSONObject: phBody) {
+            var phRequest = URLRequest(url: postHogURL)
+            phRequest.httpMethod = "POST"
+            phRequest.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            phRequest.httpBody = phData
+            session.dataTask(with: phRequest) { _, _, _ in }.resume()
+        }
     }
 }
