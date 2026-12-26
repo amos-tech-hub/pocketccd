@@ -336,9 +336,21 @@ final class PurchaseStore {
         guard !isRestoring else { return }
         isRestoring = true
         var outcome = "failed"
+        var errorType: String?
         defer {
             isRestoring = false
-            TelemetryService.send("restoreResult", parameters: ["source": source.rawValue, "outcome": outcome])
+            var params = ["source": source.rawValue, "outcome": outcome]
+            if let errorType { params["errorType"] = errorType }
+            TelemetryService.send("restoreResult", parameters: params)
+        }
+        // Check already-synced StoreKit 2 entitlements first so users who already
+        // own Aurel Pro restore instantly with zero Apple ID password prompt or
+        // network failure risk.
+        await refreshEntitlements()
+        if isFullUnlocked {
+            outcome = "restored"
+            purchaseMessage = String(localized: "Your purchase was restored.")
+            return
         }
         do {
             try await AppStore.sync()
@@ -349,6 +361,17 @@ final class PurchaseStore {
                 ? String(localized: "Your purchase was restored.")
                 : String(localized: "No previous Aurel Pro purchase was found.")
         } catch {
+            if case StoreKitError.userCancelled = error {
+                outcome = "cancelled"
+                return
+            }
+            if case StoreKitError.networkError = error {
+                errorType = "network"
+            } else if error is StoreKitError {
+                errorType = "storekit"
+            } else {
+                errorType = "unknown"
+            }
             purchaseMessage = String(localized: "Couldn't restore purchases. Check your connection and try again.")
         }
     }
