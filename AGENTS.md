@@ -11,3 +11,9 @@ Before proposing, designing, or modifying **anything** — including **UI, featu
 - **Do NOT** automatically run the full regression test suite (all 149+ tests / full staged sample render matrix) after every edit.
 - Run the full test suite **only** when the user explicitly asks to run tests (e.g., "测试", "跑全量测试").
 - **Do NOT** run `xcodebuild archive`, `xcodebuild -exportArchive`, or upload builds to App Store Connect unless the user explicitly instructs you to archive/upload in that exact turn.
+
+## Regional Storefront Creatives (CN / US / JP)
+- **ALWAYS differentiate App Store screenshots, header/search creatives, and copy across CN (国区), US (美区), and JP (日区)** — NEVER reuse one-size-fits-all screenshots or let JP fall back to English (US) assets.
+  - **CN (国区 `zh-Hans`)**: Xiaohongshu-ready aesthetic — highlight **温度 · 光影 · 呼吸感**, `#Aurel直出` / `G200` / `X2D` / `T3`, natural skin tones (zero over-sharpening), Live Photos & 22 classic film bodies, clean editorial Chinese headlines.
+  - **US (美区 `en-US`)**: Magazine-editorial analog craft — highlight **35mm Film & Medium Format**, **Zero iPhone Over-Sharpening**, `5219` / `X2D` / `M11` / `G200`, **One-Time $9.99 Lifetime (No Subscription)**, RAW & 24fps Cine.
+  - **JP (日区 `ja`)**: Japanese film-culture native — highlight **35mmフィルム・中判の空気感**, **買い切り・サブスクなし（¥1,500）**, `T3` / `GR3` / `X100` / `G200` / `X2D`, native Japanese typography & UI captures (never claim `無音カメラ` due to Japan iPhone hardware shutter sound).

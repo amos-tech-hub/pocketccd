@@ -69,29 +69,37 @@ private struct WidgetBodySlot: Identifiable {
     let code: String
     let assetName: String
     let titleZh: String
+    let titleJa: String
     let titleEn: String
     let accent: Color
+
+    var localizedTitle: String {
+        let lang = Locale.preferredLanguages.first ?? "en"
+        if lang.hasPrefix("zh") { return titleZh }
+        if lang.hasPrefix("ja") { return titleJa }
+        return titleEn
+    }
 }
 
 private let featuredDeckBodies: [WidgetBodySlot] = [
     WidgetBodySlot(
         id: "G200", code: "G200", assetName: "CameraBodyK3",
-        titleZh: "黄金 200", titleEn: "Gold 200",
+        titleZh: "黄金 200", titleJa: "ゴールド 200", titleEn: "Gold 200",
         accent: Color(red: 0.94, green: 0.68, blue: 0.24)
     ),
     WidgetBodySlot(
         id: "X100", code: "X100", assetName: "CameraBodyF1",
-        titleZh: "经典负片", titleEn: "Classic Neg",
+        titleZh: "经典负片", titleJa: "クラシックネガ", titleEn: "Classic Neg",
         accent: Color(red: 0.34, green: 0.74, blue: 0.64)
     ),
     WidgetBodySlot(
         id: "GR3", code: "GR3", assetName: "CameraBodyR1",
-        titleZh: "街头负片", titleEn: "GR3 Street",
+        titleZh: "街头负片", titleJa: "GR3 ストリート", titleEn: "GR3 Street",
         accent: Color(red: 0.74, green: 0.76, blue: 0.78)
     ),
     WidgetBodySlot(
         id: "A70", code: "A70", assetName: "CameraBodyA7",
-        titleZh: "暖调日常", titleEn: "A70 Warm",
+        titleZh: "暖调日常", titleJa: "A70 ウォーム", titleEn: "A70 Warm",
         accent: Color(red: 0.90, green: 0.42, blue: 0.24)
     ),
 ]
@@ -105,13 +113,21 @@ struct AurelCameraDeckWidget: Widget {
         StaticConfiguration(kind: kind, provider: AurelStaticProvider()) { _ in
             AurelCameraDeckView()
         }
-        .configurationDisplayName(isZh ? "Aurel 机身快门台" : "Aurel Camera Deck")
-        .description(isZh ? "在桌面摆放经典胶片机身，点击直接开拍。" : "Keep iconic 35mm film cameras on your Home Screen for one-tap shooting.")
+        .configurationDisplayName(isZh ? "Aurel 机身快门台" : (isJa ? "Aurel カメラデッキ" : "Aurel Camera Deck"))
+        .description(isZh
+            ? "在桌面摆放经典胶片机身，点击直接开拍。"
+            : (isJa
+                ? "ホーム画面にクラシックフィルム機を並べて、ワンタップで撮影。"
+                : "Keep iconic 35mm film cameras on your Home Screen for one-tap shooting."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 
     private var isZh: Bool {
         Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    }
+
+    private var isJa: Bool {
+        Locale.preferredLanguages.first?.hasPrefix("ja") == true
     }
 }
 
@@ -120,6 +136,10 @@ private struct AurelCameraDeckView: View {
 
     private var isZh: Bool {
         Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    }
+
+    private var isJa: Bool {
+        Locale.preferredLanguages.first?.hasPrefix("ja") == true
     }
 
     var body: some View {
@@ -185,11 +205,11 @@ private struct AurelCameraDeckView: View {
             Spacer(minLength: 4)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(isZh ? hero.titleZh : hero.titleEn)
+                Text(hero.localizedTitle)
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(AurelWidgetPalette.ink)
                     .lineLimit(1)
-                Text(isZh ? "点击直接开拍 · 35MM" : "TAP TO SHOOT · 35MM")
+                Text(isZh ? "点击直接开拍 · 35MM" : (isJa ? "タップして撮影 · 35MM" : "TAP TO SHOOT · 35MM"))
                     .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                     .tracking(0.6)
                     .foregroundStyle(AurelWidgetPalette.muted)
@@ -212,7 +232,7 @@ private struct AurelCameraDeckView: View {
                     .tracking(1.6)
                     .foregroundStyle(AurelWidgetPalette.accent)
                 Spacer()
-                Text(isZh ? "点机身即拍" : "TAP TO SHOOT")
+                Text(isZh ? "点机身即拍" : (isJa ? "タップで即撮影" : "TAP TO SHOOT"))
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
                     .tracking(0.8)
                     .foregroundStyle(AurelWidgetPalette.muted)
@@ -249,7 +269,7 @@ private struct AurelCameraDeckView: View {
                                     .shadow(color: .black.opacity(0.5), radius: 5, y: 2)
                             }
 
-                            Text(isZh ? slot.titleZh : slot.titleEn)
+                            Text(slot.localizedTitle)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(AurelWidgetPalette.ink.opacity(0.92))
                                 .lineLimit(1)
