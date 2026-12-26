@@ -925,7 +925,7 @@ final class CameraController: NSObject {
     }
 
     func switchLens(to lens: CameraLens) async {
-        guard cameraPosition == .back, availableLenses.contains(lens), lens != selectedLens else { return }
+        guard cameraPosition == .back, availableLenses.contains(lens) else { return }
 
         // Use dedicated physical telephoto if present; otherwise use the main
         // wide sensor with optical-quality 2× / 3× sensor crop zoom.
@@ -939,6 +939,14 @@ final class CameraController: NSObject {
         let targetZoom: CGFloat = (lens == .telephoto && dedicatedDevice != nil) ? 1 : lens.fallbackZoomFactor
 
         guard let targetDevice else { return }
+
+        // Same lens tapped after pinching (e.g. at 1.5× tapping 1×): reset to nominal zoom.
+        if lens == selectedLens && activeInput?.device.uniqueID == targetDevice.uniqueID {
+            if abs(zoomFactor - targetZoom) > 0.01 {
+                applyZoomFactor(targetZoom)
+            }
+            return
+        }
 
         // Fast path: already on the target physical sensor (e.g. 1× ↔ 2× ↔ 3× on dual-cam iPhones)
         if activeInput?.device.uniqueID == targetDevice.uniqueID {
