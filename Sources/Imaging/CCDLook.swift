@@ -1285,8 +1285,8 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .fujiReala: 0.06
         case .street: 0.0
         case .leica: -0.02
-        case .seagull: 0.05
-        case .pocket4: 0.08
+        case .seagull: 0.0
+        case .pocket4: 0.0
         case .mono: -0.04
         }
     }

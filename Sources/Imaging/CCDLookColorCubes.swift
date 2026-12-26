@@ -327,8 +327,8 @@ extension CCDLook {
         case .chrome: 0.55
         case .negative: 0.50
         case .amber, .party, .medium, .glow: 0.45
-        case .compact, .portrait, .kodak645: 0.35
-        case .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .nostalgic, .kodakGold: 0.20
+        case .compact, .portrait, .kodak645, .kodakGold: 0.35
+        case .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .nostalgic: 0.20
         case .instant: 0.20
         case .leica, .seagull: 0.15
         case .pocket4: 0.30
@@ -441,77 +441,23 @@ extension CCDLook {
     /// to avoid first-frame hiccups without eagerly inflating all 18 bodies into RAM.
     /// Shared shoulder configuration used by both `prewarmCubes()` and
     /// `processed()` so prewarming always hits the exact runtime cache entry.
-    /// Five explicit filmic finishing archetypes for `.plut` bodies so each camera
-    /// expresses its own tonal curve (contrast, midtone lift, shadow toe density,
-    /// dye richness) WITHOUT smearing a second global split-tone over the `.plut`!
     var finishingShoulderConfig: (aesthetic: FilmAestheticProfile, shadowToeFloor: Float) {
         let a = filmAesthetic
         guard bundledLUT != nil else { return (a, shadowToeFloor) }
-        switch self {
-        case .medium, .leica, .kodak645, .fujiReala, .street:
-            // Medium-format / rangefinder / documentary: crisp editorial contrast,
-            // clean deep ink blacks, strong subtractive dye density, zero color smear.
-            return (
-                FilmAestheticProfile(
-                    shadowR: 0, shadowG: 0, shadowB: 0,
-                    highlightR: 0, highlightG: 0, highlightB: 0,
-                    filmContrast: 0.07,
-                    midtoneLift: 0.0,
-                    hueSignature: a.hueSignature * 0.70
-                ),
-                0.002
-            )
-        case .cinema, .filmLook, .night, .chrome:
-            // Cinema & night density: sculpted contrast, deep shadows, rich dye separation.
-            return (
-                FilmAestheticProfile(
-                    shadowR: 0, shadowG: 0, shadowB: 0,
-                    highlightR: 0, highlightG: 0, highlightB: 0,
-                    filmContrast: 0.08,
-                    midtoneLift: -0.008,
-                    hueSignature: a.hueSignature * 0.65
-                ),
-                0.010
-            )
-        case .negative, .fujiNeg, .portrait, .glow, .instant:
-            // Airy Japanese 35mm / portrait / instant: silky matte shadow toe,
-            // gentle pastel midtone lift, soft highlight transition.
-            return (
-                FilmAestheticProfile(
-                    shadowR: 0, shadowG: 0, shadowB: 0,
-                    highlightR: 0, highlightG: 0, highlightB: 0,
-                    filmContrast: -0.02,
-                    midtoneLift: 0.016,
-                    hueSignature: a.hueSignature * 0.35
-                ),
-                0.018
-            )
-        case .mono:
-            // Silver-halide monochrome: classic darkroom punch & velvety paper toe.
-            return (
-                FilmAestheticProfile(
-                    shadowR: 0, shadowG: 0, shadowB: 0,
-                    highlightR: 0, highlightG: 0, highlightB: 0,
-                    filmContrast: 0.10,
-                    midtoneLift: -0.005,
-                    hueSignature: 0.0
-                ),
-                0.008
-            )
-        default:
-            // Daylight warm film & nostalgic CCD (G200, GFX, A70, G12, IX8):
-            // balanced organic contrast, warm matte toe, clean dye density.
-            return (
-                FilmAestheticProfile(
-                    shadowR: 0, shadowG: 0, shadowB: 0,
-                    highlightR: 0, highlightG: 0, highlightB: 0,
-                    filmContrast: 0.04,
-                    midtoneLift: 0.010,
-                    hueSignature: a.hueSignature * 0.48
-                ),
-                0.012
-            )
-        }
+        return (
+            FilmAestheticProfile(
+                shadowR: a.shadowR,
+                shadowG: a.shadowG,
+                shadowB: a.shadowB,
+                highlightR: a.highlightR * 0.65,
+                highlightG: a.highlightG * 0.65,
+                highlightB: a.highlightB * 0.65,
+                filmContrast: 0.0,
+                midtoneLift: 0.0,
+                hueSignature: a.hueSignature * 0.65
+            ),
+            0.0
+        )
     }
 
     static func prewarmCubes() {
@@ -679,11 +625,11 @@ extension CCDLook {
             // German rangefinder: deep authoritative blacks, sculpted luminous midtones, crisp highlight roll-off.
             knots = [(0.0, 0.008), (0.28, 0.165), (0.54, 0.555), (0.80, 0.875), (1.0, 0.992)]
         case .seagull:
-            // Classic 6x6 twin-lens reflex: vintage matte shadows without lifting pure night skies into purple-gray haze.
-            knots = [(0.0, 0.042), (0.28, 0.248), (0.54, 0.578), (0.80, 0.845), (1.0, 0.948)]
+            // Classic 6x6 twin-lens reflex: crisp grounded blacks, creamy midtones, gentle alabaster highlight rolloff.
+            knots = [(0.0, 0.004), (0.28, 0.228), (0.54, 0.538), (0.80, 0.822), (1.0, 0.968)]
         case .pocket4:
-            // 1-inch pocket gimbal cinema: bright open shadows, glowing porcelain-clean midtones, controlled HDR highlights.
-            knots = [(0.0, 0.024), (0.28, 0.282), (0.54, 0.602), (0.80, 0.885), (1.0, 0.988)]
+            // 1-inch pocket gimbal cinema: crisp modern contrast, clean balanced midtones, controlled HDR highlights.
+            knots = [(0.0, 0.002), (0.28, 0.242), (0.54, 0.545), (0.80, 0.838), (1.0, 0.985)]
         case .compact, .portrait, .street, .fujiNeg, .fujiReala, .filmLook, .cinema, .instant, .kodak645, .nostalgic, .kodakGold:
             // Bundled 3D LUT bodies handle their tone curve inside `bundledLUTCube(for:)`.
             knots = [(0.0, 0.0), (0.28, 0.28), (0.54, 0.54), (0.80, 0.80), (1.0, 1.0)]
@@ -882,24 +828,24 @@ extension CCDLook {
                         sb = sb + (y1 - sb) * shadowCalm
 
                     case .seagull:
-                        // Classic 6x6 twin-lens vintage color: calm ALL deep shadows (including y0 < 0.08)
-                        // so high-ISO night skies and dark fabrics never explode into purple-blue blotches.
+                        // Classic 6x6 twin-lens vintage color: grounded neutral shadows + subtle creamy warmth
+                        // without turning skies teal-green or sunlit skin jaundiced yellow.
                         let deepCalm = (1.0 - smoothstep(0.05, 0.35, y1)) * 0.80
                         sr = sr + (y1 - sr) * deepCalm
                         sg = sg + (y1 - sg) * deepCalm
                         sb = sb + (y1 - sb) * deepCalm
-                        sr += highW * 0.066 + midW * colorGate * 0.032 + shadowW * 0.004
-                        sg += highW * 0.042 + midW * colorGate * 0.018 + shadowW * 0.005
-                        sb -= highW * 0.086 + midW * colorGate * 0.040 + shadowW * 0.008
-                        sg += skyGate * 0.044
-                        sb -= skyGate * 0.036
+                        sr += highW * 0.020 + midW * colorGate * 0.010 + shadowW * 0.002
+                        sg += highW * 0.010 + midW * colorGate * 0.004 + shadowW * 0.001
+                        sb -= highW * 0.018 + midW * colorGate * 0.010 + shadowW * 0.002
+                        sg += skyGate * 0.006
+                        sb -= skyGate * 0.006
 
                     case .pocket4:
-                        // 1-inch pocket gimbal cinema: luminous porcelain-peach skin, crisp cyan-azure sky, clean fresh foliage.
-                        let cleanSkin = (midW + highW * 0.70) * warmGate
-                        sr += cleanSkin * 0.048 + highW * 0.014
-                        sg += cleanSkin * 0.032 + skyGate * 0.038 + foliageGate * 0.034
-                        sb += cleanSkin * 0.022 + skyGate * 0.065 - foliageGate * 0.014
+                        // 1-inch pocket gimbal cinema: natural luminous skin, crisp true-blue sky, clean fresh foliage.
+                        let cleanSkin = (midW + highW * 0.45) * warmGate
+                        sr += cleanSkin * 0.016
+                        sg += cleanSkin * 0.010 + skyGate * 0.018 + foliageGate * 0.018
+                        sb += cleanSkin * 0.006 + skyGate * 0.022 - foliageGate * 0.008
                         let cleanShadow = shadowW * 0.16
                         sr = sr + (y1 - sr) * cleanShadow
                         sg = sg + (y1 - sg) * cleanShadow
@@ -1287,12 +1233,12 @@ extension CCDLook {
             // Pocket 4: crisp, airy modern vlog & effortless everyday clarity (iPhone 5s / gimbal clean)
             FilmAestheticProfile(shadowR: -0.004, shadowG: 0.002, shadowB: 0.008,
                                  highlightR: 0.006, highlightG: 0.003, highlightB: -0.002,
-                                 filmContrast: 0.07, midtoneLift: 0.024, hueSignature: 0.55)
+                                 filmContrast: 0.07, midtoneLift: 0.004, hueSignature: 0.55)
         case .seagull:
-            // 4A Twin (6x6 TLR): creamy matte warm vintage shadows + soft alabaster highlights
-            FilmAestheticProfile(shadowR: 0.006, shadowG: 0.004, shadowB: -0.006,
-                                 highlightR: 0.016, highlightG: 0.010, highlightB: -0.010,
-                                 filmContrast: 0.07, midtoneLift: 0.018, hueSignature: 0.85)
+            // 4A Twin (6x6 TLR): grounded warm vintage shadows + soft alabaster highlights
+            FilmAestheticProfile(shadowR: 0.004, shadowG: 0.002, shadowB: -0.004,
+                                 highlightR: 0.012, highlightG: 0.006, highlightB: -0.008,
+                                 filmContrast: 0.09, midtoneLift: 0.002, hueSignature: 0.85)
 
         // --- 6 CLASSIC CCD BODIES ---
         case .amber:
