@@ -164,6 +164,7 @@ final class RollStore {
     /// consumes it once (see `clearIndexHealth()`).
     private(set) var indexHealth = RollIndexHealth()
     private let directory: URL
+    private let negativesDirectory: URL
     private let manifestURL: URL
     private let archivesURL: URL
     private var colorAnchors: [String: CaptureColorAnchor] = [:]
@@ -173,6 +174,7 @@ final class RollStore {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
         directory = overrideRoot ?? base.appendingPathComponent("PocketRoll", isDirectory: true)
+        negativesDirectory = directory.appendingPathComponent("negatives", isDirectory: true)
         manifestURL = directory.appendingPathComponent("manifest.json")
         archivesURL = directory.appendingPathComponent("archives.json")
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -217,6 +219,7 @@ final class RollStore {
             try? fm.removeItem(at: directory.appendingPathComponent(entry.fileName))
             try? fm.removeItem(at: thumbnailURL(for: entry))
         }
+        try? fm.removeItem(at: negativesDirectory)
         entries = []
         archives = []
         currentTitle = ""
@@ -241,7 +244,8 @@ final class RollStore {
         qualityScore: Double,
         metadata: PhotoFrameMetadata? = nil,
         liveVideoURL: URL? = nil,
-        livePhotoStillTime: TimeInterval? = nil
+        livePhotoStillTime: TimeInterval? = nil,
+        originalImage: UIImage? = nil
     ) async -> UUID? {
         guard !isFull else { return nil }
         // Writing a 3–6 MB JPEG into a nearly full volume fails after the
@@ -254,14 +258,22 @@ final class RollStore {
         let id = UUID()
         let fileName = "\(id.uuidString).jpg"
         let destination = directory.appendingPathComponent(fileName)
+        let negativeDir = negativesDirectory
+        let negativeDestination = negativeDir.appendingPathComponent("\(id.uuidString).heic")
         let liveFileName: String? = liveVideoURL != nil ? "\(id.uuidString).mov" : nil
         let liveDestination: URL? = liveFileName.map { directory.appendingPathComponent($0) }
-        let (written, copiedLive) = await Task.detached(priority: .utility) { [image, metadata, liveVideoURL, liveDestination] in
+        let (written, copiedLive) = await Task.detached(priority: .utility) { [image, metadata, liveVideoURL, liveDestination, originalImage] in
             guard let data = ImagingColorPipeline.encodeJPEG(image, quality: 0.94, metadata: metadata) else { return (false, false) }
             do {
                 try data.write(to: destination, options: .atomic)
             } catch {
                 return (false, false)
+            }
+            // Store a compact (~1.3 MB) P3 HEIC clean negative for active-roll lossless re-development.
+            if let originalImage,
+               let negData = ImagingColorPipeline.encodeHEIC(originalImage, quality: 0.85) {
+                try? FileManager.default.createDirectory(at: negativeDir, withIntermediateDirectories: true)
+                try? negData.write(to: negativeDestination, options: .atomic)
             }
             var liveOK = false
             if let src = liveVideoURL, let dst = liveDestination {
@@ -281,6 +293,7 @@ final class RollStore {
         // the roll meanwhile, remove this unindexed file instead of overflowing.
         guard !isFull else {
             try? FileManager.default.removeItem(at: destination)
+            try? FileManager.default.removeItem(at: negativeDestination)
             if let liveDestination { try? FileManager.default.removeItem(at: liveDestination) }
             return nil
         }
@@ -310,7 +323,8 @@ final class RollStore {
             let videoForFrame = index == 0 ? liveVideoURL : nil
             if let id = await add(frame.image, camera: camera, mode: mode, createdAt: createdAt,
                                   qualityScore: frame.qualityScore, metadata: frame.metadata,
-                                  liveVideoURL: videoForFrame, livePhotoStillTime: livePhotoStillTime) {
+                                  liveVideoURL: videoForFrame, livePhotoStillTime: livePhotoStillTime,
+                                  originalImage: frame.originalImage) {
                 ids[frame.id] = id
             } else if failure == nil {
                 failure = blockedByStorage ? .storage : (isFull ? .full : .write)
@@ -318,6 +332,20 @@ final class RollStore {
         }
         if failure == nil && indexHealth.writeFailed { failure = .index }
         return RollWriteReceipt(requestedCount: frames.count, entryIDs: ids, failure: failure)
+    }
+
+    func cleanNegativeURL(for entry: RollEntry) -> URL {
+        negativesDirectory.appendingPathComponent("\(entry.id.uuidString).heic")
+    }
+
+    func hasCleanNegative(for entry: RollEntry) -> Bool {
+        FileManager.default.fileExists(atPath: cleanNegativeURL(for: entry).path)
+    }
+
+    func cleanNegative(for entry: RollEntry) -> UIImage? {
+        let url = cleanNegativeURL(for: entry)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return UIImage(contentsOfFile: url.path)
     }
 
     func liveVideoURL(for entry: RollEntry) -> URL? {
@@ -386,6 +414,8 @@ final class RollStore {
             persist()
             return
         }
+        // Sealing a roll cleans up temporary active-roll negatives so storage stays bounded (~30 MB max).
+        try? FileManager.default.removeItem(at: negativesDirectory)
     }
 
     func updateCurrentMetadata(title: String, note: String) {
@@ -468,6 +498,7 @@ final class RollStore {
             return false
         }
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(removed.fileName))
+        try? FileManager.default.removeItem(at: cleanNegativeURL(for: removed))
         if let live = removed.liveVideoFileName {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
         }
@@ -517,6 +548,7 @@ final class RollStore {
         }
         for entry in removed {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry.fileName))
+            try? FileManager.default.removeItem(at: cleanNegativeURL(for: entry))
             if let live = entry.liveVideoFileName {
                 try? FileManager.default.removeItem(at: directory.appendingPathComponent(live))
             }

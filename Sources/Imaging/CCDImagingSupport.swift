@@ -82,6 +82,25 @@ enum ImagingColorPipeline {
         }
         return out as Data
     }
+
+    /// Encodes a compact Display P3 HEIC (~1.3 MB at 12 MP) for temporary active-roll
+    /// clean negatives so Roll re-development never double-filters an already-graded JPEG.
+    static func encodeHEIC(_ image: UIImage, quality: CGFloat = 0.85) -> Data? {
+        let upright = image.withOrientationBakedIn()
+        guard let cg = upright.cgImage else { return nil }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.heic.identifier as CFString, 1, nil) else {
+            return encodeJPEG(upright, quality: 0.90)
+        }
+        let options: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: quality
+        ]
+        CGImageDestinationAddImage(dest, cg, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            return encodeJPEG(upright, quality: 0.90)
+        }
+        return out as Data
+    }
 }
 
 /// One 12 MP grade at a time.

@@ -124,7 +124,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             let audioSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVNumberOfChannelsKey: 1,
-                AVSampleRateKey: 44_100,
+                AVSampleRateKey: 48_000,
                 AVEncoderBitRateKey: 128_000,
             ]
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)

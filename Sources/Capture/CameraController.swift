@@ -1312,7 +1312,7 @@ final class CameraController: NSObject {
         return nil
     }
 
-    private nonisolated static func photoProperties(
+    nonisolated static func photoProperties(
         image: UIImage,
         cgImage: CGImage,
         capturedAt: Date,
@@ -1332,7 +1332,10 @@ final class CameraController: NSObject {
         exifProperties[kCGImagePropertyExifDateTimeDigitized as String] = timestamp
         exifProperties[kCGImagePropertyExifPixelXDimension as String] = cgImage.width
         exifProperties[kCGImagePropertyExifPixelYDimension as String] = cgImage.height
-        exifProperties[kCGImagePropertyExifColorSpace as String] = 1
+        // EXIF ColorSpace = 1 means strictly sRGB; wide-gamut Display P3 images must declare
+        // 65535 (Uncalibrated) so viewers honour the embedded Display P3 ICC profile.
+        let isWideGamut = cgImage.colorSpace?.name == CGColorSpace.displayP3
+        exifProperties[kCGImagePropertyExifColorSpace as String] = isWideGamut ? 65535 : 1
         if let caption {
             exifProperties[kCGImagePropertyExifUserComment as String] = caption
         }
@@ -1432,6 +1435,7 @@ final class CameraController: NSObject {
         image: UIImage,
         videoURL: URL,
         capturedAt: Date = .now,
+        metadata: PhotoFrameMetadata? = nil,
         look: CCDLook? = nil,
         recipeName: String? = nil,
         stillImageTime: TimeInterval = 0.45
@@ -1440,6 +1444,7 @@ final class CameraController: NSObject {
             image: image,
             videoURL: videoURL,
             capturedAt: capturedAt,
+            metadata: metadata,
             look: look,
             recipeName: recipeName,
             stillImageTime: stillImageTime
@@ -1450,6 +1455,7 @@ final class CameraController: NSObject {
         image: UIImage,
         videoURL: URL,
         capturedAt: Date = .now,
+        metadata: PhotoFrameMetadata? = nil,
         look: CCDLook? = nil,
         recipeName: String? = nil,
         stillImageTime: TimeInterval = 0.45
@@ -1473,6 +1479,8 @@ final class CameraController: NSObject {
             let resources = try await LivePhotoResourceBuilder.make(
                 image: image,
                 videoURL: videoURL,
+                capturedAt: capturedAt,
+                metadata: metadata,
                 stillImageTime: stillImageTime,
                 caption: caption
             )
@@ -2194,6 +2202,8 @@ enum LivePhotoResourceBuilder {
     static func make(
         image: UIImage,
         videoURL: URL,
+        capturedAt: Date = .now,
+        metadata: PhotoFrameMetadata? = nil,
         stillImageTime: TimeInterval = 0.45,
         caption: String? = nil
     ) async throws -> Resources {
@@ -2201,31 +2211,35 @@ enum LivePhotoResourceBuilder {
         let directory = FileManager.default.temporaryDirectory
         let photoURL = directory.appendingPathComponent("PocketMoment-\(identifier).jpg")
         let pairedURL = directory.appendingPathComponent("PocketMoment-Live-\(identifier).mov")
-        try writeJPEG(image, identifier: identifier, caption: caption, to: photoURL)
+        try writeJPEG(image, identifier: identifier, capturedAt: capturedAt, metadata: metadata, caption: caption, to: photoURL)
         try await writePairedVideo(sourceURL: videoURL, identifier: identifier, stillImageTime: stillImageTime, to: pairedURL)
         return Resources(photoURL: photoURL, videoURL: pairedURL)
     }
 
-    private static func writeJPEG(_ image: UIImage, identifier: String, caption: String?, to url: URL) throws {
+    private static func writeJPEG(
+        _ image: UIImage,
+        identifier: String,
+        capturedAt: Date,
+        metadata: PhotoFrameMetadata?,
+        caption: String?,
+        to url: URL
+    ) throws {
         guard let cgImage = image.cgImage,
               let destination = CGImageDestinationCreateWithURL(
                 url as CFURL, UTType.jpeg.identifier as CFString, 1, nil
               ) else { throw CameraIssue.captureFailed }
-        var properties: [CFString: Any] = [
-            kCGImagePropertyMakerAppleDictionary: ["17": identifier],
-            kCGImageDestinationLossyCompressionQuality: 0.94
-        ]
-        if let caption {
-            properties[kCGImagePropertyIPTCDictionary] = [
-                kCGImagePropertyIPTCCaptionAbstract: caption
-            ]
-            properties[kCGImagePropertyTIFFDictionary] = [
-                kCGImagePropertyTIFFImageDescription: caption
-            ]
-            properties[kCGImagePropertyExifDictionary] = [
-                kCGImagePropertyExifUserComment: caption
-            ]
-        }
+        var properties = CameraController.photoProperties(
+            image: image,
+            cgImage: cgImage,
+            capturedAt: capturedAt,
+            location: nil,
+            exifData: metadata?.exif,
+            tiffData: metadata?.tiff,
+            sourceGpsData: metadata?.gps,
+            caption: caption
+        )
+        properties[kCGImagePropertyMakerAppleDictionary] = ["17": identifier]
+        properties[kCGImageDestinationLossyCompressionQuality] = 0.94
         CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw CameraIssue.captureFailed }
     }

@@ -329,20 +329,23 @@ struct RollPhotoPreview: View {
                                 .overlay { Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6) }
                         }
                     }
-                    Button {
-                        showLookPicker = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "camera.filters")
-                                .font(.system(size: 12.5, weight: .semibold))
-                            Text("RE-DEVELOP")
-                                .pocketFont(11, weight: .semibold)
+                    if store.hasCleanNegative(for: entry) {
+                        Button {
+                            showLookPicker = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "camera.filters")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                Text("RE-DEVELOP")
+                                    .pocketFont(11, weight: .semibold)
+                            }
+                            .foregroundStyle(CameraTheme.accent)
+                            .padding(.horizontal, 12)
+                            .frame(height: 36)
+                            .background(CameraTheme.accent.opacity(0.15), in: Capsule())
+                            .overlay { Capsule().stroke(CameraTheme.accent.opacity(0.45), lineWidth: 0.75) }
                         }
-                        .foregroundStyle(CameraTheme.accent)
-                        .padding(.horizontal, 12)
-                        .frame(height: 36)
-                        .background(CameraTheme.accent.opacity(0.15), in: Capsule())
-                        .overlay { Capsule().stroke(CameraTheme.accent.opacity(0.45), lineWidth: 0.75) }
+                        .disabled(isRedeveloping)
                     }
                 }
                 .buttonStyle(.plain)
@@ -500,11 +503,22 @@ struct RollPhotoPreview: View {
     }
 
     private func redevelop(_ entry: RollEntry, with look: CCDLook) {
-        guard !isRedeveloping, let base = fullImage(for: entry) else { return }
+        // Always re-develop from the clean ungraded active-roll negative so we never
+        // double-filter an already-graded JPEG, and preserve original aspect ratio + Display P3.
+        guard !isRedeveloping, let base = store.cleanNegative(for: entry) else { return }
+        let ratio = Self.inferredAspectRatio(from: fullImage(for: entry)?.size ?? base.size)
+        let conditions = entry.metadata?.imagingConditions ?? .init()
         isRedeveloping = true
         let entryID = entry.id
         Task.detached(priority: .userInitiated) {
-            let rendered = look.render(base, dateStamp: false, sensor: .generic) ?? base
+            let rendered = look.render(
+                base,
+                dateStamp: false,
+                aspectRatio: ratio,
+                sensor: .current(),
+                conditions: conditions,
+                wideGamut: true
+            ) ?? base
             await MainActor.run {
                 withAnimation(.easeOut(duration: 0.18)) {
                     redevelopedByID[entryID] = (look, rendered)
@@ -514,6 +528,18 @@ struct RollPhotoPreview: View {
                 showNote(String(localized: "Re-developed · \(look.badgeCode)"))
             }
         }
+    }
+
+    private static func inferredAspectRatio(from size: CGSize) -> CaptureAspectRatio {
+        guard size.width > 0, size.height > 0 else { return .fourThree }
+        let normalized = max(size.width, size.height) / min(size.width, size.height)
+        let candidates: [(CaptureAspectRatio, CGFloat)] = [
+            (.square, 1.0),
+            (.fourFive, 1.25),
+            (.fourThree, 4.0 / 3.0),
+            (.sixteenNine, 16.0 / 9.0),
+        ]
+        return candidates.min { abs($0.1 - normalized) < abs($1.1 - normalized) }?.0 ?? .fourThree
     }
 
     private func share(_ entry: RollEntry) {
@@ -535,6 +561,7 @@ struct RollPhotoPreview: View {
                     image: image,
                     videoURL: liveURL,
                     capturedAt: entry.createdAt,
+                    metadata: entry.metadata,
                     look: activeLook,
                     stillImageTime: entry.livePhotoStillTime ?? 0.45
                 )

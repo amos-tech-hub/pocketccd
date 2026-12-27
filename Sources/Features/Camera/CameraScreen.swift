@@ -1892,6 +1892,7 @@ struct CameraScreen: View {
                         image: result.suggestedFrame.image,
                         videoURL: liveURL,
                         capturedAt: result.createdAt,
+                        metadata: result.suggestedFrame.metadata,
                         look: result.camera,
                         recipeName: result.recipeName,
                         stillImageTime: result.livePhotoStillTime
@@ -1982,6 +1983,7 @@ struct CameraScreen: View {
                         image: image,
                         videoURL: video,
                         capturedAt: captureResult.createdAt,
+                        metadata: captureResult.suggestedFrame.metadata,
                         look: captureResult.camera,
                         recipeName: captureResult.recipeName,
                         stillImageTime: captureResult.livePhotoStillTime
