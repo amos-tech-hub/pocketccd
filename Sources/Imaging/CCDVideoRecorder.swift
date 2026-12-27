@@ -24,7 +24,9 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private var audioSuppressedUntil: CFAbsoluteTime = 0
     private var startTime: CMTime = .invalid
     private var lastAppendedTime: CMTime = .invalid
+    private var nextExpectedFrameTime: CMTime = .invalid
     private var targetFrameRate: Int = 30
+    private var hardwareFrameRateLocked = false
     private var appliesCinema35mm = false
     private var targetSize: CGSize = CGSize(width: 1080, height: 1440)
     private var dateStampEnabled = false
@@ -49,7 +51,8 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         quality: CCDVideoQuality,
         aspectRatio: CaptureAspectRatio,
         dateStamp: Bool,
-        hasAudio: Bool
+        hasAudio: Bool,
+        hardwareFrameRateLocked: Bool = false
     ) throws -> URL {
         let width: Int
         let height: Int
@@ -140,7 +143,9 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             self.sessionStarted = false
             self.startTime = .invalid
             self.lastAppendedTime = .invalid
+            self.nextExpectedFrameTime = .invalid
             self.targetFrameRate = fps
+            self.hardwareFrameRateLocked = hardwareFrameRateLocked
             self.appliesCinema35mm = quality.appliesCinema35mm
             self.targetSize = size
             self.dateStampEnabled = dateStamp
@@ -154,13 +159,16 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     }
 
     func appendVideoFrame(_ image: CIImage, timestamp: CMTime) {
-        // Backpressure + 24fps cinema cadence guard: drop incoming frames if GPU is busy
-        // or if the inter-frame delta is shorter than 24fps film cadence.
+        // Backpressure + 24fps fallback cadence guard:
+        // When hardware 24fps is locked on the AVCaptureDevice, every frame arrives at
+        // true 41.67 ms cadence and is kept. Only if hardware lock was unavailable do we
+        // pace via a cumulative target clock (dropping ~1 in 5 of 30fps frames instead of
+        // every other frame, which previously caused 15fps stutter).
         let claimed = lock.withLock { () -> Bool in
             guard isRecordingFlag, !isRenderingFrame else { return false }
-            if targetFrameRate == 24, lastAppendedTime.isValid {
-                let delta = CMTimeGetSeconds(CMTimeSubtract(timestamp, lastAppendedTime))
-                if delta < (1.0 / 24.5) { return false }
+            if targetFrameRate == 24, !hardwareFrameRateLocked, nextExpectedFrameTime.isValid {
+                let lead = CMTimeGetSeconds(CMTimeSubtract(timestamp, nextExpectedFrameTime))
+                if lead < -0.015 { return false }
             }
             isRenderingFrame = true
             return true
@@ -183,6 +191,18 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                     writer.startSession(atSourceTime: timestamp)
                 }
                 self.lastAppendedTime = timestamp
+                if self.targetFrameRate == 24, !self.hardwareFrameRateLocked {
+                    let step = CMTime(value: 1, timescale: 24)
+                    if !self.nextExpectedFrameTime.isValid {
+                        self.nextExpectedFrameTime = CMTimeAdd(timestamp, step)
+                    } else {
+                        let advanced = CMTimeAdd(self.nextExpectedFrameTime, step)
+                        // Re-sync if a GPU hiccup delayed us by more than one frame.
+                        self.nextExpectedFrameTime = CMTimeCompare(advanced, timestamp) < 0
+                            ? CMTimeAdd(timestamp, step)
+                            : advanced
+                    }
+                }
                 return true
             }
             guard started, let pool = adaptor.pixelBufferPool else { return }
@@ -262,6 +282,8 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             sessionStarted = false
             isRenderingFrame = false
             lastAppendedTime = .invalid
+            nextExpectedFrameTime = .invalid
+            hardwareFrameRateLocked = false
             cinemaMatteImage = nil
             return res
         }
@@ -352,9 +374,12 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             ])
             .cropped(to: bounds)
 
-        let halationBlur = highlightMask
+        // Half-resolution Gaussian blur cuts halation GPU cost by 4x with identical soft scatter.
+        let halfMask = highlightMask.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
+        let halationBlur = halfMask
             .clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 12.0])
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 6.0])
+            .transformed(by: CGAffineTransform(scaleX: 2.0, y: 2.0))
             .cropped(to: bounds)
             .applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 0.34, y: 0, z: 0, w: 0),

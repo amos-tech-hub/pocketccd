@@ -1979,12 +1979,14 @@ final class CameraController: NSObject {
             return false
         }
         let hasAudio = activeAudioInput != nil
+        let locked24 = quality.targetFrameRate == 24 ? await setCaptureFrameRate(24) : false
         do {
             _ = try videoRecorder.start(
                 quality: quality,
                 aspectRatio: aspectRatio,
                 dateStamp: dateStamp,
-                hasAudio: hasAudio
+                hasAudio: hasAudio,
+                hardwareFrameRateLocked: locked24
             )
             previewPipeline.setVideoRecorder(videoRecorder)
             isRecordingVideo = true
@@ -2000,6 +2002,9 @@ final class CameraController: NSObject {
             }
             return true
         } catch {
+            if locked24 {
+                _ = await setCaptureFrameRate(nil)
+            }
             await releaseMomentAudioIfNeeded()
             return false
         }
@@ -2014,8 +2019,43 @@ final class CameraController: NSObject {
         isRecordingVideo = false
         previewPipeline.setVideoRecorder(nil)
         let url = await videoRecorder.stop()
+        _ = await setCaptureFrameRate(nil)
         await releaseMomentAudioIfNeeded()
         return url
+    }
+
+    /// Locks or resets the active camera device's hardware frame rate (used to shoot
+    /// true 24.000 fps cinema cadence instead of dropping frames from a 30 fps stream).
+    private func setCaptureFrameRate(_ fps: Int?) async -> Bool {
+        guard let device = activeInput?.device else { return false }
+        return await withCheckedContinuation { continuation in
+            sessionQueue.async {
+                do {
+                    try device.lockForConfiguration()
+                    defer { device.unlockForConfiguration() }
+                    if let fps {
+                        let target = Double(fps)
+                        let supported = device.activeFormat.videoSupportedFrameRateRanges.contains {
+                            $0.minFrameRate <= target && $0.maxFrameRate >= target
+                        }
+                        guard supported else {
+                            continuation.resume(returning: false)
+                            return
+                        }
+                        let duration = CMTime(value: 1, timescale: CMTimeScale(fps))
+                        device.activeVideoMinFrameDuration = duration
+                        device.activeVideoMaxFrameDuration = duration
+                        continuation.resume(returning: true)
+                    } else {
+                        device.activeVideoMinFrameDuration = .invalid
+                        device.activeVideoMaxFrameDuration = .invalid
+                        continuation.resume(returning: true)
+                    }
+                } catch {
+                    continuation.resume(returning: false)
+                }
+            }
+        }
     }
 
     nonisolated private func clampedDuration(seconds: Double, device: AVCaptureDevice) -> CMTime {
