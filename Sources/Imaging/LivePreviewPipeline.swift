@@ -354,19 +354,18 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                                              aspectRatio: state.aspectRatio, focalCrop: state.focalCrop)
         lock.withLock { frameGeometry = geometry }
         if let recorder = fxState.3, recorder.isRecording {
-            // Single-pass GPU path: CCDVideoRecorder renders the look ONCE into its BGRA IOSurface,
-            // appends to H.264, and hands the finished CVPixelBuffer to MTKView as a ~0.2ms blit.
-            recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) { [weak self] renderedBuffer in
-                guard let self else { return }
-                let canDisplay = self.lock.withLock { () -> Bool in
-                    guard self.inFlightFrames < 2 else { return false }
-                    self.inFlightFrames += 1
-                    return true
-                }
-                guard canDisplay else { return }
-                let displayFrame = CIImage(cvPixelBuffer: renderedBuffer)
+            // Always feed the recorder first without sharing its CVPixelBufferPool with MTKView.
+            recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            // Independently update the viewfinder when idle so UI never starves or deadlocks the encoder.
+            let canDisplay = lock.withLock { () -> Bool in
+                guard inFlightFrames < 1 else { return false }
+                inFlightFrames += 1
+                return true
+            }
+            if canDisplay {
+                let previewDisplay = filtered.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
                 DispatchQueue.main.async { [weak self] in
-                    handler(displayFrame) { [weak self] _, _ in
+                    handler(previewDisplay) { [weak self] _, _ in
                         self?.lock.withLock {
                             self?.inFlightFrames = max(0, (self?.inFlightFrames ?? 1) - 1)
                         }

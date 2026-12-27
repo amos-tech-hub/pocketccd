@@ -1980,12 +1980,8 @@ final class CameraController: NSObject {
 
     nonisolated private static func bestVideoStabilizationMode(for device: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
         let format = device.activeFormat
-        if #available(iOS 18.0, *), format.isVideoStabilizationModeSupported(.cinematicExtendedEnhanced) {
-            return .cinematicExtendedEnhanced
-        }
-        if format.isVideoStabilizationModeSupported(.cinematicExtended) {
-            return .cinematicExtended
-        }
+        // Prefer `.cinematic` → `.standard` for real-time AVCaptureVideoDataOutput recording:
+        // `.cinematicExtendedEnhanced` adds heavy lookahead latency that can stall sample delivery.
         if format.isVideoStabilizationModeSupported(.cinematic) {
             return .cinematic
         }
