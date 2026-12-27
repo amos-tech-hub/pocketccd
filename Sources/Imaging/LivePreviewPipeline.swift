@@ -356,9 +356,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         if let recorder = fxState.3, recorder.isRecording {
             // Always feed the recorder first without sharing its CVPixelBufferPool with MTKView.
             recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-            // Independently update the viewfinder when idle so UI never starves or deadlocks the encoder.
+            // Independently update the viewfinder without blocking or deadlocking the encoder.
             let canDisplay = lock.withLock { () -> Bool in
-                guard inFlightFrames < 1 else { return false }
+                guard inFlightFrames < 2 else { return false }
                 inFlightFrames += 1
                 return true
             }

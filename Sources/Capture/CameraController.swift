@@ -1980,11 +1980,8 @@ final class CameraController: NSObject {
 
     nonisolated private static func bestVideoStabilizationMode(for device: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
         let format = device.activeFormat
-        // Prefer `.cinematic` → `.standard` for real-time AVCaptureVideoDataOutput recording:
-        // `.cinematicExtendedEnhanced` adds heavy lookahead latency that can stall sample delivery.
-        if format.isVideoStabilizationModeSupported(.cinematic) {
-            return .cinematic
-        }
+        // Use `.standard` EIS (1-frame low latency) rather than `.cinematic` (~350-500ms lookahead)
+        // because our live Metal viewfinder renders directly from `AVCaptureVideoDataOutput`.
         if format.isVideoStabilizationModeSupported(.standard) {
             return .standard
         }
