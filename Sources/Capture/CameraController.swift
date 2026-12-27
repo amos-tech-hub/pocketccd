@@ -1558,6 +1558,11 @@ final class CameraController: NSObject {
         ) { [weak self] notification in
             let rawReason = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
             Task { @MainActor in
+                // Suppress transient background-pause banner so the iOS App Switcher snapshot stays clean.
+                if rawReason == AVCaptureSession.InterruptionReason.videoDeviceNotAvailableInBackground.rawValue {
+                    self?.interruptionMessage = nil
+                    return
+                }
                 self?.interruptionMessage = rawReason == AVCaptureSession.InterruptionReason.videoDeviceInUseByAnotherClient.rawValue
                     ? "Camera is being used by another app."
                     : "Camera paused by the system."
