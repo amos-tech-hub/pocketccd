@@ -1337,7 +1337,9 @@
     "+2" : {
       "shouldTranslate" : false
     },
-    "1" : {},
+    "1" : {
+
+    },
     "1 FRAME · ONE EVENING" : {
       "localizations" : {
         "de" : {
@@ -1494,7 +1496,9 @@
         }
       }
     },
-    "2" : {},
+    "2" : {
+
+    },
     "2 free" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1603,6 +1607,12 @@
     "2-shot 35mm diptych story" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2コマ構成の35mmハーフサイズ写真"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1614,11 +1624,58 @@
             "state" : "translated",
             "value" : "連拍兩張自動拼成 35mm 故事幀"
           }
+        }
+      }
+    },
+    "2.5″ CCD LCD Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2,5″ CCD-LCD-Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.5″ CCD LCD Preview"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa LCD CCD 2.5″"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu LCD CCD 2,5″"
+          }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2コマ構成の35mmハーフサイズ写真"
+            "value" : "2.5″ レトロLCDプレビュー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévia LCD CCD 2,5″"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.5″ 复古 LCD 取景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.5″ 復古 LCD 取景"
           }
         }
       }
@@ -1626,6 +1683,12 @@
     "2.7:1 cinematic panoramic" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.7:1 シネマティックパノラマ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1637,18 +1700,18 @@
             "state" : "translated",
             "value" : "65:24 傳奇電影全景畫幅"
           }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.7:1 シネマティックパノラマ"
-          }
         }
       }
     },
     "2.39:1 widescreen · blue flare" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.39:1 ワイド画面・ブルーフレア"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1659,12 +1722,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2.39:1 電影寬幅 · 水平拉絲炫光"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.39:1 ワイド画面・ブルーフレア"
           }
         }
       }
@@ -3078,6 +3135,12 @@
     "35mm Standard" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "35mm 標準レンズ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3089,16 +3152,12 @@
             "state" : "translated",
             "value" : "35mm 標準"
           }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "35mm 標準レンズ"
-          }
         }
       }
     },
-    "65:24" : {},
+    "65:24" : {
+
+    },
     "100% private" : {
       "localizations" : {
         "de" : {
@@ -4499,6 +4558,59 @@
         }
       }
     },
+    "Add the 2-body or 4-body Aurel widget to your Home Screen to jump straight into your favorite camera." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge das 2er- oder 4er-Kamera-Widget hinzu, um direkt mit deiner Lieblingskamera zu starten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the 2-body or 4-body Aurel widget to your Home Screen to jump straight into your favorite camera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade el widget de 2 o 4 cámaras a tu pantalla de inicio para disparar al instante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez le widget 2 ou 4 boîtiers sur l’écran d’accueil pour shooter instantanément."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホーム画面に2台または4台デッキを追加すると、お気に入りのボディで即座に起動できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione o widget de 2 ou 4 câmeras na tela inicial para abrir direto no seu corpo favorito."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在桌面添加 2 台或 4 台机身快门台，或添加锁屏圆形快门，点选机身即可瞬间直达开拍。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在桌面新增 2 台或 4 台機身快門台，或新增鎖屏圓形快門，點選機身即可瞬間直達開拍。"
+          }
+        }
+      }
+    },
     "Added to Pocket Roll — %lld/24" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5893,6 +6005,12 @@
     "Anamorphic 1.33×" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アナモルフィック 1.33×"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5903,12 +6021,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "變形寬銀幕"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アナモルフィック 1.33×"
           }
         }
       }
@@ -6342,6 +6454,7 @@
       }
     },
     "Aurel does not create an account, run advertising SDKs, or send product analytics to a server. Onboarding, capture, sharing, and purchase counters are stored only on this device." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6393,37 +6506,71 @@
         }
       }
     },
-    "Aurel Full" : {
-      "shouldTranslate" : false,
+    "Aurel does not create an account, upload your photos, or run advertising SDKs. Anonymous, non-linked feature events are collected only to improve reliability and camera performance." : {
+      "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel erstellt kein Konto, lädt keine Fotos hoch und nutzt keine Werbe-SDKs. Nur anonyme, nicht verknüpfte Nutzungsereignisse werden zur Verbesserung erfasst."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aurel Full"
+            "value" : "Aurel does not create an account, upload your photos, or run advertising SDKs. Anonymous, non-linked feature events are collected only to improve reliability and camera performance."
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aurel 完整版"
+            "value" : "Aurel no crea cuentas, no sube tus fotos ni incluye SDKs de publicidad. Solo recopila eventos anónimos no vinculados para mejorar el rendimiento."
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aurel 完整版"
+            "value" : "Aurel ne crée pas de compte, ne téléverse pas vos photos et n’inclut aucun SDK publicitaire. Seuls des événements anonymes non liés servent à améliorer l’app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aurel フル版"
+            "value" : "Aurel はアカウント不要で写真をアップロードせず、広告SDKも含みません。個人に紐づかない匿名イベントのみを機能改善に使用します。"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel não cria conta, não envia suas fotos nem usa SDKs de anúncios. Apenas eventos anônimos não vinculados são coletados para melhorar o app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 无需注册账号、绝不上传你的照片，也不集成任何广告 SDK。仅收集不含个人信息的匿名功能事件，用于改进稳定性与拍摄体验。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 無需註冊帳號、絕不上傳你的照片，也不整合任何廣告 SDK。僅收集不含個人資訊的匿名功能事件，用於改進穩定性與拍攝體驗。"
+          }
+        }
+      }
+    },
+    "Aurel Full" : {
+      "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aurel Vollversion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel Full"
           }
         },
         "es" : {
@@ -6438,13 +6585,32 @@
             "value" : "Aurel Complet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel フル版"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aurel Completo"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 完整版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel 完整版"
+          }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Aurel Full unlocked" : {
       "localizations" : {
@@ -7024,34 +7190,16 @@
     "Back" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "戻る"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
           }
         },
         "es" : {
@@ -7066,10 +7214,28 @@
             "value" : "Retour"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
@@ -8424,6 +8590,7 @@
       }
     },
     "Camera is required for capture. Microphone is used only for a Pocket Moment with sound. Local Network is used only when you start paired capture." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8471,6 +8638,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拍攝需要相機權限。麥克風僅在拍攝帶聲音的 Pocket 瞬間時使用。本地網路僅在你開啓雙機配對時使用。"
+          }
+        }
+      }
+    },
+    "Camera is required for capture. Microphone is used only for video and Film Live Photos with sound. Local Network is used only when you start paired capture." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera ist für Aufnahmen erforderlich. Das Mikrofon wird nur für Videos & Live Photos mit Ton genutzt, das lokale Netzwerk nur für gekoppelte Aufnahmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera is required for capture. Microphone is used only for video and Film Live Photos with sound. Local Network is used only when you start paired capture."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara es necesaria para disparar. El micrófono solo se usa en vídeo y Live Photos con sonido; la red local solo en captura emparejada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil photo est requis pour capturer. Le micro sert uniquement aux vidéos et Live Photos sonores ; le réseau local uniquement à la capture jumelée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影にはカメラ権限が必要です。マイクは音声付きの動画・Live Photo撮影時のみ、ローカルネットワークは2台連携撮影時のみ使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A câmera é necessária para fotografar. O microfone é usado apenas em vídeos e Live Photos com som; a rede local apenas na captura pareada."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄需要相机权限；麦克风仅用于录制带声音的视频与实况胶片；本地网络仅在开启双机联动拍摄时使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍攝需要相機權限；麥克風僅用於錄製含聲音的影片與原況底片；區域網路僅在開啟雙機連動拍攝時使用。"
           }
         }
       }
@@ -8523,6 +8743,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相機管理"
+          }
+        }
+      }
+    },
+    "Camera paused by the system." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera wurde vom System pausiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera paused by the system."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara fue pausada por el sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil photo a été mis en pause par le système."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムによりカメラが一時停止されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A câmera foi pausada pelo sistema."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机已被系统暂停。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相機已被系統暫停。"
           }
         }
       }
@@ -8785,58 +9058,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相機設定"
-          }
-        }
-      }
-    },
-    "Camera paused by the system." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kamera wurde vom System pausiert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Camera paused by the system."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La cámara fue pausada por el sistema."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’appareil photo a été mis en pause par le système."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "システムによりカメラが一時停止されました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A câmera foi pausada pelo sistema."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "相机已被系统暂停。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "相機已被系統暫停。"
           }
         }
       }
@@ -9510,6 +9731,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在拍攝"
+          }
+        }
+      }
+    },
+    "Capture preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahmevorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture preview"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu après prise"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影後プレビュー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍后预览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍後預覽"
           }
         }
       }
@@ -10358,6 +10632,59 @@
         }
       }
     },
+    "Choose by light" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Licht wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose by light"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir según la luz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir selon la lumière"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光に合わせてボディを選ぶ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher pela luz"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按光线选机身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依光線選機身"
+          }
+        }
+      }
+    },
     "Choose how the memory unfolds" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10875,6 +11202,12 @@
     "Circular 8mm street distortion" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8mm 円周魚眼ストリート描写"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10885,12 +11218,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圓形光學暗角 · 街頭廣角畸變"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "8mm 円周魚眼ストリート描写"
           }
         }
       }
@@ -18529,34 +18856,16 @@
     "Dismiss" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dismiss"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閉じる"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
           }
         },
         "es" : {
@@ -18571,10 +18880,28 @@
             "value" : "Fermer"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fechar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -20893,6 +21220,59 @@
         }
       }
     },
+    "Film Live Photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film-Live-Photo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Live Photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de película"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo argentique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルム Live Photo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Photo de filme"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实况胶片与回放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原況底片與回放"
+          }
+        }
+      }
+    },
     "Film Live Photo off" : {
       "localizations" : {
         "de" : {
@@ -21053,34 +21433,16 @@
     "Film Recipes & FX" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film Recipes & FX"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配方与特效"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配方與特效"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルムレシピとFX"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filmrezepte & FX"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Recipes & FX"
           }
         },
         "es" : {
@@ -21095,10 +21457,28 @@
             "value" : "Recettes & FX"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムレシピとFX"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Receitas e FX"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方与特效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方與特效"
           }
         }
       }
@@ -21205,6 +21585,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "底片卷"
+          }
+        }
+      }
+    },
+    "Film Roll & EXIF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmrolle & EXIF-Notiz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film Roll & EXIF"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carrete y metadatos EXIF"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pellicule & légende EXIF"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムロールとEXIF記録"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rolo de Filme e EXIF"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶卷批量管理与相册说明"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片卷批次管理與相簿說明"
           }
         }
       }
@@ -21733,6 +22166,12 @@
     "Fisheye 8mm" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "魚眼 8mm"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21743,12 +22182,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "8mm 復古魚眼"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "魚眼 8mm"
           }
         }
       }
@@ -22954,6 +23387,7 @@
       }
     },
     "FREE" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23204,7 +23638,9 @@
         }
       }
     },
-    "FX" : {},
+    "FX" : {
+
+    },
     "FX & FRAME" : {
       "localizations" : {
         "de" : {
@@ -24774,6 +25210,12 @@
     "HALF 1/2 · Shoot 2nd frame" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハーフ 1/2・2コマ目を撮影"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24784,12 +25226,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "半格 1/2 · 請拍第二張"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハーフ 1/2・2コマ目を撮影"
           }
         }
       }
@@ -24797,6 +25233,12 @@
     "HALF 1/2 · SHOOT 2ND FRAME" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハーフ 1/2・2コマ目を撮影"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24807,12 +25249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "半格 1/2 · 請拍第二張"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハーフ 1/2・2コマ目を撮影"
           }
         }
       }
@@ -24872,6 +25308,12 @@
     "Half-Frame 17mm" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハーフサイズ 17mm"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24882,12 +25324,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "半格雙拼"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハーフサイズ 17mm"
           }
         }
       }
@@ -25052,6 +25488,12 @@
     "Helios 58mm" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヘリオス 58mm"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25062,12 +25504,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "58mm 漩渦老鏡"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘリオス 58mm"
           }
         }
       }
@@ -25177,6 +25613,59 @@
         }
       }
     },
+    "Hold to compare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halten zum Vergleichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold to compare"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén para comparar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir pour comparer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しで原画比較"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para comparar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长按对比原图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長按對比原圖"
+          }
+        }
+      }
+    },
     "HOLD TO COMPARE" : {
       "localizations" : {
         "de" : {
@@ -25225,6 +25714,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長按對比原圖"
+          }
+        }
+      }
+    },
+    "Home & Lock widgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home- & Sperrbildschirm-Widgets"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home & Lock widgets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets de inicio y bloqueo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets d’accueil et verrouillage"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホーム＆ロック画面ウィジェット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets da tela inicial"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面与锁屏小组件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面與鎖屏小工具"
+          }
+        }
+      }
+    },
+    "HOW TO USE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BEDIENUNG"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HOW TO USE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CÓMO USAR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MODE D'EMPLOI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使い方ガイド"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COMO USAR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作指南"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作指南"
           }
         }
       }
@@ -29119,6 +29714,7 @@
       }
     },
     "MANAGE" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30566,6 +31162,12 @@
     "Mount onto any of 22 film bodies" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全22機種のフィルムボディに装着可能"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30577,11 +31179,58 @@
             "state" : "translated",
             "value" : "可掛載至全部 22 台經典機身"
           }
+        }
+      }
+    },
+    "Multi-select in Film Roll to batch save, share, or delete. Swipe up on any saved photo in Apple Photos to see its body and recipe in Caption." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrfachauswahl zum Speichern, Teilen oder Löschen. In Apple Fotos nach oben wischen zeigt Kamera & Rezept."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multi-select in Film Roll to batch save, share, or delete. Swipe up on any saved photo in Apple Photos to see its body and recipe in Caption."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona varias fotos para guardar, compartir o borrar. Desliza hacia arriba en Fotos para ver cámara y receta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection multiple pour enregistrer, partager ou supprimer. Glissez vers le haut dans Photos pour voir le boîtier."
+          }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全22機種のフィルムボディに装着可能"
+            "value" : "ロール内で複数選択し一括保存・共有・削除が可能。写真アプリで上にスワイプすると説明欄にボディ名が表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione várias fotos para salvar, compartilhar ou excluir. Deslize para cima no Fotos para ver a câmera na legenda."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶卷支持多选批量保存、分享与删除；导出到系统相册后，上滑照片信息即可在「说明」栏看到拍摄机身与配方名。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片卷支援多選批次儲存、分享與刪除；匯出至系統相簿後，上滑照片資訊即可在「說明」欄看到拍攝機身與配方名。"
           }
         }
       }
@@ -30809,6 +31458,12 @@
     "Native full-frame optics" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネイティブフルサイズ光学"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30819,12 +31474,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原生全片幅光學視角"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ネイティブフルサイズ光学"
           }
         }
       }
@@ -32690,6 +33339,7 @@
       }
     },
     "NONE" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34533,34 +35183,16 @@
     "Open Aurel straight into live 24fps 35mm cinema video mode." : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Aurel straight into live 24fps 35mm cinema video mode."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "直接打开 Aurel 的 24 帧 35mm 电影录像模式。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "直接開啟 Aurel 的 24 幀 35mm 電影錄影模式。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel を 24fps 35mm シネマ動画モードで直接起動します。"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnet Aurel direkt im 24fps-35mm-Kino-Videomodus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Aurel straight into live 24fps 35mm cinema video mode."
           }
         },
         "es" : {
@@ -34575,10 +35207,28 @@
             "value" : "Ouvre Aurel directement en mode vidéo cinéma 35mm 24 i/s."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurel を 24fps 35mm シネマ動画モードで直接起動します。"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre o Aurel direto no modo de vídeo cinema 35mm a 24fps."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接打开 Aurel 的 24 帧 35mm 电影录像模式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接開啟 Aurel 的 24 幀 35mm 電影錄影模式。"
           }
         }
       }
@@ -35251,34 +35901,16 @@
     "Optical Lens" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optical Lens"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光学镜头"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光學鏡頭"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光学レンズ"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optisches Objektiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optical Lens"
           }
         },
         "es" : {
@@ -35293,17 +35925,18 @@
             "value" : "Objectif optique"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光学レンズ"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lente óptica"
           }
-        }
-      }
-    },
-    "OPTICAL LENS" : {
-      "extractionState" : "manual",
-      "localizations" : {
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35315,11 +35948,28 @@
             "state" : "translated",
             "value" : "光學鏡頭"
           }
-        },
+        }
+      }
+    },
+    "OPTICAL LENS" : {
+      "extractionState" : "manual",
+      "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "交換レンズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光学镜头"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光學鏡頭"
           }
         }
       }
@@ -35471,6 +36121,7 @@
       }
     },
     "ORIGINAL" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36498,6 +37149,59 @@
         }
       }
     },
+    "PHOTO" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FOTO"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PHOTO"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FOTO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PHOTO"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FOTO"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照"
+          }
+        }
+      }
+    },
     "Photo deleted" : {
       "localizations" : {
         "de" : {
@@ -37273,34 +37977,16 @@
     "PLAYING" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PLAYING"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放中"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放中"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生中"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "WIEDERGABE"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLAYING"
           }
         },
         "es" : {
@@ -37315,10 +38001,28 @@
             "value" : "LECTURE"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "REPRODUZINDO"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放中"
           }
         }
       }
@@ -38888,6 +39592,12 @@
             "value" : "Porträt · Weicher Ton"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium Format · Rich Depth"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38903,7 +39613,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "人物 · ソフトトーン"
+            "value" : "中判 · 濃厚な立体感"
           }
         },
         "pt-BR" : {
@@ -38915,13 +39625,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "人像 · 柔润影调"
+            "value" : "中画幅 · 浓郁立体"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "人像 · 柔潤影調"
+            "value" : "中片幅 · 濃郁立體"
           }
         }
       }
@@ -39125,6 +39835,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "人像與棚拍"
+          }
+        }
+      }
+    },
+    "Press and hold any captured photo in preview to compare the raw iPhone frame with your 35mm film render." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte das Foto in der Vorschau gedrückt, um das Original mit dem 35mm-Filmlook zu vergleichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press and hold any captured photo in preview to compare the raw iPhone frame with your 35mm film render."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la foto en la vista previa para comparar el original con el revelado 35mm."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez la photo en aperçu pour comparer l’original avec le rendu argentique 35mm."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影プレビューで写真を長押しすると、iPhoneの原画と35mmフィルム仕上がりを比較できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure a foto na prévia para comparar o original do iPhone com o filme 35mm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拍后预览界面按住画面，即可实时对比手机原图与 35mm 胶片直出效果。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拍後預覽介面按住畫面，即可即時對比手機原圖與 35mm 底片直出效果。"
           }
         }
       }
@@ -39447,11 +40210,18 @@
       "shouldTranslate" : false
     },
     "PRO BODY" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "PRO-GEHÄUSE"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PRO BODY"
           }
         },
         "es" : {
@@ -39488,12 +40258,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專業機身"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PRO BODY"
           }
         }
       }
@@ -40107,7 +40871,9 @@
         }
       }
     },
-    "RAW" : {},
+    "RAW" : {
+
+    },
     "RAW · P3 pill" : {
       "localizations" : {
         "de" : {
@@ -40998,6 +41764,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配方"
+          }
+        }
+      }
+    },
+    "Recipes & QR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezepte & QR-Code"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipes & QR"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recetas y código QR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recettes & QR code"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシピとQR共有"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receitas e QR Code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方工作室与二维码分享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配方工作室與 QR 碼分享"
           }
         }
       }
@@ -42343,34 +43162,16 @@
     "Retake first half-frame" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retake first half-frame"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重拍第一格"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重拍第一格"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1コマ目を撮り直す"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstes Halbbild neu aufnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retake first half-frame"
           }
         },
         "es" : {
@@ -42385,10 +43186,28 @@
             "value" : "Reprendre la première demi-vue"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1コマ目を撮り直す"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refazer primeiro meio-quadro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重拍第一格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重拍第一格"
           }
         }
       }
@@ -44922,6 +45741,7 @@
       }
     },
     "SELECT" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47624,7 +48444,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silky light, effortless skin, and calm medium-format depth"
+            "value" : "Rich medium-format density, deep dimensional shadows, and sculptural color"
           }
         },
         "es" : {
@@ -47642,7 +48462,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "絹のようになめらかな光と自然な肌、中判ならではの静かな奥行き"
+            "value" : "中判ならではの濃厚な色彩密度と深い暗部、彫刻のような立体感"
           }
         },
         "pt-BR" : {
@@ -47654,13 +48474,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "丝滑柔和的高光、自然通透的肤色，自带中画幅的从容立体感"
+            "value" : "浓郁油润的中画幅色彩密度，暗部沉稳有层次，自带雕塑般立体感"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "絲滑柔和的高光、自然通透的膚色，自帶中片幅的從容立體感"
+            "value" : "濃郁油潤的中片幅色彩密度，暗部沉穩有層次，自帶雕塑般立體感"
           }
         }
       }
@@ -51630,6 +52450,59 @@
         }
       }
     },
+    "Tap FX to fine-tune warmth, grain, and halation, then export a scannable QR card so friends can shoot the exact same look." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf FX für Wärme, Körnung & Halation und teile eine scannbare QR-Rezeptkarte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap FX to fine-tune warmth, grain, and halation, then export a scannable QR card so friends can shoot the exact same look."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca FX para ajustar calidez, grano y halación, y comparte una tarjeta QR escaneable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez FX pour ajuster chaleur, grain et halation, puis partagez une carte QR scannable."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FXから色味・粒子・ハレーションを調整し、QRレシピカードで友達と同じ色味を共有できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em FX para ajustar calor, grão e halation e compartilhe um cartão QR escaneável."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点取景器下方 FX 自由微调色温、颗粒与光晕，并可生成带二维码的配方卡，朋友扫码即可一键复刻同款色彩。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點取景器下方 FX 自由微調色溫、顆粒與光暈，並可產生帶 QR 碼的配方卡，朋友掃碼即可一鍵復刻同款色彩。"
+          }
+        }
+      }
+    },
     "TAP PHOTOS TO SELECT" : {
       "localizations" : {
         "de" : {
@@ -51678,6 +52551,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點擊照片選擇"
+          }
+        }
+      }
+    },
+    "Tap the camera body at bottom right and filter by Sunny, Snow/Overcast, Portrait, or Night to match the light in one tap." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe unten rechts auf die Kamera und filtere nach Sonne, Schnee/Bewölkt, Porträt oder Nacht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the camera body at bottom right and filter by Sunny, Snow/Overcast, Portrait, or Night to match the light in one tap."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la cámara abajo a la derecha y filtra por Sol, Nieve/Nublado, Retrato o Noche."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez l’appareil en bas à droite et filtrez par Soleil, Neige/Couvert, Portrait ou Nuit."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右下のカメラをタップし、晴天・曇天/雪・ポートレート・夜景から光に合う1台をすぐ選べます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque na câmera no canto inferior direito e filtre por Sol, Neve/Nublado, Retrato ou Noite."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点右下角相机机身，按「晴天日光 / 雪天阴天 / 人像 / 夜景」一键匹配当下最对味的胶片机身。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點右下角相機機身，依「晴天日光 / 雪天陰天 / 人像 / 夜景」一鍵配對最適合的底片機身。"
           }
         }
       }
@@ -54025,6 +54951,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換即時亮度直方圖"
+          }
+        }
+      }
+    },
+    "Toggle the top-left Live icon to capture motion and sound. In Film Roll, tap LIVE or long-press the photo to replay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe oben links auf Live für Bewegung & Ton. In der Filmrolle auf LIVE tippen oder lange drücken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle the top-left Live icon to capture motion and sound. In Film Roll, tap LIVE or long-press the photo to replay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Live arriba a la izquierda. En el Carrete, toca LIVE o mantén pulsada la foto para reproducir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez Live en haut à gauche. Dans la Pellicule, touchez LIVE ou maintenez pour lire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左上のLiveアイコンをオンにして撮影。フィルムロール内で「LIVE」をタップまたは長押しで再生できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative Live no canto superior esquerdo. No Rolo, toque em LIVE ou segure para reproduzir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开左上角实况图标可记录动态与声音；在胶卷内点击左上角「实况」或长按照片即可播放。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟左上角原況圖示可記錄動態與聲音；在底片卷內點擊「原況」或長按照片即可播放。"
           }
         }
       }
@@ -57075,6 +58054,12 @@
     "Vintage swirling outer bokeh" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オールドレンズ特有のぐるぐるボケ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -57085,12 +58070,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中心銳利 · 邊緣復古旋轉散景"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オールドレンズ特有のぐるぐるボケ"
           }
         }
       }
@@ -58744,6 +59723,12 @@
     "XPan 65:24" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XPan 65:24 パノラマ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -58754,12 +59739,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "XPan 寬幅"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "XPan 65:24 パノラマ"
           }
         }
       }
@@ -59521,960 +60500,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無需離開取景器即可變焦"
-          }
-        }
-      }
-    },
-    "PHOTO" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PHOTO"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍照"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍照"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FOTO"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FOTO"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PHOTO"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FOTO"
-          }
-        }
-      }
-    },
-    "Capture preview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capture preview"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍后预览"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍後預覽"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撮影後プレビュー"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufnahmevorschau"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vista previa"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aperçu après prise"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pré-visualização"
-          }
-        }
-      }
-    },
-    "2.5″ CCD LCD Preview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.5″ CCD LCD Preview"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.5″ 复古 LCD 取景"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.5″ 復古 LCD 取景"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2.5″ レトロLCDプレビュー"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2,5″ CCD-LCD-Vorschau"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vista previa LCD CCD 2.5″"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aperçu LCD CCD 2,5″"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prévia LCD CCD 2,5″"
-          }
-        }
-      }
-    },
-    "HOW TO USE" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HOW TO USE"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "操作指南"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "操作指南"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使い方ガイド"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BEDIENUNG"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CÓMO USAR"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MODE D'EMPLOI"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "COMO USAR"
-          }
-        }
-      }
-    },
-    "Choose by light" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose by light"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按光线选机身"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依光線選機身"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光に合わせてボディを選ぶ"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach Licht wählen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir según la luz"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir selon la lumière"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolher pela luz"
-          }
-        }
-      }
-    },
-    "Tap the camera body at bottom right and filter by Sunny, Snow/Overcast, Portrait, or Night to match the light in one tap." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap the camera body at bottom right and filter by Sunny, Snow/Overcast, Portrait, or Night to match the light in one tap."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点右下角相机机身，按「晴天日光 / 雪天阴天 / 人像 / 夜景」一键匹配当下最对味的胶片机身。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點右下角相機機身，依「晴天日光 / 雪天陰天 / 人像 / 夜景」一鍵配對最適合的底片機身。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右下のカメラをタップし、晴天・曇天/雪・ポートレート・夜景から光に合う1台をすぐ選べます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippe unten rechts auf die Kamera und filtere nach Sonne, Schnee/Bewölkt, Porträt oder Nacht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca la cámara abajo a la derecha y filtra por Sol, Nieve/Nublado, Retrato o Noche."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez l’appareil en bas à droite et filtrez par Soleil, Neige/Couvert, Portrait ou Nuit."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque na câmera no canto inferior direito e filtre por Sol, Neve/Nublado, Retrato ou Noite."
-          }
-        }
-      }
-    },
-    "Hold to compare" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold to compare"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "长按对比原图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長按對比原圖"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押しで原画比較"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halten zum Vergleichen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén para comparar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenir pour comparer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segure para comparar"
-          }
-        }
-      }
-    },
-    "Press and hold any captured photo in preview to compare the raw iPhone frame with your 35mm film render." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Press and hold any captured photo in preview to compare the raw iPhone frame with your 35mm film render."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在拍后预览界面按住画面，即可实时对比手机原图与 35mm 胶片直出效果。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在拍後預覽介面按住畫面，即可即時對比手機原圖與 35mm 底片直出效果。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撮影プレビューで写真を長押しすると、iPhoneの原画と35mmフィルム仕上がりを比較できます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte das Foto in der Vorschau gedrückt, um das Original mit dem 35mm-Filmlook zu vergleichen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén pulsada la foto en la vista previa para comparar el original con el revelado 35mm."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenez la photo en aperçu pour comparer l’original avec le rendu argentique 35mm."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segure a foto na prévia para comparar o original do iPhone com o filme 35mm."
-          }
-        }
-      }
-    },
-    "Film Live Photo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film Live Photo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "实况胶片与回放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "原況底片與回放"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルム Live Photo"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film-Live-Photo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Live Photo de película"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Live Photo argentique"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Live Photo de filme"
-          }
-        }
-      }
-    },
-    "Toggle the top-left Live icon to capture motion and sound. In Film Roll, tap LIVE or long-press the photo to replay." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toggle the top-left Live icon to capture motion and sound. In Film Roll, tap LIVE or long-press the photo to replay."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开左上角实况图标可记录动态与声音；在胶卷内点击左上角「实况」或长按照片即可播放。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟左上角原況圖示可記錄動態與聲音；在底片卷內點擊「原況」或長按照片即可播放。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左上のLiveアイコンをオンにして撮影。フィルムロール内で「LIVE」をタップまたは長押しで再生できます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippe oben links auf Live für Bewegung & Ton. In der Filmrolle auf LIVE tippen oder lange drücken."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa Live arriba a la izquierda. En el Carrete, toca LIVE o mantén pulsada la foto para reproducir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez Live en haut à gauche. Dans la Pellicule, touchez LIVE ou maintenez pour lire."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative Live no canto superior esquerdo. No Rolo, toque em LIVE ou segure para reproduzir."
-          }
-        }
-      }
-    },
-    "Home & Lock widgets" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home & Lock widgets"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "桌面与锁屏小组件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "桌面與鎖屏小工具"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホーム＆ロック画面ウィジェット"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home- & Sperrbildschirm-Widgets"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets de inicio y bloqueo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets d’accueil et verrouillage"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets da tela inicial"
-          }
-        }
-      }
-    },
-    "Add the 2-body or 4-body Aurel widget to your Home Screen to jump straight into your favorite camera." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add the 2-body or 4-body Aurel widget to your Home Screen to jump straight into your favorite camera."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在桌面添加 2 台或 4 台机身快门台，或添加锁屏圆形快门，点选机身即可瞬间直达开拍。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在桌面新增 2 台或 4 台機身快門台，或新增鎖屏圓形快門，點選機身即可瞬間直達開拍。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホーム画面に2台または4台デッキを追加すると、お気に入りのボディで即座に起動できます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Füge das 2er- oder 4er-Kamera-Widget hinzu, um direkt mit deiner Lieblingskamera zu starten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade el widget de 2 o 4 cámaras a tu pantalla de inicio para disparar al instante."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoutez le widget 2 ou 4 boîtiers sur l’écran d’accueil pour shooter instantanément."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicione o widget de 2 ou 4 câmeras na tela inicial para abrir direto no seu corpo favorito."
-          }
-        }
-      }
-    },
-    "Film Roll & EXIF" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film Roll & EXIF"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "胶卷批量管理与相册说明"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底片卷批次管理與相簿說明"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルムロールとEXIF記録"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filmrolle & EXIF-Notiz"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carrete y metadatos EXIF"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pellicule & légende EXIF"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rolo de Filme e EXIF"
-          }
-        }
-      }
-    },
-    "Multi-select in Film Roll to batch save, share, or delete. Swipe up on any saved photo in Apple Photos to see its body and recipe in Caption." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Multi-select in Film Roll to batch save, share, or delete. Swipe up on any saved photo in Apple Photos to see its body and recipe in Caption."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "胶卷支持多选批量保存、分享与删除；导出到系统相册后，上滑照片信息即可在「说明」栏看到拍摄机身与配方名。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底片卷支援多選批次儲存、分享與刪除；匯出至系統相簿後，上滑照片資訊即可在「說明」欄看到拍攝機身與配方名。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ロール内で複数選択し一括保存・共有・削除が可能。写真アプリで上にスワイプすると説明欄にボディ名が表示されます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehrfachauswahl zum Speichern, Teilen oder Löschen. In Apple Fotos nach oben wischen zeigt Kamera & Rezept."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selecciona varias fotos para guardar, compartir o borrar. Desliza hacia arriba en Fotos para ver cámara y receta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélection multiple pour enregistrer, partager ou supprimer. Glissez vers le haut dans Photos pour voir le boîtier."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selecione várias fotos para salvar, compartilhar ou excluir. Deslize para cima no Fotos para ver a câmera na legenda."
-          }
-        }
-      }
-    },
-    "Recipes & QR" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipes & QR"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配方工作室与二维码分享"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配方工作室與 QR 碼分享"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レシピとQR共有"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rezepte & QR-Code"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recetas y código QR"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recettes & QR code"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receitas e QR Code"
-          }
-        }
-      }
-    },
-    "Tap FX to fine-tune warmth, grain, and halation, then export a scannable QR card so friends can shoot the exact same look." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap FX to fine-tune warmth, grain, and halation, then export a scannable QR card so friends can shoot the exact same look."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点取景器下方 FX 自由微调色温、颗粒与光晕，并可生成带二维码的配方卡，朋友扫码即可一键复刻同款色彩。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點取景器下方 FX 自由微調色溫、顆粒與光暈，並可產生帶 QR 碼的配方卡，朋友掃碼即可一鍵復刻同款色彩。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FXから色味・粒子・ハレーションを調整し、QRレシピカードで友達と同じ色味を共有できます。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippe auf FX für Wärme, Körnung & Halation und teile eine scannbare QR-Rezeptkarte."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca FX para ajustar calidez, grano y halación, y comparte una tarjeta QR escaneable."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez FX pour ajuster chaleur, grain et halation, puis partagez une carte QR scannable."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque em FX para ajustar calor, grão e halation e compartilhe um cartão QR escaneável."
-          }
-        }
-      }
-    },
-    "Aurel does not create an account, upload your photos, or run advertising SDKs. Anonymous, non-linked feature events are collected only to improve reliability and camera performance." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel does not create an account, upload your photos, or run advertising SDKs. Anonymous, non-linked feature events are collected only to improve reliability and camera performance."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel 无需注册账号、绝不上传你的照片，也不集成任何广告 SDK。仅收集不含个人信息的匿名功能事件，用于改进稳定性与拍摄体验。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel 無需註冊帳號、絕不上傳你的照片，也不整合任何廣告 SDK。僅收集不含個人資訊的匿名功能事件，用於改進穩定性與拍攝體驗。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel はアカウント不要で写真をアップロードせず、広告SDKも含みません。個人に紐づかない匿名イベントのみを機能改善に使用します。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel erstellt kein Konto, lädt keine Fotos hoch und nutzt keine Werbe-SDKs. Nur anonyme, nicht verknüpfte Nutzungsereignisse werden zur Verbesserung erfasst."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel no crea cuentas, no sube tus fotos ni incluye SDKs de publicidad. Solo recopila eventos anónimos no vinculados para mejorar el rendimiento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel ne crée pas de compte, ne téléverse pas vos photos et n’inclut aucun SDK publicitaire. Seuls des événements anonymes non liés servent à améliorer l’app."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurel não cria conta, não envia suas fotos nem usa SDKs de anúncios. Apenas eventos anônimos não vinculados são coletados para melhorar o app."
-          }
-        }
-      }
-    },
-    "Camera is required for capture. Microphone is used only for video and Film Live Photos with sound. Local Network is used only when you start paired capture." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Camera is required for capture. Microphone is used only for video and Film Live Photos with sound. Local Network is used only when you start paired capture."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍摄需要相机权限；麦克风仅用于录制带声音的视频与实况胶片；本地网络仅在开启双机联动拍摄时使用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍攝需要相機權限；麥克風僅用於錄製含聲音的影片與原況底片；區域網路僅在開啟雙機連動拍攝時使用。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撮影にはカメラ権限が必要です。マイクは音声付きの動画・Live Photo撮影時のみ、ローカルネットワークは2台連携撮影時のみ使用します。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Kamera ist für Aufnahmen erforderlich. Das Mikrofon wird nur für Videos & Live Photos mit Ton genutzt, das lokale Netzwerk nur für gekoppelte Aufnahmen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La cámara es necesaria para disparar. El micrófono solo se usa en vídeo y Live Photos con sonido; la red local solo en captura emparejada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’appareil photo est requis pour capturer. Le micro sert uniquement aux vidéos et Live Photos sonores ; le réseau local uniquement à la capture jumelée."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A câmera é necessária para fotografar. O microfone é usado apenas em vídeos e Live Photos com som; a rede local apenas na captura pareada."
           }
         }
       }
