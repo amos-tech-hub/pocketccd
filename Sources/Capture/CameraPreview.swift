@@ -198,6 +198,9 @@ final class PreviewView: UIView, MTKViewDelegate {
         if let device = MTLCreateSystemDefaultDevice(),
            let queue = device.makeCommandQueue() {
             let mtk = MTKView(frame: frame, device: device)
+            // Cap viewfinder backing store to 2× (cuts GPU pixel fill by 56% on 3×
+            // Pro/Pro Max displays with zero perceptible loss in a live viewfinder).
+            mtk.contentScaleFactor = min(UIScreen.main.scale, 2.0)
             mtk.framebufferOnly = false
             mtk.colorPixelFormat = .bgra8Unorm
             if let metalLayer = mtk.layer as? CAMetalLayer {

@@ -15,17 +15,24 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var focalCrop: CGFloat = 1
     private var isFrontCamera = false
     private var frameHandler: (@MainActor @Sendable (CIImage, @escaping @Sendable (Int, Int) -> Void) -> Void)?
-    private var frameDeliveryPending = false
+    /// Double-buffered GPU backpressure: allows up to 2 frames in flight so the
+    /// CPU can prepare frame N+1 while the GPU finishes presenting frame N,
+    /// eliminating periodic 15fps stalls without letting Metal drawables pile up.
+    private var inFlightFrames = 0
+    private var smoothedFrameMs: Double = 14.0
     private var lastFrameTime: CFTimeInterval = 0
     private var gestureEnabled = false
     private var gestureHandler: (@MainActor @Sendable () -> Void)?
     private var lastGestureTime: CFTimeInterval = 0
     private var stableGestureFrames = 0
-    /// Hand-pose inference runs on its own queue so a 12 MP Vision request can
-    /// never stall the preview render queue. One request in flight at a time.
+    /// Hand-pose, face-detection, and metering readbacks run off the preview
+    /// queue so GPU→CPU syncs never stall live viewfinder frame delivery.
     private let visionQueue = DispatchQueue(label: "work.doublenine.pocketccd.handpose", qos: .utility)
+    private let analysisQueue = DispatchQueue(label: "work.doublenine.pocketccd.preview.analysis", qos: .utility)
+    private let analysisContext = ImagingColorPipeline.makeContext()
     private var handPoseInFlight = false
     private var faceDetectInFlight = false
+    private var analysisInFlight = false
     private var detectedFaceRects: [CGRect] = []
     private var flashMode: AVCaptureDevice.FlashMode = .off
     private var colorAnchor: CaptureColorAnchor?
@@ -85,7 +92,8 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// is the product.
     private var interactionActive = false
     private var interactionEndedAt: CFTimeInterval = 0
-    private static let minimumFrameInterval: CFTimeInterval = 1.0 / 30.0 - 0.004
+    /// Allow up to 60fps camera streams without jitter-dropping frames on 30fps streams.
+    private static let minimumFrameInterval: CFTimeInterval = 1.0 / 60.0 - 0.002
     private let autoFlashOnLuma = 0.16
     private let autoFlashOffLuma = 0.24
 
@@ -216,13 +224,13 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         lastFrameTime = now
 
         let state = lock.withLock { () -> FrameConfiguration? in
-            guard !frameDeliveryPending else {
+            guard inFlightFrames < 2 else {
                 #if DEBUG
                 PreviewStats.shared.recordSkip()
                 #endif
                 return nil
             }
-            frameDeliveryPending = true
+            inFlightFrames += 1
             return FrameConfiguration(
                 look: look,
                 isFrontCamera: isFrontCamera,
@@ -241,7 +249,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         guard let state else { return }
         guard let handler = state.handler else {
-            lock.withLock { frameDeliveryPending = false }
+            lock.withLock { inFlightFrames = max(0, inFlightFrames - 1) }
             return
         }
         if renderedRevision != state.revision {
@@ -273,29 +281,29 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                 longEdge = state.aspectRatio == .sixteenNine ? 1920 : 1440
             }
         } else if DeviceMemoryTier.isConstrainedMemory {
-            longEdge = state.interacting ? 640 : 840
+            longEdge = state.interacting ? 600 : 780
         } else {
-            longEdge = state.interacting ? 760 : 1080
+            longEdge = state.interacting ? 720 : 960
         }
         let previewScale = min(1, longEdge / max(longestSide, 1))
-        let previewSource = previewScale < 1
+        let previewSource = (previewScale < 1
             ? source.transformed(by: CGAffineTransform(scaleX: previewScale, y: previewScale))
             : source
+        ).insertingIntermediate(cache: false)
         if !isRecordingVideo {
             detectOpenHand(in: previewSource, now: now)
         }
         let t0 = CACurrentMediaTime()
-        let flash = isRecordingVideo ? 0 : flashStrength(for: previewSource, now: now, mode: state.flashMode)
-        // Lock toneAnchor and white balance gain while recording video so clip
-        // color never breathes or shifts mid-take.
-        if !isRecordingVideo, now - lastMeteringTime >= 0.5 {
-            lastMeteringTime = now
-            if let device = state.device, let callback = state.meteringHandler,
-               let metering = measureScene(previewSource, flashExpected: flash > 0.5) {
-                let id = device.uniqueID
-                Task { @MainActor in callback(metering, id) }
-            }
-            refreshDetectedFaces(in: previewSource, look: state.look, revision: state.revision)
+        let flash = isRecordingVideo ? 0 : currentFlashStrength(mode: state.flashMode)
+        // Dispatch periodic metering, auto-flash luma, and face detection off the
+        // preview queue so synchronous GPU→CPU readbacks NEVER stall live frames.
+        if !isRecordingVideo {
+            scheduleBackgroundAnalysisIfNeeded(
+                previewSource: previewSource,
+                now: now,
+                state: state,
+                flashExpected: flash > 0.5
+            )
         }
         let faceRects = isRecordingVideo ? [] : lock.withLock { detectedFaceRects }
         let liveEV100: Double? = state.device.flatMap { device in
@@ -314,13 +322,18 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
+        // Adaptive GPU budget: if older GPUs (e.g. A14 on 12 Pro Max) or thermal
+        // throttling push frame time above 24 ms, switch live viewfinder to the
+        // lighter `.videoFast` pass (keeps 100% of the 3D LUT, P3 shoulder, and
+        // grain; skips heavy multi-pass halation/diffusion blurs only in preview).
+        let useFastPreview = isRecordingVideo || lock.withLock { smoothedFrameMs > 24.0 }
         let baseFiltered = state.look.livePreview(
             stabilizedSource,
             sensor: state.sensor,
             flashStrength: flash,
             balanceGain: nil,
             conditions: conditions,
-            effects: isRecordingVideo ? .videoFast : .livePreviewFast
+            effects: useFastPreview ? .videoFast : .livePreviewFast
         )
         let recipeFiltered = RecipeFXPipeline.apply(
             baseFiltered,
@@ -329,6 +342,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             starburstOverride: fxState.2
         )
         let filtered = OpticalLensRenderer.applyPreview(recipeFiltered, lens: fxState.4)
+            .insertingIntermediate(cache: false)
         if let recorder = fxState.3, recorder.isRecording {
             recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         }
@@ -340,7 +354,12 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             handler(filtered) { [weak self] width, height in
                 let totalMs = (CACurrentMediaTime() - t0) * 1000
                 guard let self else { return }
-                self.lock.withLock { self.frameDeliveryPending = false }
+                self.lock.withLock {
+                    self.inFlightFrames = max(0, self.inFlightFrames - 1)
+                    if width > 0 && height > 0 {
+                        self.smoothedFrameMs = self.smoothedFrameMs * 0.85 + totalMs * 0.15
+                    }
+                }
                 #if DEBUG
                 PreviewStats.shared.record(renderMs: prepareMs,
                                            mainLatencyMs: totalMs,
@@ -351,29 +370,54 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
     }
 
-    /// `.on` is certain; `.off` is certain; `.auto` is decided here because the
-    /// real answer only arrives in the captured photo's EXIF.
-    private func flashStrength(for image: CIImage, now: CFTimeInterval, mode: AVCaptureDevice.FlashMode) -> Double {
+    private func currentFlashStrength(mode: AVCaptureDevice.FlashMode) -> Double {
         switch mode {
-        case .on:
-            return 1
-        case .off:
-            return 0
-        case .auto:
-            // One 1×1 readback every 250 ms is enough for a slow-moving scene
-            // cue and keeps the per-frame budget intact.
-            if now - lastFlashSampleTime > 0.25 {
-                lastFlashSampleTime = now
-                let luma = meanLuma(of: image)
-                if luma < autoFlashOnLuma {
-                    autoFlashActive = true
-                } else if luma > autoFlashOffLuma {
-                    autoFlashActive = false
+        case .on: return 1
+        case .off: return 0
+        case .auto: return lock.withLock { autoFlashActive ? 1 : 0 }
+        @unknown default: return 0
+        }
+    }
+
+    private func scheduleBackgroundAnalysisIfNeeded(
+        previewSource: CIImage,
+        now: CFTimeInterval,
+        state: FrameConfiguration,
+        flashExpected: Bool
+    ) {
+        let needsAutoFlash = state.flashMode == .auto && (now - lastFlashSampleTime > 0.35)
+        let needsMetering = (now - lastMeteringTime >= 0.5)
+        guard needsAutoFlash || needsMetering else { return }
+        let busy = lock.withLock { analysisInFlight }
+        guard !busy else { return }
+        if needsAutoFlash { lastFlashSampleTime = now }
+        if needsMetering { lastMeteringTime = now }
+        lock.withLock { analysisInFlight = true }
+
+        let look = state.look
+        let revision = state.revision
+        let deviceID = state.device?.uniqueID
+        let meteringCallback = state.meteringHandler
+        analysisQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.lock.withLock { self.analysisInFlight = false } }
+            if needsAutoFlash {
+                let luma = self.meanLuma(of: previewSource)
+                self.lock.withLock {
+                    if luma < self.autoFlashOnLuma {
+                        self.autoFlashActive = true
+                    } else if luma > self.autoFlashOffLuma {
+                        self.autoFlashActive = false
+                    }
                 }
             }
-            return autoFlashActive ? 1 : 0
-        @unknown default:
-            return 0
+            if needsMetering {
+                if let deviceID, let callback = meteringCallback,
+                   let metering = self.measureScene(previewSource, flashExpected: flashExpected) {
+                    Task { @MainActor in callback(metering, deviceID) }
+                }
+                self.refreshDetectedFaces(in: previewSource, look: look, revision: revision)
+            }
         }
     }
 
@@ -386,7 +430,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
               ]),
               let output = filter.outputImage else { return 1 }
         var pixel = [UInt8](repeating: 0, count: 4)
-        context.render(
+        analysisContext.render(
             output,
             toBitmap: &pixel,
             rowBytes: 4,
@@ -409,7 +453,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         let width = max(1, Int(extent.width * scale))
         let height = max(1, Int(extent.height * scale))
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        context.render(proxy, toBitmap: &pixels, rowBytes: width * 4,
+        analysisContext.render(proxy, toBitmap: &pixels, rowBytes: width * 4,
                        bounds: CGRect(x: 0, y: 0, width: width, height: height),
                        format: .RGBA8, colorSpace: ImagingColorPipeline.output)
         var luminance = 0.0, highlights = 0.0
@@ -522,7 +566,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         let translated = image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
         let scale = min(1, 320 / max(extent.width, extent.height))
         let proxy = scale < 1 ? translated.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : translated
-        guard let cgImage = context.createCGImage(proxy, from: proxy.extent) else { return }
+        guard let cgImage = analysisContext.createCGImage(proxy, from: proxy.extent) else { return }
         let frame = HandPoseFrame(cgImage)
         lock.withLock { faceDetectInFlight = true }
 
