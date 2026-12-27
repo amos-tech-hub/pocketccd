@@ -89,7 +89,8 @@ extension CCDLook {
         case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.992)
         case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.996)
         case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.988)
-        case .seagull, .pocket4: nil
+        case .pocket4: BundledLUTSpec(resourceName: "V4_pocket4", strength: 0.76, flashStrength: 0.70, whiteCeiling: 0.994)
+        case .seagull: nil
         }
     }
 

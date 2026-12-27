@@ -494,10 +494,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             let grainSource = isColorFilmEmulsion
                 ? Self.emulsionGrainSource(combinedNoise, chromaMix: 0.16)
                 : Self.neutralGrainSource(combinedNoise)
-            // Per-body organic 35mm silver-halide grain: scales faithfully from
-            // ultra-fine rangefinder/documentary grain to tactile 35mm film stocks
-            // instead of forcing a uniform floor across every body.
-            let amplitude = min(max(noiseAmount * 9.5, isColorFilmEmulsion || self == .mono ? 0.055 : 0.022), 0.145)
+            // Per-body organic 35mm silver-halide grain: scales dynamically with
+            // `textureScale` / `nightGrainScale(iso:)` while capping each body at its
+            // own film-speed tier instead of a flat 0.145 ceiling across 16 bodies.
+            let grainFloor: CGFloat = min(grainAmplitudeCap, isColorFilmEmulsion || self == .mono ? 0.055 : 0.022)
+            let amplitude = min(max(noiseAmount * 9.5, grainFloor), grainAmplitudeCap)
             let centeredGrain = grainSource.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: amplitude * 1.15, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: amplitude * 0.95, z: 0, w: 0),
@@ -553,6 +554,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 white: whiteClamp,
                 chromaRolloff: highlightChromaRolloff,
                 skinProtection: skinToneProtection,
+                densityStrength: colorDensityStrength,
                 shadowToeFloor: shoulderConfig.shadowToeFloor,
                 aesthetic: shoulderConfig.aesthetic
             ),
@@ -628,7 +630,29 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
 
     /// Pure medium-format glass (X2D / 645D) renders clean, grain-free tonal transitions.
     private var isZeroGrainBody: Bool {
-        self == .medium || self == .kodak645
+        self == .medium || self == .kodak645 || self == .pocket4
+    }
+
+    /// Per-body grain amplitude ceiling under baseline ISO so medium-format &
+    /// documentary bodies stay crisp while 200-ISO film, 500T cinema, and silver-halide
+    /// monochrome step cleanly across distinct tactile grain tiers.
+    private var grainAmplitudeCap: CGFloat {
+        switch self {
+        case .medium, .kodak645, .pocket4: 0.00
+        case .fujiReala: 0.05
+        case .leica, .portrait, .glow: 0.06
+        case .compact: 0.07
+        case .chrome: 0.08
+        case .amber: 0.09
+        case .party, .negative: 0.10
+        case .kodakGold, .fujiNeg: 0.11
+        case .street, .nostalgic: 0.12
+        case .seagull, .filmLook: 0.13
+        case .instant: 0.14
+        case .cinema: 0.16
+        case .night: 0.17
+        case .mono: 0.18
+        }
     }
 
     /// Per-body optical vignette multiplier so medium-format & documentary bodies
