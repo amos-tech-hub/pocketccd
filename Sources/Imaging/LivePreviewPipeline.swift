@@ -224,14 +224,21 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         lastFrameTime = now
 
+        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder, opticalLens) }
+        let isRecordingVideo = fxState.3?.isRecording == true
+
         let state = lock.withLock { () -> FrameConfiguration? in
-            guard inFlightFrames < 2 else {
-                #if DEBUG
-                PreviewStats.shared.recordSkip()
-                #endif
-                return nil
+            // During active video recording, never let viewfinder UI latency drop a recorded frame;
+            // the recorder renders once into its IOSurface and feeds the viewfinder back.
+            if !isRecordingVideo {
+                guard inFlightFrames < 2 else {
+                    #if DEBUG
+                    PreviewStats.shared.recordSkip()
+                    #endif
+                    return nil
+                }
+                inFlightFrames += 1
             }
-            inFlightFrames += 1
             return FrameConfiguration(
                 look: look,
                 isFrontCamera: isFrontCamera,
@@ -250,7 +257,9 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         guard let state else { return }
         guard let handler = state.handler else {
-            lock.withLock { inFlightFrames = max(0, inFlightFrames - 1) }
+            if !isRecordingVideo {
+                lock.withLock { inFlightFrames = max(0, inFlightFrames - 1) }
+            }
             return
         }
         if renderedRevision != state.revision {
@@ -265,8 +274,6 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         let orientation: CGImagePropertyOrientation = state.isFrontCamera ? .leftMirrored : .right
         let orientedSource = CIImage(cvPixelBuffer: buffer).oriented(orientation)
-        let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder, opticalLens) }
-        let isRecordingVideo = fxState.3?.isRecording == true
         // Match the saved photo's centered crop before applying the look.
         let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent, focalCrop: state.focalCrop))
         let longestSide = max(source.extent.width, source.extent.height)
@@ -343,12 +350,31 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         )
         let filtered = OpticalLensRenderer.applyPreview(recipeFiltered, lens: fxState.4)
             .insertingIntermediate(cache: false)
-        if let recorder = fxState.3, recorder.isRecording {
-            recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-        }
         let geometry = PreviewFrameGeometry(sourceSize: orientedSource.extent.size,
                                              aspectRatio: state.aspectRatio, focalCrop: state.focalCrop)
         lock.withLock { frameGeometry = geometry }
+        if let recorder = fxState.3, recorder.isRecording {
+            // Single-pass GPU path: CCDVideoRecorder renders the look ONCE into its BGRA IOSurface,
+            // appends to H.264, and hands the finished CVPixelBuffer to MTKView as a ~0.2ms blit.
+            recorder.appendVideoFrame(filtered, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) { [weak self] renderedBuffer in
+                guard let self else { return }
+                let canDisplay = self.lock.withLock { () -> Bool in
+                    guard self.inFlightFrames < 2 else { return false }
+                    self.inFlightFrames += 1
+                    return true
+                }
+                guard canDisplay else { return }
+                let displayFrame = CIImage(cvPixelBuffer: renderedBuffer)
+                DispatchQueue.main.async { [weak self] in
+                    handler(displayFrame) { [weak self] _, _ in
+                        self?.lock.withLock {
+                            self?.inFlightFrames = max(0, (self?.inFlightFrames ?? 1) - 1)
+                        }
+                    }
+                }
+            }
+            return
+        }
         let prepareMs = (CACurrentMediaTime() - t0) * 1000
         DispatchQueue.main.async { [weak self] in
             handler(filtered) { [weak self] width, height in

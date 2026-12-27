@@ -202,6 +202,7 @@ final class CameraController: NSObject {
     private let audioDataOutput = AVCaptureAudioDataOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     let previewPipeline = LivePreviewPipeline()
+    private var isVideoSessionActive = false
     private let videoRecorder = CCDVideoRecorder()
     private nonisolated static let captureContext = CCDLook.sharedRenderContext
     private var activeInput: AVCaptureDeviceInput? {
@@ -1929,14 +1930,38 @@ final class CameraController: NSObject {
         videoStartCancelled = true
     }
 
-    /// Enables hardware cinema video stabilization (`cinematicExtendedEnhanced` → `cinematicExtended` → `cinematic`)
-    /// during VIDEO mode and turns it off in PHOTO mode so still framing stays zero-latency and uncropped.
-    func setVideoStabilization(enabled: Bool) {
-        sessionQueue.async { [session, videoOutput, movieOutput] in
+    /// Switches the capture session between `.photo` (full 12MP still pipeline) and
+    /// `.hd1920x1080` / `.high` (hardware-stabilized video pipeline) and applies
+    /// cinema EIS stabilization when in VIDEO mode.
+    func setVideoMode(_ isVideo: Bool, stabilizationEnabled: Bool) {
+        sessionQueue.async { [weak self, session, videoOutput, movieOutput] in
+            guard let self else { return }
+            if self.isVideoSessionActive != isVideo {
+                session.beginConfiguration()
+                if isVideo {
+                    if session.canSetSessionPreset(.hd1920x1080) {
+                        session.sessionPreset = .hd1920x1080
+                    } else if session.canSetSessionPreset(.high) {
+                        session.sessionPreset = .high
+                    }
+                    if #available(iOS 26.0, *) {
+                        videoOutput.deliversPreviewSizedOutputBuffers = false
+                    }
+                } else {
+                    if session.canSetSessionPreset(.photo) {
+                        session.sessionPreset = .photo
+                    }
+                    if #available(iOS 26.0, *) {
+                        videoOutput.deliversPreviewSizedOutputBuffers = true
+                    }
+                }
+                session.commitConfiguration()
+                self.isVideoSessionActive = isVideo
+            }
             guard let deviceInput = session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first(where: { $0.device.hasMediaType(.video) }) else {
                 return
             }
-            let mode: AVCaptureVideoStabilizationMode = enabled
+            let mode: AVCaptureVideoStabilizationMode = (isVideo && stabilizationEnabled)
                 ? Self.bestVideoStabilizationMode(for: deviceInput.device)
                 : .off
             for connection in [videoOutput.connection(with: .video), movieOutput.connection(with: .video)].compactMap({ $0 }) {
@@ -1945,6 +1970,12 @@ final class CameraController: NSObject {
                 }
             }
         }
+    }
+
+    /// Enables hardware cinema video stabilization (`cinematicExtendedEnhanced` → `cinematicExtended` → `cinematic`)
+    /// during VIDEO mode and turns it off in PHOTO mode so still framing stays zero-latency and uncropped.
+    func setVideoStabilization(enabled: Bool) {
+        setVideoMode(enabled || isVideoSessionActive, stabilizationEnabled: enabled)
     }
 
     nonisolated private static func bestVideoStabilizationMode(for device: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
@@ -1979,14 +2010,14 @@ final class CameraController: NSObject {
             return false
         }
         let hasAudio = activeAudioInput != nil
-        let locked24 = quality.targetFrameRate == 24 ? await setCaptureFrameRate(24) : false
+        let lockedFPS = await setCaptureFrameRate(quality.targetFrameRate)
         do {
             _ = try videoRecorder.start(
                 quality: quality,
                 aspectRatio: aspectRatio,
                 dateStamp: dateStamp,
                 hasAudio: hasAudio,
-                hardwareFrameRateLocked: locked24
+                hardwareFrameRateLocked: lockedFPS
             )
             previewPipeline.setVideoRecorder(videoRecorder)
             isRecordingVideo = true
@@ -2002,7 +2033,7 @@ final class CameraController: NSObject {
             }
             return true
         } catch {
-            if locked24 {
+            if lockedFPS {
                 _ = await setCaptureFrameRate(nil)
             }
             await releaseMomentAudioIfNeeded()

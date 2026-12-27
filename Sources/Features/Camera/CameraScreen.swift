@@ -486,7 +486,7 @@ struct CameraScreen: View {
             if configured {
                 scheduleCaptureGuideIfReady()
                 syncIdleTimer()
-                camera.setVideoStabilization(enabled: isVideoMode && videoStabilizationEnabled)
+                camera.setVideoMode(isVideoMode, stabilizationEnabled: videoStabilizationEnabled)
                 triggerFilmWhisper()
             }
         }
@@ -494,13 +494,13 @@ struct CameraScreen: View {
             triggerFilmWhisper()
         }
         .onChange(of: isVideoMode) { _, video in
-            camera.setVideoStabilization(enabled: video && videoStabilizationEnabled)
+            camera.setVideoMode(video, stabilizationEnabled: videoStabilizationEnabled)
         }
         .onChange(of: videoStabilizationEnabled) { _, enabled in
-            camera.setVideoStabilization(enabled: isVideoMode && enabled)
+            camera.setVideoMode(isVideoMode, stabilizationEnabled: enabled)
         }
         .onChange(of: camera.cameraPosition) { _, _ in
-            camera.setVideoStabilization(enabled: isVideoMode && videoStabilizationEnabled)
+            camera.setVideoMode(isVideoMode, stabilizationEnabled: videoStabilizationEnabled)
         }
         .onChange(of: gestureShutterEnabled) { _, _ in updateGestureDetection() }
         .onChange(of: timerMode) { _, _ in updateGestureDetection() }

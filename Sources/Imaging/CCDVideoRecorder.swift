@@ -158,7 +158,11 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         return url
     }
 
-    func appendVideoFrame(_ image: CIImage, timestamp: CMTime) {
+    func appendVideoFrame(
+        _ image: CIImage,
+        timestamp: CMTime,
+        onRenderedBuffer: (@Sendable (CVPixelBuffer) -> Void)? = nil
+    ) {
         // Backpressure + 24fps fallback cadence guard:
         // When hardware 24fps is locked on the AVCaptureDevice, every frame arrives at
         // true 41.67 ms cadence and is kept. Only if hardware lock was unavailable do we
@@ -245,6 +249,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 colorSpace: Self.rec709ColorSpace
             )
             adaptor.append(buffer, withPresentationTime: timestamp)
+            onRenderedBuffer?(buffer)
         }
     }
 
