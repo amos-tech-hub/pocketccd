@@ -20,6 +20,7 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// eliminating periodic 15fps stalls without letting Metal drawables pile up.
     private var inFlightFrames = 0
     private var smoothedFrameMs: Double = 14.0
+    private var adaptiveFastPreview = false
     private var lastFrameTime: CFTimeInterval = 0
     private var gestureEnabled = false
     private var gestureHandler: (@MainActor @Sendable () -> Void)?
@@ -322,11 +323,10 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         )
         let stabilizedSource = CCDLook.stabilizedInput(previewSource, colorAnchor: state.colorAnchor,
                                                        consistencyStrength: state.consistencyStrength)
-        // Adaptive GPU budget: if older GPUs (e.g. A14 on 12 Pro Max) or thermal
-        // throttling push frame time above 24 ms, switch live viewfinder to the
-        // lighter `.videoFast` pass (keeps 100% of the 3D LUT, P3 shoulder, and
-        // grain; skips heavy multi-pass halation/diffusion blurs only in preview).
-        let useFastPreview = isRecordingVideo || lock.withLock { smoothedFrameMs > 24.0 }
+        // Adaptive GPU budget with hysteresis (enter > 26 ms, recover < 15 ms) so
+        // older GPUs (e.g. A14 on 12 Pro Max) drop heavy multi-pass halation/diffusion
+        // blurs smoothly without ever flickering back and forth on borderline scenes.
+        let useFastPreview = isRecordingVideo || lock.withLock { adaptiveFastPreview }
         let baseFiltered = state.look.livePreview(
             stabilizedSource,
             sensor: state.sensor,
@@ -358,6 +358,11 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
                     self.inFlightFrames = max(0, self.inFlightFrames - 1)
                     if width > 0 && height > 0 {
                         self.smoothedFrameMs = self.smoothedFrameMs * 0.85 + totalMs * 0.15
+                        if !self.adaptiveFastPreview && self.smoothedFrameMs > 26.0 {
+                            self.adaptiveFastPreview = true
+                        } else if self.adaptiveFastPreview && self.smoothedFrameMs < 15.0 {
+                            self.adaptiveFastPreview = false
+                        }
                     }
                 }
                 #if DEBUG

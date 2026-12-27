@@ -251,7 +251,13 @@ final class PreviewView: UIView, MTKViewDelegate {
         cameraLayer.frame = bounds
         CATransaction.commit()
         UIView.performWithoutAnimation {
-            metalView?.frame = bounds
+            if let metalView {
+                let cappedScale = min(window?.screen.scale ?? UIScreen.main.scale, 2.0)
+                if metalView.contentScaleFactor != cappedScale {
+                    metalView.contentScaleFactor = cappedScale
+                }
+                metalView.frame = bounds
+            }
             fallbackImageView?.frame = bounds
         }
     }
