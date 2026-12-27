@@ -19,9 +19,11 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
     private static let rec709ColorSpace = CGColorSpace(name: CGColorSpace.itur_709) ?? ImagingColorPipeline.output
 
     private let ciContext: CIContext = {
+        // Must match `ImagingColorPipeline.working` (extendedLinearSRGB / RGBAh) so video
+        // and Live Photo clips match the still photo's exact tone curve with zero brightness flash.
         let options: [CIContextOption: Any] = [
-            .workingColorSpace: rec709ColorSpace,
-            .workingFormat: CIFormat.RGBA8.rawValue,
+            .workingColorSpace: ImagingColorPipeline.working,
+            .workingFormat: CIFormat.RGBAh.rawValue,
             .cacheIntermediates: false,
             .useSoftwareRenderer: false,
         ]
