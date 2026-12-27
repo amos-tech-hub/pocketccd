@@ -220,12 +220,12 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         // at 15 fps — measured on device as 214 frames / 15 s. The look costs
         // ~21 ms a frame, so the pipeline can afford the source rate; the small
         // tolerance keeps 30 fps sources from losing every other tick to jitter.
-        guard now - lastFrameTime >= Self.minimumFrameInterval,
-              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        lastFrameTime = now
-
         let fxState = lock.withLock { (customRecipe, lightLeakEnabled, starburstEnabled, videoRecorder, opticalLens) }
         let isRecordingVideo = fxState.3?.isRecording == true
+        // Never throttle camera frame delivery during active video recording.
+        guard (isRecordingVideo || now - lastFrameTime >= Self.minimumFrameInterval),
+              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        lastFrameTime = now
 
         let state = lock.withLock { () -> FrameConfiguration? in
             // During active video recording, never let viewfinder UI latency drop a recorded frame;

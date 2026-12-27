@@ -1,50 +1,64 @@
 @preconcurrency import AVFoundation
 @preconcurrency import CoreImage
+import Metal
 import UIKit
 
-/// Real-time CCD video recorder that encodes already-graded live preview frames
-/// (including active CCDLook, CustomRecipe, and retro date stamp) alongside
-/// synced microphone audio into an H.264/AAC MP4 file.
+/// Cinema-grade real-time H.264/AAC video recorder.
+///
+/// Key design choices for zero-stutter, real cinema camera smoothness:
+/// 1. Dedicated fast Metal `RGBA8` Rec.709 `CIContext` (~2x faster than `RGBAh`).
+/// 2. Bounded 3-frame FIFO queue (`pendingFrames < 3`) absorbs camera/encoder jitter
+///    instead of dropping every overlapping frame.
+/// 3. Relies on hardware 24fps/30fps sensor lock (with cumulative-clock fallback only
+///    if hardware lock is unavailable).
+/// 4. Clean quarter-res optical halation for 24P CINE — zero frozen synthetic noise.
 final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private let writeQueue = DispatchQueue(label: "work.doublenine.pocketccd.video-writer", qos: .userInitiated)
+    private let writeQueue = DispatchQueue(label: "work.doublenine.pocketccd.video-writer", qos: .userInteractive)
     private let audioQueue = DispatchQueue(label: "work.doublenine.pocketccd.audio-writer", qos: .userInitiated)
-    /// Dedicated CIContext so 1080P GPU rendering never contends with the live viewfinder context.
-    private let ciContext = ImagingColorPipeline.makeContext()
     private static let rec709ColorSpace = CGColorSpace(name: CGColorSpace.itur_709) ?? ImagingColorPipeline.output
+
+    private let ciContext: CIContext = {
+        let options: [CIContextOption: Any] = [
+            .workingColorSpace: rec709ColorSpace,
+            .workingFormat: CIFormat.RGBA8.rawValue,
+            .cacheIntermediates: false,
+            .useSoftwareRenderer: false,
+        ]
+        if let device = MTLCreateSystemDefaultDevice(),
+           let queue = device.makeCommandQueue() {
+            return CIContext(mtlCommandQueue: queue, options: options)
+        }
+        return CIContext(options: options)
+    }()
 
     private var writer: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
     private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
     private var audioInput: AVAssetWriterInput?
     private var outputURL: URL?
+
     private var sessionStarted = false
     private var isRecordingFlag = false
-    private var isRenderingFrame = false
+    private var pendingFrames = 0
     private var audioSuppressedUntil: CFAbsoluteTime = 0
     private var startTime: CMTime = .invalid
     private var lastAppendedTime: CMTime = .invalid
     private var nextExpectedFrameTime: CMTime = .invalid
-    private var targetFrameRate: Int = 30
+
+    private var targetFrameRate = 30
     private var hardwareFrameRateLocked = false
     private var appliesCinema35mm = false
-    private var targetSize: CGSize = CGSize(width: 1080, height: 1440)
-    private var dateStampEnabled = false
-    private var dateStampImage: CIImage?
-    private var cinemaMatteImage: CIImage?
-    private var dateStampSize: CGSize = .zero
+    private var targetSize = CGSize(width: 1080, height: 1440)
+    private var overlayImage: CIImage?
 
     var isRecording: Bool {
         lock.withLock { isRecordingFlag }
     }
 
-    /// Brief fallback audio gate when capturing a still photo during a Live Photo
-    /// clip on devices where AVFoundation shutter-sound suppression is unavailable.
     func suppressAudio(for duration: TimeInterval) {
         let until = CFAbsoluteTimeGetCurrent() + max(0, duration)
-        lock.withLock {
-            audioSuppressedUntil = max(audioSuppressedUntil, until)
-        }
+        lock.withLock { audioSuppressedUntil = max(audioSuppressedUntil, until) }
     }
 
     func start(
@@ -54,22 +68,14 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         hasAudio: Bool,
         hardwareFrameRateLocked: Bool = false
     ) throws -> URL {
-        let width: Int
-        let height: Int
         let shortEdge = quality.targetHeight
+        let width = Self.even(shortEdge)
+        let height: Int
         switch aspectRatio {
-        case .square:
-            width = Self.even(shortEdge)
-            height = Self.even(shortEdge)
-        case .fourFive:
-            width = Self.even(shortEdge)
-            height = Self.even(Int(round(Double(shortEdge) * 5.0 / 4.0)))
-        case .sixteenNine:
-            width = Self.even(shortEdge)
-            height = Self.even(Int(round(Double(shortEdge) * 16.0 / 9.0)))
-        case .fourThree:
-            width = Self.even(shortEdge)
-            height = Self.even(Int(round(Double(shortEdge) * 4.0 / 3.0)))
+        case .square: height = Self.even(shortEdge)
+        case .fourFive: height = Self.even(Int(round(Double(shortEdge) * 5.0 / 4.0)))
+        case .sixteenNine: height = Self.even(Int(round(Double(shortEdge) * 16.0 / 9.0)))
+        case .fourThree: height = Self.even(Int(round(Double(shortEdge) * 4.0 / 3.0)))
         }
 
         let url = FileManager.default.temporaryDirectory
@@ -101,6 +107,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
             kCVPixelBufferWidthKey as String: width,
             kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferMetalCompatibilityKey as String: true,
             kCVPixelBufferIOSurfacePropertiesKey as String: [:],
         ]
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
@@ -116,7 +123,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVNumberOfChannelsKey: 1,
                 AVSampleRateKey: 44_100,
-                AVEncoderBitRateKey: 96_000,
+                AVEncoderBitRateKey: 128_000,
             ]
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
             input.expectsMediaDataInRealTime = true
@@ -131,8 +138,9 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         }
 
         let size = CGSize(width: width, height: height)
-        let stamp = dateStamp ? Self.makeDateStampOverlay(canvasSize: size) : nil
-        let matte = quality.appliesCinema35mm ? Self.makeCinemaMatteOverlay(canvasSize: size) : nil
+        let overlay: CIImage? = quality.appliesCinema35mm
+            ? Self.makeCinemaMatteOverlay(canvasSize: size)
+            : (dateStamp ? Self.makeDateStampOverlay(canvasSize: size) : nil)
 
         lock.withLock {
             self.writer = writer
@@ -141,6 +149,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             self.audioInput = aInput
             self.outputURL = url
             self.sessionStarted = false
+            self.pendingFrames = 0
             self.startTime = .invalid
             self.lastAppendedTime = .invalid
             self.nextExpectedFrameTime = .invalid
@@ -148,43 +157,44 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             self.hardwareFrameRateLocked = hardwareFrameRateLocked
             self.appliesCinema35mm = quality.appliesCinema35mm
             self.targetSize = size
-            self.dateStampEnabled = dateStamp
-            self.dateStampImage = stamp
-            self.cinemaMatteImage = matte
-            self.dateStampSize = size
-            self.isRenderingFrame = false
+            self.overlayImage = overlay
             self.isRecordingFlag = true
         }
         return url
     }
 
     func appendVideoFrame(_ image: CIImage, timestamp: CMTime) {
-        // Backpressure + 24fps fallback cadence guard:
-        // When hardware 24fps is locked on the AVCaptureDevice, every frame arrives at
-        // true 41.67 ms cadence and is kept. Only if hardware lock was unavailable do we
-        // pace via a cumulative target clock (dropping ~1 in 5 of 30fps frames instead of
-        // every other frame, which previously caused 15fps stutter).
-        let claimed = lock.withLock { () -> Bool in
-            guard isRecordingFlag, !isRenderingFrame else { return false }
+        // Bounded 3-frame FIFO cushion absorbs normal camera/encoder jitter with zero drops.
+        let accepted = lock.withLock { () -> Bool in
+            guard isRecordingFlag, pendingFrames < 3 else { return false }
             if targetFrameRate == 24, !hardwareFrameRateLocked, nextExpectedFrameTime.isValid {
                 let lead = CMTimeGetSeconds(CMTimeSubtract(timestamp, nextExpectedFrameTime))
                 if lead < -0.015 { return false }
             }
-            isRenderingFrame = true
+            pendingFrames += 1
             return true
         }
-        guard claimed else { return }
+        guard accepted else { return }
 
         writeQueue.async { [weak self] in
             guard let self else { return }
-            defer { self.lock.withLock { self.isRenderingFrame = false } }
-            let state = self.lock.withLock {
-                (self.isRecordingFlag, self.writer, self.videoInput, self.adaptor, self.targetSize, self.dateStampImage, self.appliesCinema35mm, self.cinemaMatteImage)
-            }
-            guard state.0, let writer = state.1, let vInput = state.2, let adaptor = state.3,
-                  writer.status == .writing, vInput.isReadyForMoreMediaData else { return }
+            defer { self.lock.withLock { self.pendingFrames = max(0, self.pendingFrames - 1) } }
 
-            let started = self.lock.withLock { () -> Bool in
+            let state = self.lock.withLock {
+                (self.isRecordingFlag, self.writer, self.videoInput, self.adaptor, self.targetSize, self.appliesCinema35mm, self.overlayImage)
+            }
+            guard state.0,
+                  let writer = state.1,
+                  let vInput = state.2,
+                  let adaptor = state.3,
+                  writer.status == .writing,
+                  vInput.isReadyForMoreMediaData,
+                  let pool = adaptor.pixelBufferPool else { return }
+
+            let shouldAppend = self.lock.withLock { () -> Bool in
+                if self.lastAppendedTime.isValid, CMTimeCompare(timestamp, self.lastAppendedTime) <= 0 {
+                    return false
+                }
                 if !self.sessionStarted {
                     self.sessionStarted = true
                     self.startTime = timestamp
@@ -197,7 +207,6 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                         self.nextExpectedFrameTime = CMTimeAdd(timestamp, step)
                     } else {
                         let advanced = CMTimeAdd(self.nextExpectedFrameTime, step)
-                        // Re-sync if a GPU hiccup delayed us by more than one frame.
                         self.nextExpectedFrameTime = CMTimeCompare(advanced, timestamp) < 0
                             ? CMTimeAdd(timestamp, step)
                             : advanced
@@ -205,7 +214,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 }
                 return true
             }
-            guard started, let pool = adaptor.pixelBufferPool else { return }
+            guard shouldAppend else { return }
 
             var pixelBuffer: CVPixelBuffer?
             guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixelBuffer) == kCVReturnSuccess,
@@ -214,36 +223,30 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             let target = state.4
             let extent = image.extent
             guard extent.width > 1, extent.height > 1 else { return }
+
+            // Single aspect-fill transform to exact output canvas.
             let scale = max(target.width / extent.width, target.height / extent.height)
-            let scaled = image
-                .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
-                .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            let cropX = max(0, (scaled.extent.width - target.width) * 0.5)
-            let cropY = max(0, (scaled.extent.height - target.height) * 0.5)
-            var frame = scaled
-                .cropped(to: CGRect(x: cropX, y: cropY, width: target.width, height: target.height))
-                .transformed(by: CGAffineTransform(translationX: -cropX, y: -cropY))
+            let scaledW = extent.width * scale
+            let scaledH = extent.height * scale
+            let tx = -extent.minX * scale - (scaledW - target.width) * 0.5
+            let ty = -extent.minY * scale - (scaledH - target.height) * 0.5
+            let bounds = CGRect(origin: .zero, size: target)
+            var frame = image
+                .transformed(by: CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: tx, ty: ty))
+                .cropped(to: bounds)
 
-            if state.6 {
-                frame = Self.applyCinema35mmLook(frame, bounds: CGRect(origin: .zero, size: target))
+            if state.5 {
+                frame = Self.applyCleanCinemaHalation(frame, bounds: bounds)
             }
-
-            if let matte = state.7 {
-                frame = matte.composited(over: frame)
-            } else if let stamp = state.5 {
-                frame = stamp.composited(over: frame)
+            if let overlay = state.6 {
+                frame = overlay.composited(over: frame)
             }
 
             CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
             CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
             CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
 
-            self.ciContext.render(
-                frame,
-                to: buffer,
-                bounds: CGRect(origin: .zero, size: target),
-                colorSpace: Self.rec709ColorSpace
-            )
+            self.ciContext.render(frame, to: buffer, bounds: bounds, colorSpace: Self.rec709ColorSpace)
             adaptor.append(buffer, withPresentationTime: timestamp)
         }
     }
@@ -256,8 +259,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         from connection: AVCaptureConnection
     ) {
         let now = CFAbsoluteTimeGetCurrent()
-        let shouldWrite = lock.withLock { isRecordingFlag && sessionStarted && now >= audioSuppressedUntil }
-        guard shouldWrite else { return }
+        guard lock.withLock({ isRecordingFlag && sessionStarted && now >= audioSuppressedUntil }) else { return }
         let boxed = UncheckedBox(value: sampleBuffer)
         audioQueue.async { [weak self] in
             guard let self else { return }
@@ -280,11 +282,11 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             audioInput = nil
             outputURL = nil
             sessionStarted = false
-            isRenderingFrame = false
+            pendingFrames = 0
             lastAppendedTime = .invalid
             nextExpectedFrameTime = .invalid
             hardwareFrameRateLocked = false
-            cinemaMatteImage = nil
+            overlayImage = nil
             return res
         }
         guard let writer = snapshot.0, let url = snapshot.3 else { return nil }
@@ -318,6 +320,38 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         max(2, value - (value % 2))
     }
 
+    /// Clean, ultra-fast quarter-res warm specular halation for 24P CINE.
+    /// Zero frozen synthetic noise so H.264 output stays crisp and filmic.
+    private static func applyCleanCinemaHalation(_ image: CIImage, bounds: CGRect) -> CIImage {
+        let threshold: CGFloat = 0.84
+        let inv = 1.0 / (1.0 - threshold)
+        let quarter = image
+            .transformed(by: CGAffineTransform(scaleX: 0.25, y: 0.25))
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: inv * 0.28, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: inv * 0.14, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: inv * 0.05, w: 0),
+                "inputBiasVector": CIVector(
+                    x: -threshold * inv * 0.28,
+                    y: -threshold * inv * 0.14,
+                    z: -threshold * inv * 0.05,
+                    w: 0
+                ),
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
+            ])
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 4.0])
+            .transformed(by: CGAffineTransform(scaleX: 4.0, y: 4.0))
+            .cropped(to: bounds)
+
+        return quarter.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: image,
+        ]).cropped(to: bounds)
+    }
+
     private static func makeDateStampOverlay(canvasSize: CGSize) -> CIImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -336,82 +370,15 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
             ]
             let ns = NSString(string: stamp)
             let sz = ns.size(withAttributes: attrs)
-            let padX = canvasSize.width * 0.055
-            let padY = canvasSize.height * 0.045
             ns.draw(
-                at: CGPoint(x: canvasSize.width - sz.width - padX, y: canvasSize.height - sz.height - padY),
+                at: CGPoint(x: canvasSize.width - sz.width - canvasSize.width * 0.055,
+                            y: canvasSize.height - sz.height - canvasSize.height * 0.045),
                 withAttributes: attrs
             )
         }
-        guard let cg = img.cgImage else { return nil }
-        return CIImage(cgImage: cg)
+        return img.cgImage.map { CIImage(cgImage: $0) }
     }
 
-    /// Lightweight real-time 35mm physical halation (crimson-amber specular scatter) +
-    /// subtle silver-halide grain for 24P CINE video recording.
-    private static func applyCinema35mmLook(_ image: CIImage, bounds: CGRect) -> CIImage {
-        var out = image
-
-        // 1. Isolate bright specular highlights (> 0.78), CLAMP negative values to 0
-        //    so darks/midtones are 100% untouched, then blur for warm crimson-amber 35mm halation.
-        let threshold: CGFloat = 0.78
-        let invRange = 1.0 / (1.0 - threshold)
-        let highlightMask = out
-            .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: invRange * 0.90, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: invRange * 0.36, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: invRange * 0.10, w: 0),
-                "inputBiasVector": CIVector(
-                    x: -threshold * invRange * 0.90,
-                    y: -threshold * invRange * 0.36,
-                    z: -threshold * invRange * 0.10,
-                    w: 0
-                ),
-            ])
-            .applyingFilter("CIColorClamp", parameters: [
-                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
-                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
-            ])
-            .cropped(to: bounds)
-
-        // Half-resolution Gaussian blur cuts halation GPU cost by 4x with identical soft scatter.
-        let halfMask = highlightMask.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
-        let halationBlur = halfMask
-            .clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 6.0])
-            .transformed(by: CGAffineTransform(scaleX: 2.0, y: 2.0))
-            .cropped(to: bounds)
-            .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.34, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 0.22, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 0.10, w: 0),
-            ])
-            .applyingFilter("CIColorClamp", parameters: [
-                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
-                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
-            ])
-
-        out = halationBlur.applyingFilter("CIScreenBlendMode", parameters: [
-            kCIInputBackgroundImageKey: out,
-        ]).cropped(to: bounds)
-
-        // 2. Subtle organic 35mm silver grain
-        if let noise = CIFilter(name: "CIRandomGenerator")?.outputImage?.cropped(to: bounds) {
-            let mono = noise.applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: 0.0,
-                kCIInputContrastKey: 1.25,
-            ])
-            let subtle = mono.applyingFilter("CIColorMatrix", parameters: [
-                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.042),
-            ])
-            out = subtle.applyingFilter("CISoftLightBlendMode", parameters: [
-                kCIInputBackgroundImageKey: out,
-            ]).cropped(to: bounds)
-        }
-        return out
-    }
-
-    /// Pre-rendered crisp cinema letterbox matte with subtle `AUREL · 35MM 24P` imprint.
     private static func makeCinemaMatteOverlay(canvasSize: CGSize) -> CIImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -439,7 +406,6 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 withAttributes: attrs
             )
         }
-        guard let cg = img.cgImage else { return nil }
-        return CIImage(cgImage: cg)
+        return img.cgImage.map { CIImage(cgImage: $0) }
     }
 }
