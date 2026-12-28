@@ -218,6 +218,9 @@ final class RollStore {
         for entry in allEntries {
             try? fm.removeItem(at: directory.appendingPathComponent(entry.fileName))
             try? fm.removeItem(at: thumbnailURL(for: entry))
+            if let liveVideo = entry.liveVideoFileName {
+                try? fm.removeItem(at: directory.appendingPathComponent(liveVideo))
+            }
         }
         try? fm.removeItem(at: negativesDirectory)
         entries = []
@@ -437,7 +440,9 @@ final class RollStore {
             id: entry.id, fileName: entry.fileName, createdAt: entry.createdAt,
             cameraRawValue: entry.cameraRawValue, mode: entry.mode,
             qualityScore: entry.qualityScore, note: String(note.prefix(120)).nilIfBlank,
-            metadata: entry.metadata
+            metadata: entry.metadata,
+            liveVideoFileName: entry.liveVideoFileName,
+            livePhotoStillTime: entry.livePhotoStillTime
         )
         if let index = entries.firstIndex(where: { $0.id == entryID }) {
             entries[index] = updated

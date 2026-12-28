@@ -3074,6 +3074,52 @@ struct CapturePathCorrectionTests {
                                                                tiffData: entry.metadata?.tiff, sourceGpsData: entry.metadata?.gps))
         #expect(OriginalFrameExposure.read(encoded.data)?.iso == 40)
     }
+
+    @MainActor
+    @Test("Updating a note preserves Live Photo video link and still time")
+    func updateNotePreservesLivePhotoFields() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let srcVideo = root.appendingPathComponent("source.mov")
+        try Data("fake-mov".utf8).write(to: srcVideo)
+
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let id = try #require(await store.add(image(), camera: .filmLook, mode: .standard,
+                                              createdAt: Date(), qualityScore: 0.8,
+                                              liveVideoURL: srcVideo, livePhotoStillTime: 0.38))
+        #expect(store.updateNote("Golden hour", forEntryID: id))
+        let restored = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        let entry = try #require(restored.entries.first)
+        #expect(entry.note == "Golden hour")
+        #expect(entry.liveVideoFileName != nil)
+        #expect(entry.livePhotoStillTime == 0.38)
+        #expect(restored.liveVideoURL(for: entry) != nil)
+    }
+
+    @MainActor
+    @Test("Clearing all photos deletes paired Live Photo video files")
+    func clearAllPhotosDeletesLiveVideos() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let srcVideo = root.appendingPathComponent("source-clear.mov")
+        try Data("fake-mov".utf8).write(to: srcVideo)
+
+        let store = RollStore(root: root, defaults: isolatedRollDefaults(for: root))
+        _ = try #require(await store.add(image(), camera: .filmLook, mode: .standard,
+                                         createdAt: Date(), qualityScore: 0.8,
+                                         liveVideoURL: srcVideo, livePhotoStillTime: 0.42))
+        let entry = try #require(store.entries.first)
+        let savedVideoURL = try #require(store.liveVideoURL(for: entry))
+        #expect(fm.fileExists(atPath: savedVideoURL.path))
+
+        store.clearAllPhotos()
+        #expect(!fm.fileExists(atPath: savedVideoURL.path))
+        #expect(store.entries.isEmpty)
+    }
 }
 
 @Suite("Roll write completion and dual recovery")

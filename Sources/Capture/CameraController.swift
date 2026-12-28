@@ -202,7 +202,7 @@ final class CameraController: NSObject {
     private let audioDataOutput = AVCaptureAudioDataOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     let previewPipeline = LivePreviewPipeline()
-    private var isVideoSessionActive = false
+    nonisolated(unsafe) private var isVideoSessionActive = false
     private let videoRecorder = CCDVideoRecorder()
     private nonisolated static let captureContext = CCDLook.sharedRenderContext
     private var activeInput: AVCaptureDeviceInput? {
@@ -403,10 +403,7 @@ final class CameraController: NSObject {
                 photoOutput.maxPhotoQualityPrioritization = .quality
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
-                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
-                }
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 if photoOutput.isResponsiveCaptureSupported {
                     photoOutput.isResponsiveCaptureEnabled = true
                 }
@@ -905,10 +902,7 @@ final class CameraController: NSObject {
                 session.addInput(newInput)
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
-                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
-                }
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1281,8 +1275,8 @@ final class CameraController: NSObject {
         }
     }
 
-    /// Encodes the finished photo once, as HEIC when the device can (about 60%
-    /// of the JPEG size at the same visible quality), JPEG otherwise. The
+    /// Encodes the finished photo once, preferring high-quality JPEG (0.95) for
+    /// universal Display P3 compatibility and falling back to HEIC (0.92). The
     /// capture-time metadata goes in either way.
     nonisolated static func encodedPhoto(
         _ image: UIImage,
@@ -1441,10 +1435,12 @@ final class CameraController: NSObject {
         recipeName: String? = nil,
         stillImageTime: TimeInterval = 0.45
     ) async -> Bool {
-        await Self.saveLivePhotoToLibrary(
+        let location = LocationTagger.shared.captureLocation()
+        return await Self.saveLivePhotoToLibrary(
             image: image,
             videoURL: videoURL,
             capturedAt: capturedAt,
+            location: location,
             metadata: metadata,
             look: look,
             recipeName: recipeName,
@@ -1456,6 +1452,7 @@ final class CameraController: NSObject {
         image: UIImage,
         videoURL: URL,
         capturedAt: Date = .now,
+        location: CLLocation? = nil,
         metadata: PhotoFrameMetadata? = nil,
         look: CCDLook? = nil,
         recipeName: String? = nil,
@@ -1481,15 +1478,23 @@ final class CameraController: NSObject {
                 image: image,
                 videoURL: videoURL,
                 capturedAt: capturedAt,
+                location: location,
                 metadata: metadata,
                 stillImageTime: stillImageTime,
                 caption: caption
             )
+            defer {
+                try? FileManager.default.removeItem(at: resources.photoURL)
+                try? FileManager.default.removeItem(at: resources.videoURL)
+            }
             let photoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "jpg")
             let videoFilename = PhotoExportNaming.filename(date: capturedAt, look: look, fileExtension: "mov")
             try await PHPhotoLibrary.shared().performChanges {
                 let request = PHAssetCreationRequest.forAsset()
                 request.creationDate = capturedAt
+                if let location {
+                    request.location = location
+                }
                 let photoOptions = PHAssetResourceCreationOptions()
                 photoOptions.originalFilename = photoFilename
                 let videoOptions = PHAssetResourceCreationOptions()
@@ -1497,8 +1502,6 @@ final class CameraController: NSObject {
                 request.addResource(with: .photo, fileURL: resources.photoURL, options: photoOptions)
                 request.addResource(with: .pairedVideo, fileURL: resources.videoURL, options: videoOptions)
             }
-            try? FileManager.default.removeItem(at: resources.photoURL)
-            try? FileManager.default.removeItem(at: resources.videoURL)
             outcome = "success"
             reason = "none"
             return true
@@ -1826,10 +1829,7 @@ final class CameraController: NSObject {
                 session.addInput(newInput)
                 let supportsProRAW = photoOutput.isAppleProRAWSupported
                 photoOutput.isAppleProRAWEnabled = supportsProRAW
-                let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
-                    !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
-                }
-                Task { @MainActor in self?.isProRAWSupported = supportsProRAW || supportsBayerRAW }
+                Task { @MainActor in self?.isProRAWSupported = supportsProRAW }
                 continuation.resume(returning: newInput)
             }
         }
@@ -1970,10 +1970,7 @@ final class CameraController: NSObject {
                     photoOutput.maxPhotoQualityPrioritization = .quality
                     let supportsProRAW = photoOutput.isAppleProRAWSupported
                     photoOutput.isAppleProRAWEnabled = supportsProRAW
-                    let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
-                        !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
-                    }
-                    Task { @MainActor in self.isProRAWSupported = supportsProRAW || supportsBayerRAW }
+                    Task { @MainActor in self.isProRAWSupported = supportsProRAW }
                 }
                 session.commitConfiguration()
                 self.isVideoSessionActive = isVideo
@@ -2216,6 +2213,7 @@ enum LivePhotoResourceBuilder {
         image: UIImage,
         videoURL: URL,
         capturedAt: Date = .now,
+        location: CLLocation? = nil,
         metadata: PhotoFrameMetadata? = nil,
         stillImageTime: TimeInterval = 0.45,
         caption: String? = nil
@@ -2224,7 +2222,7 @@ enum LivePhotoResourceBuilder {
         let directory = FileManager.default.temporaryDirectory
         let photoURL = directory.appendingPathComponent("PocketMoment-\(identifier).jpg")
         let pairedURL = directory.appendingPathComponent("PocketMoment-Live-\(identifier).mov")
-        try writeJPEG(image, identifier: identifier, capturedAt: capturedAt, metadata: metadata, caption: caption, to: photoURL)
+        try writeJPEG(image, identifier: identifier, capturedAt: capturedAt, location: location, metadata: metadata, caption: caption, to: photoURL)
         try await writePairedVideo(sourceURL: videoURL, identifier: identifier, stillImageTime: stillImageTime, to: pairedURL)
         return Resources(photoURL: photoURL, videoURL: pairedURL)
     }
@@ -2233,6 +2231,7 @@ enum LivePhotoResourceBuilder {
         _ image: UIImage,
         identifier: String,
         capturedAt: Date,
+        location: CLLocation?,
         metadata: PhotoFrameMetadata?,
         caption: String?,
         to url: URL
@@ -2245,7 +2244,7 @@ enum LivePhotoResourceBuilder {
             image: image,
             cgImage: cgImage,
             capturedAt: capturedAt,
-            location: nil,
+            location: location,
             exifData: metadata?.exif,
             tiffData: metadata?.tiff,
             sourceGpsData: metadata?.gps,

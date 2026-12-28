@@ -475,7 +475,6 @@ extension CCDLook {
                 white: look.whiteClamp,
                 chromaRolloff: look.highlightChromaRolloff,
                 skinProtection: look.skinToneProtection,
-                densityStrength: look.colorDensityStrength,
                 shadowToeFloor: shoulderConfig.shadowToeFloor,
                 aesthetic: shoulderConfig.aesthetic
             )
@@ -889,27 +888,6 @@ extension CCDLook {
     /// a creamy tint; N2 stays minimal so sodium streetlamps keep their amber core.
     /// Per-body skin-tone hue & luminance protection baked into the 3D shoulder LUT
     /// (zero extra GPU pass; keeps human skin clean & translucent under strong film LUTs).
-    /// Explicit per-body color-density compression strength (decoupled from `skinToneProtection`).
-    /// Keeps medium-format & documentary bodies crystal clear while taming oversaturated
-    /// street neon/signage on 35mm film stocks without flattening all 22 bodies together.
-    var colorDensityStrength: Float {
-        switch self {
-        case .mono, .medium, .pocket4: 0.00
-        case .fujiReala: 0.02
-        case .kodak645: 0.10
-        case .leica, .portrait: 0.15
-        case .compact, .glow: 0.25
-        case .chrome: 0.30
-        case .amber, .party: 0.35
-        case .negative: 0.38
-        case .night, .instant: 0.40
-        case .fujiNeg, .seagull: 0.42
-        case .kodakGold, .nostalgic, .filmLook: 0.45
-        case .cinema: 0.50
-        case .street: 0.52
-        }
-    }
-
     var skinToneProtection: Float {
         switch self {
         case .mono:
@@ -1374,13 +1352,12 @@ extension CCDLook {
         white: CGFloat,
         chromaRolloff: Float = 0.18,
         skinProtection: Float = 0.0,
-        densityStrength: Float = 0.0,
         shadowToeFloor: Float = 0.0,
         aesthetic: FilmAestheticProfile = .neutral
     ) -> Data {
         let key = String(
-            format: "%.3f-%.2f-%.2f-%.2f-%.4f-%.3f-%.3f-%.3f-%.3f-%.3f-%.3f-%.2f-%.3f-%.2f-p3v6",
-            Double(white), Double(chromaRolloff), Double(skinProtection), Double(densityStrength), Double(shadowToeFloor),
+            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.3f-%.3f-%.3f-%.3f-%.2f-%.3f-%.2f-p3v5",
+            Double(white), Double(chromaRolloff), Double(skinProtection), Double(shadowToeFloor),
             Double(aesthetic.shadowR), Double(aesthetic.shadowG), Double(aesthetic.shadowB),
             Double(aesthetic.highlightR), Double(aesthetic.highlightG), Double(aesthetic.highlightB),
             Double(aesthetic.filmContrast), Double(aesthetic.midtoneLift), Double(aesthetic.hueSignature)
@@ -1397,7 +1374,7 @@ extension CCDLook {
 
         let dimension = 32
         let w = Float(white)
-        let clampedDensity = min(max(densityStrength, 0.0), 1.0)
+        let densityStrength: Float = skinProtection > 0.01 ? aesthetic.hueSignature : 0.0
         var values = [Float]()
         values.reserveCapacity(dimension * dimension * dimension * 4)
         for blueIndex in 0..<dimension {
@@ -1408,7 +1385,7 @@ extension CCDLook {
                     let b = Float(blueIndex) / Float(dimension - 1)
                     let (ra, ga, ba) = applySplitToneAndContrast(red: r, green: g, blue: b, profile: aesthetic)
                     let (rt, gt, bt) = filmicShadowToe(red: ra, green: ga, blue: ba, floor: shadowToeFloor)
-                    let (rd, gd, bd) = applyFilmColorDensity(red: rt, green: gt, blue: bt, strength: clampedDensity)
+                    let (rd, gd, bd) = applyFilmColorDensity(red: rt, green: gt, blue: bt, strength: densityStrength)
                     let (rs, gs, bs) = protectSkinTone(red: rd, green: gd, blue: bd, strength: skinProtection)
                     let (ro, go, bo) = shoulderPixel(red: rs, green: gs, blue: bs,
                                                      white: w, chromaRolloff: chromaRolloff)
