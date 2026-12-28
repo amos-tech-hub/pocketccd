@@ -82,25 +82,10 @@ struct CameraSettingsView: View {
                                         }
                                         UISelectionFeedbackGenerator().selectionChanged()
                                     } label: {
-                                        HStack(spacing: 7) {
-                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                .fill(
-                                                    LinearGradient(
-                                                        colors: [theme.swatchBackground, theme.swatchAccent],
-                                                        startPoint: .topLeading,
-                                                        endPoint: .bottomTrailing
-                                                    )
-                                                )
-                                                .frame(width: 14, height: 14)
-                                                .overlay {
-                                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                        .stroke(Color.white.opacity(0.28), lineWidth: 0.6)
-                                                }
-                                            Text(theme.title)
-                                                .pocketHUDFont(11, weight: .semibold)
-                                                .lineLimit(1)
-                                        }
-                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        Text(theme.title)
+                                            .pocketHUDFont(11, weight: .semibold)
+                                            .lineLimit(1)
+                                            .frame(maxWidth: .infinity, minHeight: 34)
                                         .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                         .background(
                                             isSelected ? CameraTheme.selectedPillFill : Color.clear,
