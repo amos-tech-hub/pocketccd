@@ -116,6 +116,27 @@ enum CameraTheme {
         }
     }
 
+    static var selectedPillText: Color {
+        switch active {
+        case .obsidian: accent
+        case .matteBlack: Color.white
+        }
+    }
+
+    static var selectedPillFill: Color {
+        switch active {
+        case .obsidian: accent.opacity(0.18)
+        case .matteBlack: Color.white.opacity(0.14)
+        }
+    }
+
+    static var selectedPillBorder: Color {
+        switch active {
+        case .obsidian: accent.opacity(0.55)
+        case .matteBlack: Color.white.opacity(0.32)
+        }
+    }
+
     static let record = Color(red: 0.96, green: 0.28, blue: 0.24)
     static let controlRadius: CGFloat = 14
     static let cardRadius: CGFloat = 18
@@ -594,10 +615,19 @@ struct PocketDismissBar: View {
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
-        .background(CameraTheme.background.ignoresSafeArea(edges: .top))
-        .overlay(alignment: .bottom) { Rectangle().fill(CameraTheme.line).frame(height: 1) }
+        .padding(.top, 4)
+        .padding(.bottom, 2)
+        .background(
+            LinearGradient(
+                colors: [
+                    CameraTheme.background.opacity(0.62),
+                    CameraTheme.background.opacity(0.0),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .top)
+        )
     }
 }
 
@@ -614,7 +644,8 @@ struct PocketToggle: View {
                     .fill(isOn ? CameraTheme.accent : Color.white.opacity(0.16))
                     .frame(width: 44, height: 26)
                 Circle()
-                    .fill(isOn ? Color.black : Color.white.opacity(0.88))
+                    .fill(Color.white)
+                    .shadow(color: Color.black.opacity(0.24), radius: 2, y: 1)
                     .frame(width: 20, height: 20)
                     .padding(3)
             }

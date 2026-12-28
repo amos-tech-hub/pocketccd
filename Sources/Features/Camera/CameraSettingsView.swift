@@ -64,7 +64,7 @@ struct CameraSettingsView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 2)
-                    .padding(.top, 4)
+                    .padding(.top, 0)
                     SettingsGroup("APPEARANCE", symbol: "paintpalette") {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 11) {
@@ -73,48 +73,57 @@ struct CameraSettingsView: View {
                                     .pocketFont(14.5, weight: .medium)
                                     .foregroundStyle(CameraTheme.ink)
                             }
-                            HStack(spacing: 8) {
+                            HStack(spacing: 4) {
                                 ForEach(AppUITheme.allCases) { theme in
                                     let isSelected = ThemeStore.shared.current == theme
                                     Button {
-                                        withAnimation(.easeOut(duration: 0.18)) {
+                                        withAnimation(.easeOut(duration: 0.16)) {
                                             ThemeStore.shared.current = theme
                                         }
                                         UISelectionFeedbackGenerator().selectionChanged()
                                     } label: {
                                         HStack(spacing: 7) {
-                                            ZStack {
-                                                Circle()
-                                                    .fill(theme.swatchBackground)
-                                                    .frame(width: 18, height: 18)
-                                                Circle()
-                                                    .fill(theme.swatchAccent)
-                                                    .frame(width: 7, height: 7)
-                                            }
-                                            .overlay {
-                                                Circle().stroke(Color.white.opacity(0.28), lineWidth: 0.8)
-                                            }
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [theme.swatchBackground, theme.swatchAccent],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    )
+                                                )
+                                                .frame(width: 14, height: 14)
+                                                .overlay {
+                                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                        .stroke(Color.white.opacity(0.28), lineWidth: 0.6)
+                                                }
                                             Text(theme.title)
                                                 .pocketHUDFont(11, weight: .semibold)
                                                 .lineLimit(1)
                                         }
-                                        .frame(maxWidth: .infinity, minHeight: 38)
-                                        .foregroundStyle(isSelected ? CameraTheme.ink : CameraTheme.muted)
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                         .background(
-                                            isSelected ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.045),
-                                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            isSelected ? CameraTheme.selectedPillFill : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         )
                                         .overlay {
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(isSelected ? CameraTheme.accent.opacity(0.70) : Color.white.opacity(0.08), lineWidth: isSelected ? 1.0 : 0.7)
+                                            if isSelected {
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                    .stroke(CameraTheme.selectedPillBorder, lineWidth: 0.9)
+                                            }
                                         }
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
+                            .padding(3)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
+                            }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                        .padding(14)
                     }
                     SettingsGroup("CAMERA", symbol: "viewfinder") {
                         SettingsToggleRow("Composition grid", symbol: "grid", isOn: $gridEnabled)
@@ -141,15 +150,15 @@ struct CameraSettingsView: View {
                                                 .pocketHUDFont(11, weight: .semibold, design: .monospaced)
                                                 .tracking(0.4)
                                                 .frame(maxWidth: .infinity, minHeight: 34)
-                                                .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                                .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                                 .background(
-                                                    isSelected ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.045),
+                                                    isSelected ? CameraTheme.selectedPillFill : Color.white.opacity(0.045),
                                                     in: RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                 )
                                                 .overlay {
                                                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                         .stroke(
-                                                            isSelected ? CameraTheme.accent.opacity(0.55) : Color.white.opacity(0.07),
+                                                            isSelected ? CameraTheme.selectedPillBorder : Color.white.opacity(0.07),
                                                             lineWidth: isSelected ? 0.9 : 0.6
                                                         )
                                                 }
@@ -179,15 +188,15 @@ struct CameraSettingsView: View {
                                             .pocketHUDFont(11, weight: .semibold, design: .monospaced)
                                             .tracking(0.4)
                                             .frame(maxWidth: .infinity, minHeight: 34)
-                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                            .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                isSelected ? CameraTheme.selectedPillFill : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
                                                 if isSelected {
                                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
+                                                        .stroke(CameraTheme.selectedPillBorder, lineWidth: 0.9)
                                                 }
                                             }
                                     }
@@ -220,15 +229,15 @@ struct CameraSettingsView: View {
                                             .pocketHUDFont(11, weight: .semibold, design: .monospaced)
                                             .tracking(0.4)
                                             .frame(maxWidth: .infinity, minHeight: 34)
-                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                            .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                isSelected ? CameraTheme.selectedPillFill : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
                                                 if isSelected {
                                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
+                                                        .stroke(CameraTheme.selectedPillBorder, lineWidth: 0.9)
                                                 }
                                             }
                                     }
@@ -260,15 +269,15 @@ struct CameraSettingsView: View {
                                         Text(level.title)
                                             .pocketHUDFont(11, weight: .semibold)
                                             .frame(maxWidth: .infinity, minHeight: 34)
-                                            .foregroundStyle(isSelected ? CameraTheme.accent : CameraTheme.ink.opacity(0.78))
+                                            .foregroundStyle(isSelected ? CameraTheme.selectedPillText : CameraTheme.ink.opacity(0.78))
                                             .background(
-                                                isSelected ? CameraTheme.accent.opacity(0.18) : Color.clear,
+                                                isSelected ? CameraTheme.selectedPillFill : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             )
                                             .overlay {
                                                 if isSelected {
                                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                        .stroke(CameraTheme.accent.opacity(0.55), lineWidth: 0.9)
+                                                        .stroke(CameraTheme.selectedPillBorder, lineWidth: 0.9)
                                                 }
                                             }
                                     }
