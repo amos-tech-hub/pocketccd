@@ -1105,23 +1105,6 @@ struct CameraScreen: View {
             var exposureReleased = false
             var startedLiveClip = false
             do {
-                var liveClipStartedAt: Date?
-                if wantsFilmLive {
-                    // Do not lock hardware FPS during Film Live Photo capture so dark-room
-                    // still exposures are never capped at 1/30s.
-                    startedLiveClip = await camera.startCCDVideoRecording(
-                        quality: .hd1080,
-                        aspectRatio: ratio,
-                        dateStamp: stamp,
-                        lockFrameRate: false
-                    )
-                    if startedLiveClip {
-                        liveClipStartedAt = Date()
-                        // Allow audio-attach & preview pipeline to settle before shutter
-                        // so the Live Photo has a clean, glitch-free pre-roll.
-                        try? await Task.sleep(for: .milliseconds(420))
-                    }
-                }
                 let photo: CapturedPhoto
                 if useSelfieFill && beginSelfieFillLight() {
                     defer { endSelfieFillLight() }
@@ -1132,17 +1115,23 @@ struct CameraScreen: View {
                     photo = try await camera.capture(flashMode: nil)
                 }
 
-                // Measure the real shutter instant relative to the Live clip start so
-                // iOS Photos anchors the still keyframe without a temporal flash/jump.
-                let liveStillTimeOffset: TimeInterval = liveClipStartedAt.map {
-                    max(0.20, Date().timeIntervalSince($0) - 0.12)
-                } ?? 0.45
-
+                // Capture the Film Live motion clip strictly AFTER the still exposure
+                // finishes so AVCapturePhotoOutput never stalls AVCaptureVideoDataOutput
+                // mid-clip (eliminating the 0.4–0.6s first-second freeze and 420ms shutter lag).
                 var liveVideoURL: URL?
-                if startedLiveClip {
-                    try? await Task.sleep(for: .milliseconds(850))
-                    liveVideoURL = await camera.stopCCDVideoRecording()
-                    startedLiveClip = false
+                let liveStillTimeOffset: TimeInterval = 0.05
+                if wantsFilmLive {
+                    startedLiveClip = await camera.startCCDVideoRecording(
+                        quality: .hd1080,
+                        aspectRatio: ratio,
+                        dateStamp: stamp,
+                        lockFrameRate: false
+                    )
+                    if startedLiveClip {
+                        try? await Task.sleep(for: .milliseconds(1300))
+                        liveVideoURL = await camera.stopCCDVideoRecording()
+                        startedLiveClip = false
+                    }
                 }
 
                 // Hardware exposure is complete; unlock the shutter immediately
