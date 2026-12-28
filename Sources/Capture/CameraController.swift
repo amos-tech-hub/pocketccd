@@ -350,6 +350,7 @@ final class CameraController: NSObject {
                 session.beginConfiguration()
                 defer { session.commitConfiguration() }
                 session.sessionPreset = .photo
+                self?.isVideoSessionActive = false
 
                 // Clean any partial inputs/outputs left by a prior interrupted attempt
                 for existingInput in session.inputs { session.removeInput(existingInput) }
@@ -1942,11 +1943,14 @@ final class CameraController: NSObject {
     /// `.hd1920x1080` / `.high` (hardware-stabilized video pipeline) and applies
     /// cinema EIS stabilization when in VIDEO mode.
     func setVideoMode(_ isVideo: Bool, stabilizationEnabled: Bool) {
-        sessionQueue.async { [weak self, session, videoOutput, movieOutput] in
+        sessionQueue.async { [weak self, session, photoOutput, videoOutput, movieOutput] in
             guard let self else { return }
             if self.isVideoSessionActive != isVideo {
                 session.beginConfiguration()
                 if isVideo {
+                    // Disable ProRAW before switching away from `.photo` so Pro iPhones
+                    // always allow `.hd1920x1080` hardware EIS video stabilization.
+                    photoOutput.isAppleProRAWEnabled = false
                     if session.canSetSessionPreset(.hd1920x1080) {
                         session.sessionPreset = .hd1920x1080
                     } else if session.canSetSessionPreset(.high) {
@@ -1962,6 +1966,14 @@ final class CameraController: NSObject {
                     if #available(iOS 26.0, *) {
                         videoOutput.deliversPreviewSizedOutputBuffers = true
                     }
+                    // Restore ProRAW & quality prioritization when returning to Photo mode on Pro iPhones.
+                    photoOutput.maxPhotoQualityPrioritization = .quality
+                    let supportsProRAW = photoOutput.isAppleProRAWSupported
+                    photoOutput.isAppleProRAWEnabled = supportsProRAW
+                    let supportsBayerRAW = photoOutput.availableRawPhotoPixelFormatTypes.contains {
+                        !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+                    }
+                    Task { @MainActor in self.isProRAWSupported = supportsProRAW || supportsBayerRAW }
                 }
                 session.commitConfiguration()
                 self.isVideoSessionActive = isVideo
@@ -1999,7 +2011,8 @@ final class CameraController: NSObject {
     func startCCDVideoRecording(
         quality: CCDVideoQuality,
         aspectRatio: CaptureAspectRatio,
-        dateStamp: Bool
+        dateStamp: Bool,
+        lockFrameRate: Bool = true
     ) async -> Bool {
         guard !isRecordingVideo, !isChangingVideoRecording else { return false }
         isChangingVideoRecording = true
@@ -2011,7 +2024,7 @@ final class CameraController: NSObject {
             return false
         }
         let hasAudio = activeAudioInput != nil
-        let lockedFPS = await setCaptureFrameRate(quality.targetFrameRate)
+        let lockedFPS = lockFrameRate ? await setCaptureFrameRate(quality.targetFrameRate) : false
         do {
             _ = try videoRecorder.start(
                 quality: quality,

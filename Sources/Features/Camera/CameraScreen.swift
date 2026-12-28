@@ -1090,10 +1090,13 @@ struct CameraScreen: View {
             do {
                 var liveClipStartedAt: Date?
                 if wantsFilmLive {
+                    // Do not lock hardware FPS during Film Live Photo capture so dark-room
+                    // still exposures are never capped at 1/30s.
                     startedLiveClip = await camera.startCCDVideoRecording(
                         quality: .hd1080,
                         aspectRatio: ratio,
-                        dateStamp: stamp
+                        dateStamp: stamp,
+                        lockFrameRate: false
                     )
                     if startedLiveClip {
                         liveClipStartedAt = Date()
