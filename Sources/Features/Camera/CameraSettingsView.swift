@@ -65,6 +65,57 @@ struct CameraSettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 2)
                     .padding(.top, 4)
+                    SettingsGroup("APPEARANCE", symbol: "paintpalette") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 11) {
+                                SettingsRowIcon(symbol: "circle.lefthalf.filled")
+                                Text("Camera Finish")
+                                    .pocketFont(14.5, weight: .medium)
+                                    .foregroundStyle(CameraTheme.ink)
+                            }
+                            HStack(spacing: 8) {
+                                ForEach(AppUITheme.allCases) { theme in
+                                    let isSelected = ThemeStore.shared.current == theme
+                                    Button {
+                                        withAnimation(.easeOut(duration: 0.18)) {
+                                            ThemeStore.shared.current = theme
+                                        }
+                                        UISelectionFeedbackGenerator().selectionChanged()
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            ZStack {
+                                                Circle()
+                                                    .fill(theme.swatchBackground)
+                                                    .frame(width: 18, height: 18)
+                                                Circle()
+                                                    .fill(theme.swatchAccent)
+                                                    .frame(width: 7, height: 7)
+                                            }
+                                            .overlay {
+                                                Circle().stroke(Color.white.opacity(0.28), lineWidth: 0.8)
+                                            }
+                                            Text(theme.title)
+                                                .pocketHUDFont(11, weight: .semibold)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 38)
+                                        .foregroundStyle(isSelected ? CameraTheme.ink : CameraTheme.muted)
+                                        .background(
+                                            isSelected ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.045),
+                                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        )
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(isSelected ? CameraTheme.accent.opacity(0.70) : Color.white.opacity(0.08), lineWidth: isSelected ? 1.0 : 0.7)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                    }
                     SettingsGroup("CAMERA", symbol: "viewfinder") {
                         SettingsToggleRow("Composition grid", symbol: "grid", isOn: $gridEnabled)
                         SettingsDivider()

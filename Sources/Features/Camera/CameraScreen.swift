@@ -101,6 +101,7 @@ struct CameraScreen: View {
     @State private var paywallSource: PaywallSource = .camera
     @State private var showUpgrade = false
     @State private var showRollFull = false
+    @State private var isCameraDrawerOpen = false
     @AppStorage("hasSeenCaptureGuide") private var hasSeenCaptureGuide = false
     @AppStorage("dismissedLibraryTryPrompt") private var dismissedLibraryTryPrompt = false
     @State private var showCaptureGuide = false
@@ -115,12 +116,13 @@ struct CameraScreen: View {
         CCDVideoQuality(rawValue: videoQualityRaw) ?? .hd1080
     }
 
-    /// Keep the screen awake only while actively viewing/shooting on the live
-    /// camera viewfinder (photo or video); restore normal auto-lock on all
-    /// secondary screens, sheets, or background transitions.
-    private var shouldKeepScreenAwake: Bool {
+    /// True only when the live camera viewfinder is the active foreground screen
+    /// with no full-screen modal (Look Selector, Roll, Settings, Recipe Studio,
+    /// Paywall, or capture review) covering it. Disables hardware shutter,
+    /// gesture shutter, and background haptic triggers whenever off-viewfinder.
+    private var isViewfinderActive: Bool {
         scenePhase == .active
-            && camera.issue == nil
+            && !isCameraDrawerOpen
             && !showSettings
             && !showRoll
             && !showResult
@@ -128,6 +130,13 @@ struct CameraScreen: View {
             && !showRecipeStudio
             && !showRollFull
             && recordedVideoURL == nil
+    }
+
+    /// Keep the screen awake only while actively viewing/shooting on the live
+    /// camera viewfinder (photo or video); restore normal auto-lock on all
+    /// secondary screens, sheets, or background transitions.
+    private var shouldKeepScreenAwake: Bool {
+        isViewfinderActive && camera.issue == nil
     }
 
     private var shareFrameStyleBinding: Binding<ShareFrameStyle> {
@@ -286,7 +295,8 @@ struct CameraScreen: View {
                     rollCount: rollStore.entries.count,
                     onRoll: { showRoll = true },
                     onSettings: { showSettings = true },
-                    onShutter: beginCapture
+                    onShutter: beginCapture,
+                    isCameraDrawerOpen: $isCameraDrawerOpen
                 )
             }
 
@@ -400,7 +410,7 @@ struct CameraScreen: View {
                     .allowsHitTesting(false)
             }
 
-            HardwareShutterView(isEnabled: !camera.isCapturing && captureProgress == nil && countdown == nil) {
+            HardwareShutterView(isEnabled: isViewfinderActive && !camera.isCapturing && captureProgress == nil && countdown == nil) {
                 beginCapture()
             }
             .frame(width: 1, height: 1)
@@ -492,6 +502,12 @@ struct CameraScreen: View {
         }
         .onChange(of: gestureShutterEnabled) { _, _ in updateGestureDetection() }
         .onChange(of: timerMode) { _, _ in updateGestureDetection() }
+        .onChange(of: isViewfinderActive) { _, active in
+            updateGestureDetection()
+            if !active {
+                cancelCountdown()
+            }
+        }
         .onChange(of: sensorFingerprintEnabled) { _, enabled in
             camera.previewPipeline.update(sensorFingerprintEnabled: enabled)
         }
@@ -940,13 +956,14 @@ struct CameraScreen: View {
 
     private func updateGestureDetection() {
         camera.previewPipeline.setGestureDetection(
-            enabled: gestureShutterEnabled && timerMode != .off
+            enabled: isViewfinderActive && gestureShutterEnabled && timerMode != .off
         ) {
             beginCapture()
         }
     }
 
     private func beginCapture() {
+        guard isViewfinderActive else { return }
         if isVideoMode {
             toggleCCDVideoRecording()
             return

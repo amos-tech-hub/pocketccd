@@ -1337,9 +1337,7 @@
     "+2" : {
       "shouldTranslate" : false
     },
-    "1" : {
-
-    },
+    "1" : {},
     "1 FRAME · ONE EVENING" : {
       "localizations" : {
         "de" : {
@@ -1496,9 +1494,7 @@
         }
       }
     },
-    "2" : {
-
-    },
+    "2" : {},
     "2 free" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3155,9 +3151,7 @@
         }
       }
     },
-    "65:24" : {
-
-    },
+    "65:24" : {},
     "100% private" : {
       "localizations" : {
         "de" : {
@@ -23638,9 +23632,7 @@
         }
       }
     },
-    "FX" : {
-
-    },
+    "FX" : {},
     "FX & FRAME" : {
       "localizations" : {
         "de" : {
@@ -40871,9 +40863,7 @@
         }
       }
     },
-    "RAW" : {
-
-    },
+    "RAW" : {},
     "RAW · P3 pill" : {
       "localizations" : {
         "de" : {
@@ -60500,6 +60490,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無需離開取景器即可變焦"
+          }
+        }
+      }
+    },
+    "APPEARANCE" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外观"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観"
+          }
+        }
+      }
+    },
+    "Camera Finish" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机身主题"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボディカラー"
+          }
+        }
+      }
+    },
+    "Darkroom" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗房黑金"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗室"
+          }
+        }
+      }
+    },
+    "Matte Black" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哑光纯黑"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マットブラック"
+          }
+        }
+      }
+    },
+    "Titanium" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷调钛灰"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チタン"
           }
         }
       }

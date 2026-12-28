@@ -44,7 +44,7 @@ struct CameraChrome: View {
     let onRoll: () -> Void
     let onSettings: () -> Void
     let onShutter: () -> Void
-    @State private var isCameraDrawerOpen = false
+    @Binding var isCameraDrawerOpen: Bool
     @State private var showLensDrawer = false
     @State private var showExposureSlider = false
     @State private var activeFilmToast: CCDLook? = nil

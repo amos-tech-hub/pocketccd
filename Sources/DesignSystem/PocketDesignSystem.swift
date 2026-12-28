@@ -1,60 +1,267 @@
 import SwiftUI
 import UIKit
 
+enum AppUITheme: String, CaseIterable, Identifiable {
+    case obsidian
+    case matteBlack
+    case graphite
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .obsidian: "Darkroom"
+        case .matteBlack: "Matte Black"
+        case .graphite: "Titanium"
+        }
+    }
+
+    var swatchBackground: Color {
+        switch self {
+        case .obsidian: Color(red: 0.085, green: 0.064, blue: 0.072)
+        case .matteBlack: Color(red: 0.02, green: 0.02, blue: 0.025)
+        case .graphite: Color(red: 0.14, green: 0.155, blue: 0.18)
+        }
+    }
+
+    var swatchAccent: Color {
+        switch self {
+        case .obsidian: Color(red: 0.96, green: 0.46, blue: 0.28)
+        case .matteBlack: Color(red: 0.92, green: 0.24, blue: 0.22)
+        case .graphite: Color(red: 0.78, green: 0.84, blue: 0.92)
+        }
+    }
+}
+
+@Observable
+final class ThemeStore {
+    static let storageKey = "pocketCCD.uiTheme"
+    static let shared = ThemeStore()
+
+    var current: AppUITheme {
+        didSet {
+            UserDefaults.standard.set(current.rawValue, forKey: Self.storageKey)
+        }
+    }
+
+    private init() {
+        let raw = UserDefaults.standard.string(forKey: Self.storageKey)
+        self.current = raw.flatMap(AppUITheme.init(rawValue:)) ?? .obsidian
+    }
+}
+
 enum CameraTheme {
-    // Aurel Flagship Identity — Warm Darkroom Velvet + 35mm Crimson-Amber Light Leak + Liquid Glass
-    static let ink = Color(red: 0.97, green: 0.955, blue: 0.94)
-    static let muted = Color(red: 0.68, green: 0.63, blue: 0.62)
-    static let panel = Color(red: 0.105, green: 0.082, blue: 0.088)
-    static let background = Color(red: 0.065, green: 0.050, blue: 0.056)
-    static let cameraWell = Color(red: 0.145, green: 0.118, blue: 0.125)
-    static let line = Color.white.opacity(0.13)
-    // Signature Aurel Ember (echoing the 35mm crimson-amber light leak App Icon)
-    static let accent = Color(red: 0.96, green: 0.46, blue: 0.28)
-    static let accentGold = Color(red: 0.98, green: 0.68, blue: 0.30)
-    static let shutter = Color(red: 0.96, green: 0.94, blue: 0.92)
+    private static var active: AppUITheme { ThemeStore.shared.current }
+
+    static var ink: Color {
+        switch active {
+        case .obsidian: Color(red: 0.97, green: 0.955, blue: 0.94)
+        case .matteBlack: Color(white: 0.97)
+        case .graphite: Color(red: 0.95, green: 0.965, blue: 0.98)
+        }
+    }
+
+    static var muted: Color {
+        switch active {
+        case .obsidian: Color(red: 0.68, green: 0.63, blue: 0.62)
+        case .matteBlack: Color(white: 0.58)
+        case .graphite: Color(red: 0.60, green: 0.64, blue: 0.70)
+        }
+    }
+
+    static var panel: Color {
+        switch active {
+        case .obsidian: Color(red: 0.105, green: 0.082, blue: 0.088)
+        case .matteBlack: Color(red: 0.065, green: 0.065, blue: 0.072)
+        case .graphite: Color(red: 0.135, green: 0.148, blue: 0.172)
+        }
+    }
+
+    static var background: Color {
+        switch active {
+        case .obsidian: Color(red: 0.065, green: 0.050, blue: 0.056)
+        case .matteBlack: Color(red: 0.015, green: 0.015, blue: 0.018)
+        case .graphite: Color(red: 0.085, green: 0.095, blue: 0.115)
+        }
+    }
+
+    static var cameraWell: Color {
+        switch active {
+        case .obsidian: Color(red: 0.145, green: 0.118, blue: 0.125)
+        case .matteBlack: Color(red: 0.10, green: 0.10, blue: 0.11)
+        case .graphite: Color(red: 0.18, green: 0.195, blue: 0.225)
+        }
+    }
+
+    static var line: Color {
+        switch active {
+        case .obsidian: Color.white.opacity(0.13)
+        case .matteBlack: Color.white.opacity(0.12)
+        case .graphite: Color(red: 0.80, green: 0.86, blue: 0.95).opacity(0.16)
+        }
+    }
+
+    static var accent: Color {
+        switch active {
+        case .obsidian: Color(red: 0.96, green: 0.46, blue: 0.28)
+        case .matteBlack: Color(red: 0.94, green: 0.26, blue: 0.24)
+        case .graphite: Color(red: 0.78, green: 0.84, blue: 0.92)
+        }
+    }
+
+    static var accentGold: Color {
+        switch active {
+        case .obsidian: Color(red: 0.98, green: 0.68, blue: 0.30)
+        case .matteBlack: Color(white: 0.92)
+        case .graphite: Color(red: 0.86, green: 0.82, blue: 0.72)
+        }
+    }
+
+    static var shutter: Color {
+        switch active {
+        case .obsidian: Color(red: 0.96, green: 0.94, blue: 0.92)
+        case .matteBlack: Color(white: 0.96)
+        case .graphite: Color(red: 0.92, green: 0.94, blue: 0.97)
+        }
+    }
+
     static let record = Color(red: 0.96, green: 0.28, blue: 0.24)
     static let controlRadius: CGFloat = 14
     static let cardRadius: CGFloat = 18
     static let heroRadius: CGFloat = 22
 
-    static let emberGradient = LinearGradient(
-        colors: [
-            Color(red: 0.98, green: 0.64, blue: 0.26),
-            Color(red: 0.93, green: 0.34, blue: 0.26),
-            Color(red: 0.74, green: 0.16, blue: 0.30),
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static var emberGradient: LinearGradient {
+        switch active {
+        case .obsidian:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.98, green: 0.64, blue: 0.26),
+                    Color(red: 0.93, green: 0.34, blue: 0.26),
+                    Color(red: 0.74, green: 0.16, blue: 0.30),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .matteBlack:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.96, green: 0.32, blue: 0.28),
+                    Color(red: 0.84, green: 0.16, blue: 0.18),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .graphite:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.84, green: 0.88, blue: 0.94),
+                    Color(red: 0.56, green: 0.64, blue: 0.76),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
 
-    static let glassBorder = LinearGradient(
-        colors: [
-            Color.white.opacity(0.28),
-            Color.white.opacity(0.08),
-            Color(red: 0.96, green: 0.46, blue: 0.28).opacity(0.14),
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static var glassBorder: LinearGradient {
+        switch active {
+        case .obsidian:
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.28),
+                    Color.white.opacity(0.08),
+                    Color(red: 0.96, green: 0.46, blue: 0.28).opacity(0.14),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .matteBlack:
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.24),
+                    Color.white.opacity(0.07),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .graphite:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.88, green: 0.92, blue: 0.98).opacity(0.30),
+                    Color.white.opacity(0.08),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
 
-    static let metallicPanel = LinearGradient(
-        colors: [
-            Color(red: 0.12, green: 0.088, blue: 0.096).opacity(0.86),
-            Color(red: 0.072, green: 0.054, blue: 0.060).opacity(0.94),
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-    static let shutterRingGradient = LinearGradient(
-        colors: [
-            Color(red: 0.99, green: 0.74, blue: 0.42),
-            Color(red: 0.94, green: 0.42, blue: 0.30),
-            Color(red: 0.84, green: 0.76, blue: 0.74),
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static var metallicPanel: LinearGradient {
+        switch active {
+        case .obsidian:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.12, green: 0.088, blue: 0.096).opacity(0.86),
+                    Color(red: 0.072, green: 0.054, blue: 0.060).opacity(0.94),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .matteBlack:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.08, blue: 0.09).opacity(0.90),
+                    Color(red: 0.02, green: 0.02, blue: 0.025).opacity(0.96),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .graphite:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.16, green: 0.175, blue: 0.205).opacity(0.90),
+                    Color(red: 0.095, green: 0.105, blue: 0.128).opacity(0.95),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    }
+
+    static var shutterRingGradient: LinearGradient {
+        switch active {
+        case .obsidian:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.99, green: 0.74, blue: 0.42),
+                    Color(red: 0.94, green: 0.42, blue: 0.30),
+                    Color(red: 0.84, green: 0.76, blue: 0.74),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .matteBlack:
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.95),
+                    Color(white: 0.68),
+                    Color.white.opacity(0.85),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .graphite:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.90, green: 0.93, blue: 0.98),
+                    Color(red: 0.62, green: 0.68, blue: 0.76),
+                    Color(red: 0.82, green: 0.86, blue: 0.92),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
     static let control: CGFloat = 40
     static let hit: CGFloat = 44
     static let paper = Color(red: 0.925, green: 0.914, blue: 0.875)

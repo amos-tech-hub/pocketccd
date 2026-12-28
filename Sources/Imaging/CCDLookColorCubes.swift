@@ -441,9 +441,27 @@ extension CCDLook {
     /// to avoid first-frame hiccups without eagerly inflating all 18 bodies into RAM.
     /// Shared shoulder configuration used by both `prewarmCubes()` and
     /// `processed()` so prewarming always hits the exact runtime cache entry.
+    /// Airy Japanese & nostalgic 35mm film stocks receive a subtle matte shadow
+    /// toe lift (faded silver-halide blacks) while medium-format & documentary
+    /// bodies (`X2D / M11 / RA / PK4 / GR3 / M1`) keep crisp deep blacks.
     var finishingShoulderConfig: (aesthetic: FilmAestheticProfile, shadowToeFloor: Float) {
         let a = filmAesthetic
         guard bundledLUT != nil else { return (a, shadowToeFloor) }
+        let filmToeFloor: Float
+        switch self {
+        case .glow, .instant:
+            filmToeFloor = 0.062
+        case .kodakGold, .kodak645, .nostalgic:
+            filmToeFloor = 0.044
+        case .fujiNeg, .negative:
+            filmToeFloor = 0.034
+        case .filmLook, .compact, .night, .amber, .party:
+            filmToeFloor = 0.026
+        case .cinema:
+            filmToeFloor = 0.022
+        case .medium, .leica, .fujiReala, .pocket4, .street, .mono, .portrait, .chrome, .seagull:
+            filmToeFloor = 0.0
+        }
         return (
             FilmAestheticProfile(
                 shadowR: a.shadowR,
@@ -456,7 +474,7 @@ extension CCDLook {
                 midtoneLift: 0.0,
                 hueSignature: a.hueSignature * 0.65
             ),
-            0.0
+            filmToeFloor
         )
     }
 
@@ -1356,7 +1374,7 @@ extension CCDLook {
         aesthetic: FilmAestheticProfile = .neutral
     ) -> Data {
         let key = String(
-            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.3f-%.3f-%.3f-%.3f-%.2f-%.3f-%.2f-p3v5",
+            format: "%.3f-%.2f-%.2f-%.4f-%.3f-%.3f-%.3f-%.3f-%.3f-%.3f-%.2f-%.3f-%.2f-p3v7",
             Double(white), Double(chromaRolloff), Double(skinProtection), Double(shadowToeFloor),
             Double(aesthetic.shadowR), Double(aesthetic.shadowG), Double(aesthetic.shadowB),
             Double(aesthetic.highlightR), Double(aesthetic.highlightG), Double(aesthetic.highlightB),

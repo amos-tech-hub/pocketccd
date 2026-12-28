@@ -65,31 +65,31 @@ extension CCDLook {
     }
 
     var bundledLUT: BundledLUTSpec? {
-        // Calibrated 0.72–0.82 LUT strength keeps every camera's signature palette
-        // while preserving airy 248–251 highlight translucency, clean skin tones,
-        // and natural cool/warm separation instead of 100% over-baked dullness.
+        // Calibrated 0.78–0.88 LUT strength gives 35mm film stocks unmistakable
+        // analog color character while preserving luminous 248–251 highlights
+        // via whiteCeiling lift and keeping documentary/medium-format bodies clean.
         switch self {
-        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.996)
-        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.984)
-        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.72, flashStrength: 0.65, whiteCeiling: 0.992)
-        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.996)
-        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.986)
-        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.996)
-        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.996)
-        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.994)
-        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.962)
-        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.994)
-        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.976)
+        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.996)
+        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.984)
+        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.992)
+        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.996)
+        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.986)
+        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.996)
+        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.996)
+        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.994)
+        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.962)
+        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.85, flashStrength: 0.75, whiteCeiling: 0.994)
+        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.88, flashStrength: 0.76, whiteCeiling: 0.976)
         case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 1.0, flashStrength: 0.94, whiteCeiling: 0.994)
-        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.986)
-        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.994)
-        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.982)
-        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.986)
-        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.76, flashStrength: 0.68, whiteCeiling: 0.990)
-        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.992)
-        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.996)
-        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.988)
-        case .pocket4: BundledLUTSpec(resourceName: "V4_pocket4", strength: 0.76, flashStrength: 0.70, whiteCeiling: 0.994)
+        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.986)
+        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.82, flashStrength: 0.72, whiteCeiling: 0.994)
+        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.86, flashStrength: 0.74, whiteCeiling: 0.982)
+        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.986)
+        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.990)
+        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.992)
+        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.82, flashStrength: 0.74, whiteCeiling: 0.996)
+        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.88, flashStrength: 0.76, whiteCeiling: 0.988)
+        case .pocket4: BundledLUTSpec(resourceName: "V4_pocket4", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.994)
         case .seagull: nil
         }
     }

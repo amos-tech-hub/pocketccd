@@ -449,11 +449,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         if noiseAmount > 0.0005, let rawNoise = CIFilter(name: "CIRandomGenerator")?.outputImage {
             let isFullRes = max(extent.width, extent.height) >= 1200
             let shortSide = min(extent.width, extent.height)
-            // Authentic 35mm silver-halide micro-grain (~2.2px at 12 MP) with
-            // tactile film-scan presence in shadows & midtones while staying
-            // clean in bright skies and sunlit highlights.
-            let fineScale = max(shortSide / (isFullRes ? 1350 : 1200), 0.65)
-            let fineBlur = max(0.26, 0.32 * fineScale)
+            // Authentic 35mm silver-halide organic grain (~2.8px clusters at 12 MP)
+            // visible on mobile screens & social feeds without harsh 1px digital noise.
+            let fineScale = max(shortSide / (isFullRes ? 1080 : 960), 0.72)
+            let fineBlur = max(0.28, 0.34 * fineScale)
             let opaqueNoise = rawNoise.applyingFilter("CIColorClamp", parameters: [
                 "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 1),
                 "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
@@ -464,11 +463,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 .cropped(to: extent.insetBy(dx: -4, dy: -4))
                 .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: fineBlur])
                 .cropped(to: extent)
-            // Subtle organic emulsion clump layer on full-res film stills (25% weight)
+            // Organic emulsion clump layer on full-res film stills (48% premultiplied weight)
             let combinedNoise: CIImage
             if isFullRes && (isColorFilmEmulsion || self == .mono) {
-                let clumpScale = fineScale * 1.75
-                let clumpBlur = max(0.45, 0.34 * clumpScale)
+                let clumpScale = fineScale * 1.85
+                let clumpBlur = max(0.48, 0.36 * clumpScale)
                 let clumpNoise = opaqueNoise
                     .transformed(by: CGAffineTransform(scaleX: clumpScale, y: clumpScale))
                     .transformed(by: CGAffineTransform(translationX: offsetX + 137, y: offsetY + 251))
@@ -476,14 +475,14 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: clumpBlur])
                     .cropped(to: extent)
                 // CRITICAL: Core Image CISourceOverCompositing requires
-                // premultiplied alpha (RGB * 0.42 alongside A * 0.42). Leaving
+                // premultiplied alpha (RGB * 0.48 alongside A * 0.48). Leaving
                 // RGB at 1.0 shifted combinedNoise mean from 0.50 to 0.79 and
                 // injected a milky fog across all film midtones!
                 let clumpWeighted = clumpNoise.applyingFilter("CIColorMatrix", parameters: [
-                    "inputRVector": CIVector(x: 0.42, y: 0, z: 0, w: 0),
-                    "inputGVector": CIVector(x: 0, y: 0.42, z: 0, w: 0),
-                    "inputBVector": CIVector(x: 0, y: 0, z: 0.42, w: 0),
-                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.42)
+                    "inputRVector": CIVector(x: 0.48, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0.48, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0.48, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.48)
                 ])
                 combinedNoise = clumpWeighted
                     .applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: fineNoise])
@@ -492,12 +491,12 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 combinedNoise = fineNoise
             }
             let grainSource = isColorFilmEmulsion
-                ? Self.emulsionGrainSource(combinedNoise, chromaMix: 0.16)
+                ? Self.emulsionGrainSource(combinedNoise, chromaMix: 0.18)
                 : Self.neutralGrainSource(combinedNoise)
-            // Per-body organic 35mm silver-halide grain: scales faithfully from
-            // ultra-fine rangefinder/documentary grain to tactile 35mm film stocks
-            // instead of forcing a uniform floor across every body.
-            let amplitude = min(max(noiseAmount * 9.5, isColorFilmEmulsion || self == .mono ? 0.055 : 0.022), 0.145)
+            // Per-body organic 35mm silver-halide grain: tactile film-scan presence
+            // on 35mm/cinema/mono stocks while keeping documentary bodies refined.
+            let maxAmp: CGFloat = (isColorFilmEmulsion || self == .mono) ? 0.175 : 0.135
+            let amplitude = min(max(noiseAmount * 10.5, isColorFilmEmulsion || self == .mono ? 0.068 : 0.022), maxAmp)
             let centeredGrain = grainSource.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: amplitude * 1.15, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: amplitude * 0.95, z: 0, w: 0),
@@ -515,17 +514,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
                 ])
                 .cropped(to: extent)
-            // Midtone-centered bell curve: gentle 0.28 in deep shadows (clean
-            // velvety darks), peaks at 0.92 in midtones, tapers to 0.14 in bright
-            // skies/skylights so daytime blues stay crystal smooth.
+            // Shadow-to-midtone analog grain curve: preserves rich tactile grain
+            // in matte shadows (0.56) and midtones (1.0), tapering smoothly to
+            // 0.16 in bright skies/highlights so highlights stay clean & luminous.
             let lumaMask = Self.neutralGrainSource(srgbBase)
                 .applyingFilter("CIColorPolynomial", parameters: [
-                    "inputRedCoefficients": CIVector(x: 0.28, y: 2.55, z: -2.68, w: 0),
-                    "inputGreenCoefficients": CIVector(x: 0.28, y: 2.55, z: -2.68, w: 0),
-                    "inputBlueCoefficients": CIVector(x: 0.28, y: 2.55, z: -2.68, w: 0)
+                    "inputRedCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0),
+                    "inputGreenCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0),
+                    "inputBlueCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0)
                 ])
                 .applyingFilter("CIColorClamp", parameters: [
-                    "inputMinComponents": CIVector(x: 0.18, y: 0.18, z: 0.18, w: 1),
+                    "inputMinComponents": CIVector(x: 0.16, y: 0.16, z: 0.16, w: 1),
                     "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
                 ])
                 .cropped(to: extent)
