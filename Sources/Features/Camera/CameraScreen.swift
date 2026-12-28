@@ -799,6 +799,7 @@ struct CameraScreen: View {
             onLockAEAF: lockAEAF,
             onZoom: camera.adjustZoom,
             onExposureDrag: handleViewfinderExposureDrag,
+            onSwipeLook: swipeCameraBody,
             onCycleAspectRatio: cycleAspectRatio,
             availableLenses: camera.availableLenses,
             selectedLens: camera.selectedLens,
@@ -813,6 +814,19 @@ struct CameraScreen: View {
             },
             availableArea: viewfinderArea
         )
+    }
+
+    private func swipeCameraBody(step: Int) {
+        guard isViewfinderActive, !camera.isRecordingVideo, !camera.isCapturing,
+              !isProcessingCapture, countdown == nil else { return }
+        let looks = VisibleCameraStore.visibleLooks()
+        guard looks.count > 1 else { return }
+        let currentIndex = looks.firstIndex(of: selectedLook) ?? 0
+        let nextIndex = (currentIndex + step + looks.count) % looks.count
+        selectedLook = looks[nextIndex]
+        let gen = UIImpactFeedbackGenerator(style: .light)
+        gen.prepare()
+        gen.impactOccurred(intensity: 0.55)
     }
 
     private func cycleAspectRatio() {

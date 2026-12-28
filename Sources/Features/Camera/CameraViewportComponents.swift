@@ -27,6 +27,7 @@ struct CameraViewport: View {
     let onLockAEAF: (CGPoint, CGPoint) -> Void
     let onZoom: (CGFloat) -> Void
     let onExposureDrag: (CGFloat, Bool) -> Void
+    var onSwipeLook: (Int) -> Void = { _ in }
     let onCycleAspectRatio: () -> Void
     let availableLenses: [CameraLens]
     let selectedLens: CameraLens
@@ -75,6 +76,7 @@ struct CameraViewport: View {
                 },
                 onZoom: onZoom,
                 onExposureDrag: onExposureDrag,
+                onSwipeLook: onSwipeLook,
                 canDragExposure: focusPoint != nil
             )
                 .transaction { transaction in

@@ -16,6 +16,7 @@ struct CameraPreview: UIViewRepresentable {
     let onLockAEAF: (CGPoint, CGPoint) -> Void
     let onZoom: (CGFloat) -> Void
     let onExposureDrag: (CGFloat, Bool) -> Void
+    var onSwipeLook: (Int) -> Void = { _ in }
     let canDragExposure: Bool
 
     func makeCoordinator() -> Coordinator {
@@ -24,6 +25,7 @@ struct CameraPreview: UIViewRepresentable {
             onLockAEAF: onLockAEAF,
             onZoom: onZoom,
             onExposureDrag: onExposureDrag,
+            onSwipeLook: onSwipeLook,
             canDragExposure: canDragExposure
         )
     }
@@ -54,10 +56,18 @@ struct CameraPreview: UIViewRepresentable {
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.dragExposure(_:)))
         pan.maximumNumberOfTouches = 1
         pan.delegate = context.coordinator
+        let swipeLeft = UISwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swipeLook(_:)))
+        swipeLeft.direction = .left
+        let swipeRight = UISwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swipeLook(_:)))
+        swipeRight.direction = .right
+        tap.require(toFail: swipeLeft)
+        tap.require(toFail: swipeRight)
         view.addGestureRecognizer(tap)
         view.addGestureRecognizer(longPress)
         view.addGestureRecognizer(pinch)
         view.addGestureRecognizer(pan)
+        view.addGestureRecognizer(swipeLeft)
+        view.addGestureRecognizer(swipeRight)
         context.coordinator.previewView = view
         return view
     }
@@ -67,6 +77,7 @@ struct CameraPreview: UIViewRepresentable {
         context.coordinator.onLockAEAF = onLockAEAF
         context.coordinator.onZoom = onZoom
         context.coordinator.onExposureDrag = onExposureDrag
+        context.coordinator.onSwipeLook = onSwipeLook
         context.coordinator.canDragExposure = canDragExposure
         pipeline.update(look: look)
         pipeline.update(aspectRatio: aspectRatio)
@@ -97,6 +108,7 @@ struct CameraPreview: UIViewRepresentable {
         var onLockAEAF: (CGPoint, CGPoint) -> Void
         var onZoom: (CGFloat) -> Void
         var onExposureDrag: (CGFloat, Bool) -> Void
+        var onSwipeLook: (Int) -> Void
         var canDragExposure: Bool
 
         init(
@@ -104,12 +116,14 @@ struct CameraPreview: UIViewRepresentable {
             onLockAEAF: @escaping (CGPoint, CGPoint) -> Void,
             onZoom: @escaping (CGFloat) -> Void,
             onExposureDrag: @escaping (CGFloat, Bool) -> Void,
+            onSwipeLook: @escaping (Int) -> Void,
             canDragExposure: Bool
         ) {
             self.onFocus = onFocus
             self.onLockAEAF = onLockAEAF
             self.onZoom = onZoom
             self.onExposureDrag = onExposureDrag
+            self.onSwipeLook = onSwipeLook
             self.canDragExposure = canDragExposure
         }
 
@@ -149,6 +163,15 @@ struct CameraPreview: UIViewRepresentable {
                 previewView?.pipelineRef?.setInteraction(active: false)
             default:
                 break
+            }
+        }
+
+        @objc func swipeLook(_ recognizer: UISwipeGestureRecognizer) {
+            guard recognizer.state == .ended else { return }
+            switch recognizer.direction {
+            case .left: onSwipeLook(1)
+            case .right: onSwipeLook(-1)
+            default: break
             }
         }
 
