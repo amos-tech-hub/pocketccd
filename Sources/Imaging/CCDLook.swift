@@ -318,6 +318,17 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         let pitch = max(min(extent.width, extent.height) / 3024, 0.02)
         let glowScale = sceneGlowScale(conditions.ev100)
 
+        // STAGE 0: Non-Pro Daylight Edge De-Halo (strictly `!isProRAW`, `EV100 > 8.5`,
+        // full-res still captures only, zero effect on indoor/night/faces/viewfinder).
+        // Shaves Apple Deep Fusion's 1–2px white/cyan oversharpening halo along sky-branch
+        // and architectural edges BEFORE the filmic LUT & halation stages amplify it.
+        let deHaloWeight = (effects.contains(.denoise) && !conditions.isProRAW && max(extent.width, extent.height) >= 1600)
+            ? Self.daylightDeHaloStrength(conditions: conditions)
+            : 0
+        let cleanInput = deHaloWeight > 0.01
+            ? Self.applyingDaylightDeHalo(input, strength: deHaloWeight, pitch: pitch, faceRects: conditions.faceRects)
+            : input
+
         // STAGE 1: Sensitometric Anti-Smart-HDR Filmic Curve (for .plut bodies)
         // or legacy exposure/temp (for procedural .seagull / .pocket4).
         // Apple's multi-frame fusion lifts dark-room shadows and compresses lamp
@@ -325,7 +336,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // before the 3D LUT restores true 35mm optical contrast (deep moody darks,
         // warm rattan/skin midtones, glowing 248 lamps) across BOTH dim interiors
         // and bright daylight portraits without clipping whites or crushing blacks.
-        var graded = self == .mono ? Self.monochrome(input) : input
+        var graded = self == .mono ? Self.monochrome(cleanInput) : cleanInput
         if let gain = balanceGain, abs(gain - 1.0) > 0.005 {
             let clampedGain = min(max(gain, 0.85), 1.15)
             graded = graded.applyingFilter("CIColorMatrix", parameters: [
@@ -631,6 +642,150 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// Pure medium-format glass (X2D / 645D) renders clean, grain-free tonal transitions.
     private var isZeroGrainBody: Bool {
         self == .medium || self == .kodak645 || self == .pocket4
+    }
+
+    /// Scene-isolated Daylight De-Halo weight: strictly 0 in indoor, evening, and
+    /// night scenes (`EV100 <= 8.5` or `ISO >= 160`) so dark-room captures remain
+    /// 100% pixel-identical, ramping smoothly to 0.85 in bright outdoor daylight.
+    static func daylightDeHaloStrength(conditions: CaptureImagingConditions) -> CGFloat {
+        guard !conditions.isProRAW else { return 0 }
+        if let ev = conditions.ev100 {
+            guard ev > 8.5 else { return 0 }
+            let t = min(1.0, max(0.0, (ev - 8.5) / 2.5))
+            let smooth = t * t * (3.0 - 2.0 * t)
+            return CGFloat(0.85 * smooth)
+        }
+        if let iso = conditions.iso {
+            guard iso < 160 else { return 0 }
+            let t = min(1.0, max(0.0, (160.0 - iso) / 96.0))
+            let smooth = t * t * (3.0 - 2.0 * t)
+            return CGFloat(0.85 * smooth)
+        }
+        return 0
+    }
+
+    /// Bounded Darken-Only Daylight Edge De-Halo:
+    /// Removes Apple ISP's 1–2px bright white/cyan ringing halo on high-contrast dark-against-sky
+    /// edges without softening dark branches, foliage micro-texture, white sign text, or faces.
+    private static func applyingDaylightDeHalo(
+        _ linearInput: CIImage,
+        strength: CGFloat,
+        pitch: CGFloat,
+        faceRects: [CGRect]
+    ) -> CIImage {
+        let extent = linearInput.extent
+        guard extent.width > 16, extent.height > 16, strength > 0.01 else { return linearInput }
+        let s = linearInput.applyingFilter("CILinearToSRGBToneCurve")
+
+        let medFull = s.clampedToExtent().applyingFilter("CIMedianFilter").cropped(to: extent)
+        let scaleDown: CGFloat = 0.65
+        let sub = medFull.transformed(by: CGAffineTransform(scaleX: scaleDown, y: scaleDown))
+        let subMed = sub.clampedToExtent().applyingFilter("CIMedianFilter").cropped(to: sub.extent)
+        let ref = subMed
+            .transformed(by: CGAffineTransform(scaleX: 1.0 / scaleDown, y: 1.0 / scaleDown))
+            .cropped(to: extent)
+
+        // Cap maximum pullback (~24/255 sRGB) so narrow sky pockets between twigs never turn into dark blobs.
+        let maxPull: CGFloat = 0.095 * strength
+        let floorImg = s.applyingFilter("CIColorMatrix", parameters: [
+            "inputBiasVector": CIVector(x: -maxPull, y: -maxPull, z: -maxPull, w: 0)
+        ]).cropped(to: extent)
+        let darkened = s
+            .applyingFilter("CIMinimumCompositing", parameters: [kCIInputBackgroundImageKey: ref])
+            .applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: floorImg])
+            .cropped(to: extent)
+
+        let eroded = s.clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [
+            kCIInputRadiusKey: max(1.4, 2.0 * max(pitch, 0.5))
+        ]).cropped(to: extent)
+
+        let lumaVec = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        let refLuma = ref.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": lumaVec, "inputGVector": lumaVec, "inputBVector": lumaVec,
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+        ])
+        let negMinLuma = eroded.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: -0.2126, y: -0.7152, z: -0.0722, w: 0),
+            "inputGVector": CIVector(x: -0.2126, y: -0.7152, z: -0.0722, w: 0),
+            "inputBVector": CIVector(x: -0.2126, y: -0.7152, z: -0.0722, w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+        ])
+
+        let cSlope: CGFloat = 1.0 / 0.14
+        let cBias: CGFloat = -0.10 * cSlope
+        let contrastGate = refLuma
+            .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: negMinLuma])
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: cSlope, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: cSlope, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: cSlope, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: cBias, y: cBias, z: cBias, w: 1)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+
+        let bSlope: CGFloat = 1.0 / 0.16
+        let bBias: CGFloat = -0.36 * bSlope
+        let brightGate = refLuma
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: bSlope, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: bSlope, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: bSlope, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: bBias, y: bBias, z: bBias, w: 1)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputMaxComponents": CIVector(x: strength, y: strength, z: strength, w: 1)
+            ])
+
+        var edgeMask = contrastGate
+            .applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: brightGate])
+            .cropped(to: extent)
+
+        // Exclude detected face regions so eyes, eyelashes, and catchlights remain 100% untouched.
+        if !faceRects.isEmpty {
+            let keepOutside = CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+            let zeroInside = CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+            let faceKeepMask: CIImage? = faceRects.reduce(nil) { combined, norm in
+                let rect = CGRect(
+                    x: extent.minX + norm.minX * extent.width,
+                    y: extent.minY + norm.minY * extent.height,
+                    width: norm.width * extent.width,
+                    height: norm.height * extent.height
+                ).intersection(extent)
+                guard !rect.isEmpty else { return combined }
+                let expanded = rect.insetBy(dx: -rect.width * 0.16, dy: -rect.height * 0.20).intersection(extent)
+                guard !expanded.isEmpty else { return combined }
+                let radius = max(expanded.width, expanded.height) * 0.65
+                guard let radial = CIFilter(name: "CIRadialGradient", parameters: [
+                    "inputCenter": CIVector(x: expanded.midX, y: expanded.midY),
+                    "inputRadius0": radius * 0.50,
+                    "inputRadius1": radius,
+                    "inputColor0": zeroInside,
+                    "inputColor1": keepOutside
+                ])?.outputImage?.cropped(to: extent) else { return combined }
+                guard let combined else { return radial }
+                return radial.applyingFilter("CIMinimumCompositing", parameters: [
+                    kCIInputBackgroundImageKey: combined
+                ]).cropped(to: extent)
+            }
+            if let faceKeepMask {
+                edgeMask = edgeMask
+                    .applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: faceKeepMask])
+                    .cropped(to: extent)
+            }
+        }
+
+        let cleanedSRGB = darkened.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: s,
+            kCIInputMaskImageKey: edgeMask
+        ]).cropped(to: extent)
+
+        return cleanedSRGB.applyingFilter("CISRGBToneCurveToLinear")
     }
 
     /// Per-body grain amplitude ceiling under baseline ISO so medium-format &
