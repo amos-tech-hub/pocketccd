@@ -989,7 +989,7 @@ struct CameraScreen: View {
 
     private func toggleCCDVideoRecording() {
         if camera.isRecordingVideo {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
             finishCCDVideoRecording()
         } else {
             guard ProductAccess.canRecordVideo(isFullUnlocked: purchaseStore.isFullUnlocked) else {
@@ -997,7 +997,7 @@ struct CameraScreen: View {
                 showUpgrade = true
                 return
             }
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.65)
             Task { @MainActor in
                 guard scenePhase == .active else { return }
                 let started = await camera.startCCDVideoRecording(
@@ -2098,41 +2098,12 @@ struct CameraScreen: View {
         }
     }
 
-    /// Tailored mechanical haptic signature per camera body category:
-    /// rangefinder curtain, medium-format mirror slap, instant film ejection, or crisp CCD snap.
-    private func triggerBodyShutterHaptic(for look: CCDLook) {
-        switch look {
-        case .leica, .fujiNeg, .fujiReala, .street, .mono:
-            let gen = UIImpactFeedbackGenerator(style: .light)
-            gen.prepare()
-            gen.impactOccurred(intensity: 0.85)
-        case .medium, .seagull, .kodak645, .nostalgic, .portrait:
-            let heavy = UIImpactFeedbackGenerator(style: .heavy)
-            heavy.prepare()
-            heavy.impactOccurred(intensity: 0.90)
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(50))
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.55)
-            }
-        case .instant:
-            let click = UIImpactFeedbackGenerator(style: .medium)
-            click.prepare()
-            click.impactOccurred(intensity: 0.85)
-            Task { @MainActor in
-                for delayMs in [115, 180, 245] {
-                    try? await Task.sleep(for: .milliseconds(delayMs == 115 ? 115 : 65))
-                    UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.42)
-                }
-            }
-        default:
-            let rigid = UIImpactFeedbackGenerator(style: .rigid)
-            rigid.prepare()
-            rigid.impactOccurred(intensity: 0.78)
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(36))
-                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.45)
-            }
-        }
+    /// Single crisp, light shutter tap — refined and understated without
+    /// distracting multi-stage or heavy vibrations.
+    private func triggerBodyShutterHaptic(for _: CCDLook) {
+        let gen = UIImpactFeedbackGenerator(style: .light)
+        gen.prepare()
+        gen.impactOccurred(intensity: 0.65)
     }
 
     private func showToast(_ message: LocalizedStringResource) {

@@ -2554,23 +2554,9 @@ final class ShutterSoundPlayer {
     private let backend = AudioBackend()
 
     func play(for look: CCDLook, flashed: Bool = false) {
-        triggerMechanicalHaptic(for: look)
         let enabled = UserDefaults.standard.object(forKey: "shutterSoundEnabled") as? Bool ?? true
         guard enabled else { return }
         backend.play(for: look, flashed: flashed)
-    }
-
-    /// Two-stage physical mechanical shutter feel (first curtain crisp release +
-    /// damped second curtain close ~18ms later) using non-blocking UIKit haptics
-    /// so it never stalls the main thread or conflicts with AVAudioSession.
-    private func triggerMechanicalHaptic(for look: CCDLook) {
-        let isHeavyBody = look == .leica || look == .medium || look == .seagull || look == .kodak645
-        let first = UIImpactFeedbackGenerator(style: isHeavyBody ? .heavy : .rigid)
-        first.impactOccurred(intensity: isHeavyBody ? 0.85 : 0.72)
-        let delay: TimeInterval = isHeavyBody ? 0.022 : 0.015
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: isHeavyBody ? 0.48 : 0.36)
-        }
     }
 
     nonisolated private static func makeFlushedBuffer(for look: CCDLook, format: AVAudioFormat) -> AVAudioPCMBuffer? {
