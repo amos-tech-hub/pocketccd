@@ -85,6 +85,7 @@ struct PocketRollView: View {
     @State private var dragTargetSelect = true
     @State private var isSavingSelected = false
     @State private var saveToast: String?
+    @State private var focusedEntryID: UUID?
     @Environment(\.dismiss) private var dismiss
 
     private var surface: Color { Color(red: 0.075, green: 0.078, blue: 0.072) }
@@ -105,116 +106,123 @@ struct PocketRollView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 2) {
-                    Text(displayTitle)
-                        .pocketFont(27, weight: .bold)
-                        .foregroundStyle(CameraTheme.ink)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 8)
-
-                    Text(verbatim: String(format: "%02d / %d", entries.count, isArchive ? max(entries.count, 1) : store.capacity))
-                        .pocketFont(11, weight: .bold, design: .monospaced)
-                        .tracking(1.2)
-                        .foregroundStyle(CameraTheme.accent)
-                }
-
-                HStack(alignment: .center, spacing: 8) {
-                    Text(verbatim: subtitle)
-                        .pocketFont(8, weight: .bold, design: .monospaced)
-                        .tracking(1.6)
-                        .foregroundStyle(CameraTheme.muted)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 8)
-
-                    if !isArchive && !store.archives.isEmpty {
-                        Button {
-                            showArchive = true
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "film.stack")
-                                    .pocketFont(10.5, weight: .semibold)
-                                Text("Roll archive")
-                                    .pocketFont(11, weight: .semibold)
-                                Text(verbatim: "\(store.archives.count)")
-                                    .pocketFont(10.5, weight: .bold, design: .monospaced)
-                                    .foregroundStyle(CameraTheme.accent)
-                                Image(systemName: "chevron.right")
-                                    .pocketFont(9.5, weight: .bold)
-                                    .foregroundStyle(CameraTheme.muted)
-                            }
-                            .foregroundStyle(CameraTheme.ink.opacity(0.92))
-                            .padding(.horizontal, 10)
-                            .frame(height: 28)
-                            .background(
-                                Capsule()
-                                    .fill(Color.white.opacity(0.08))
-                                    .overlay(
-                                        Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.6)
-                                    )
-                            )
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Roll archive")
-                    }
-                }
-
-                rollGrid
-
-
-                if showRollDetails {
-                    VStack(spacing: 8) {
-                        TextField("Name this roll", text: $rollTitle)
-                        TextField("Add one line about these days", text: $rollNote)
-                    }
-                    .pocketFont(12)
-                    .textFieldStyle(.plain)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
-                    .background(
-                        CameraTheme.cameraWell,
-                        in: RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
-                            .stroke(CameraTheme.line, lineWidth: 0.75)
-                    }
-                    .onSubmit(saveMetadata)
-                }
-
-                if entries.isEmpty {
+        GeometryReader { screenGeo in
+            let isWideLightbox = screenGeo.size.width >= 760 && !entries.isEmpty
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("YOUR ROLL IS READY")
-                            .pocketFont(8, weight: .bold, design: .monospaced)
-                            .tracking(2)
-                            .foregroundStyle(CameraTheme.muted)
-                        Text("Take a photo and it lands here automatically.")
-                            .pocketFont(13)
-                            .foregroundStyle(CameraTheme.ink)
-                        PocketButton(title: "OPEN CAMERA", filled: true) { dismiss() }
+                        HStack(alignment: .center, spacing: 2) {
+                            Text(displayTitle)
+                                .pocketFont(27, weight: .bold)
+                                .foregroundStyle(CameraTheme.ink)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 8)
+
+                            Text(verbatim: String(format: "%02d / %d", entries.count, isArchive ? max(entries.count, 1) : store.capacity))
+                                .pocketFont(11, weight: .bold, design: .monospaced)
+                                .tracking(1.2)
+                                .foregroundStyle(CameraTheme.accent)
+                        }
+
+                        HStack(alignment: .center, spacing: 8) {
+                            Text(verbatim: subtitle)
+                                .pocketFont(8, weight: .bold, design: .monospaced)
+                                .tracking(1.6)
+                                .foregroundStyle(CameraTheme.muted)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 8)
+
+                            if !isArchive && !store.archives.isEmpty {
+                                Button {
+                                    showArchive = true
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "film.stack")
+                                            .pocketFont(10.5, weight: .semibold)
+                                        Text("Roll archive")
+                                            .pocketFont(11, weight: .semibold)
+                                        Text(verbatim: "\(store.archives.count)")
+                                            .pocketFont(10.5, weight: .bold, design: .monospaced)
+                                            .foregroundStyle(CameraTheme.accent)
+                                        Image(systemName: "chevron.right")
+                                            .pocketFont(9.5, weight: .bold)
+                                            .foregroundStyle(CameraTheme.muted)
+                                    }
+                                    .foregroundStyle(CameraTheme.ink.opacity(0.92))
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 28)
+                                    .background(
+                                        Capsule()
+                                            .fill(Color.white.opacity(0.08))
+                                            .overlay(
+                                                Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.6)
+                                            )
+                                    )
+                                    .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Roll archive")
+                            }
+                        }
+
+                        rollGrid(isWideLightbox: isWideLightbox)
+
+                        if showRollDetails {
+                            VStack(spacing: 8) {
+                                TextField("Name this roll", text: $rollTitle)
+                                TextField("Add one line about these days", text: $rollNote)
+                            }
+                            .pocketFont(12)
+                            .textFieldStyle(.plain)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 12)
+                            .background(
+                                CameraTheme.cameraWell,
+                                in: RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: CameraTheme.controlRadius, style: .continuous)
+                                    .stroke(CameraTheme.line, lineWidth: 0.75)
+                            }
+                            .onSubmit(saveMetadata)
+                        }
+
+                        if entries.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("YOUR ROLL IS READY")
+                                    .pocketFont(8, weight: .bold, design: .monospaced)
+                                    .tracking(2)
+                                    .foregroundStyle(CameraTheme.muted)
+                                Text("Take a photo and it lands here automatically.")
+                                    .pocketFont(13)
+                                    .foregroundStyle(CameraTheme.ink)
+                                PocketButton(title: "OPEN CAMERA", filled: true) { dismiss() }
+                            }
+                            .padding(16)
+                            .background(
+                                CameraTheme.cameraWell,
+                                in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
+                                    .stroke(CameraTheme.line, lineWidth: 0.75)
+                            }
+                            .padding(.top, 12)
+                        }
                     }
-                    .padding(16)
-                    .background(
-                        CameraTheme.cameraWell,
-                        in: RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: CameraTheme.cardRadius, style: .continuous)
-                            .stroke(CameraTheme.line, lineWidth: 0.75)
-                    }
-                    .padding(.top, 12)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: isWideLightbox ? .infinity : 720)
+                    .frame(maxWidth: .infinity)
+                }
+
+                if isWideLightbox, let active = entries.first(where: { $0.id == focusedEntryID }) ?? entries.first {
+                    wideLightboxInspector(for: active)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 16)
-            // Duo / iPad: the roll reads as one phone-wide column.
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
         .onChange(of: isSelecting) { _, selecting in
             if !selecting { resetDragSelection() }
@@ -650,6 +658,8 @@ struct PocketRollView: View {
                 .disabled(entries.isEmpty || isExporting)
             }
         }
+        .frame(maxWidth: 680)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 10)
@@ -659,8 +669,57 @@ struct PocketRollView: View {
         }
     }
 
-    private var rollGrid: some View {
+    private func wideLightboxInspector(for entry: RollEntry) -> some View {
+        let look = CCDLook(rawValue: entry.cameraRawValue)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(look?.badgeCode ?? entry.cameraRawValue)
+                    .pocketHUDFont(12, weight: .bold, design: .monospaced)
+                    .tracking(1.2)
+                    .foregroundStyle(CameraTheme.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(CameraTheme.accent.opacity(0.16), in: Capsule())
+                Spacer()
+                Text(entry.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
+                    .pocketFont(11, weight: .medium, design: .monospaced)
+                    .foregroundStyle(CameraTheme.muted)
+            }
+
+            RollThumbnailView(url: store.thumbnailURL(for: entry), maxPixel: 1400)
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .onTapGesture { previewEntry = entry }
+
+            Button {
+                previewEntry = entry
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: store.hasCleanNegative(for: entry) ? "camera.filters" : "arrow.up.left.and.arrow.down.right")
+                        .pocketFont(12.5, weight: .bold)
+                    Text(LocalizedStringKey(store.hasCleanNegative(for: entry) ? "RE-DEVELOP" : "PREVIEW"))
+                        .pocketFont(12.5, weight: .semibold)
+                }
+                .foregroundStyle(.black)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(CameraTheme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .frame(width: 310)
+        .frame(maxHeight: .infinity)
+        .background(CameraTheme.panel.opacity(0.88))
+        .overlay(alignment: .leading) {
+            Rectangle().fill(CameraTheme.line).frame(width: 0.5)
+        }
+    }
+
+    private func rollGrid(isWideLightbox: Bool = false) -> some View {
         let frames = entries
+        let activeFocusedID = focusedEntryID ?? frames.first?.id
         // Adaptive columns so a Duo-width roll does not stay three huge tiles
         // across 1500 pt.
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 6)]
@@ -671,6 +730,7 @@ struct PocketRollView: View {
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(frames) { entry in
                 let isSelected = selectedIDs.contains(entry.id)
+                let isFocused = isWideLightbox && !isSelecting && activeFocusedID == entry.id
                 RollThumbnailView(url: store.thumbnailURL(for: entry), maxPixel: 720)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
@@ -681,6 +741,9 @@ struct PocketRollView: View {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .stroke(isSelected ? CameraTheme.accent : Color.white.opacity(0.25),
                                         lineWidth: isSelected ? 2 : 0.75)
+                        } else if isFocused {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(CameraTheme.accent, lineWidth: 2)
                         }
                     }
                     .overlay(alignment: .topTrailing) {
@@ -718,6 +781,11 @@ struct PocketRollView: View {
                                 selectedIDs.remove(entry.id)
                             } else {
                                 selectedIDs.insert(entry.id)
+                            }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } else if isWideLightbox && activeFocusedID != entry.id {
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                focusedEntryID = entry.id
                             }
                             UISelectionFeedbackGenerator().selectionChanged()
                         } else {

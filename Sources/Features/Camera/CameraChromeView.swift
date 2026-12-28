@@ -82,83 +82,111 @@ struct CameraChrome: View {
         }
     }
 
-    /// Pro horizontal camera grip layout for landscape iPad / foldable inner screens:
-    /// frees 100% of vertical height for a dramatically larger viewfinder while
-    /// keeping the left toolbar cleanly inset away from screen R-corners.
+    /// Pro horizontal darkroom console for iPhone Duo / foldable & iPad inner screens:
+    /// Left rail = quick-switch flagship film strip; Center = full-height vertical 3:4
+    /// viewfinder; Right console = all shooting controls grouped under the right thumb.
     private var landscapeLayout: some View {
-        HStack(spacing: 0) {
-            // Left vertical utility rail (inset away from display R-corners)
-            VStack(spacing: 12) {
-                if !isRecordingVideo {
-                    Button(action: onFlash) {
-                        Image(systemName: flashMode == .on ? "bolt.fill" : (flashMode == .auto ? "bolt.badge.a" : "bolt.slash.fill"))
-                            .pocketHUDFont(18, weight: .semibold)
-                            .foregroundStyle(isFlashAvailable && flashMode != .off ? CameraTheme.accent : Color.white.opacity(0.92))
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
-                            .overlay(Circle().stroke(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
-                    }
-                    .buttonStyle(.plain)
-                    .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.35)
-                    .disabled(!(isFlashAvailable && captureMode == .standard))
+        let quickLooks: [CCDLook] = {
+            var list = Array(VisibleCameraStore.flagshipOrder.prefix(8))
+            if !list.contains(selectedLook) { list.insert(selectedLook, at: 0) }
+            return list
+        }()
 
-                    if !isVideoMode {
-                        Button(action: onToggleFilmLivePhoto) {
-                            Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
-                                .pocketHUDFont(18, weight: .semibold)
-                                .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.75))
-                                .frame(width: 40, height: 40)
-                                .background(Circle().fill(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
-                                .overlay(Circle().stroke(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+        return HStack(spacing: 0) {
+            // Left quick-switch film stock strip (left thumb live switching)
+            VStack(spacing: 8) {
+                Text("FILM")
+                    .pocketHUDFont(9.5, weight: .bold, design: .monospaced)
+                    .tracking(1.6)
+                    .foregroundStyle(CameraTheme.muted)
+                    .padding(.top, 16)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 8) {
+                        ForEach(quickLooks) { look in
+                            let isSelected = look == selectedLook
+                            let isLocked = !isFullUnlocked && !look.isFree
+                            Button {
+                                guard !isRecordingVideo else { return }
+                                if isLocked {
+                                    onLockedLook()
+                                } else {
+                                    withAnimation(.easeOut(duration: 0.16)) {
+                                        selectedLook = look
+                                    }
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                            } label: {
+                                VStack(spacing: 2) {
+                                    HStack(spacing: 3) {
+                                        Text(look.badgeCode)
+                                            .pocketHUDFont(12, weight: .bold, design: .monospaced)
+                                            .foregroundStyle(isSelected ? CameraTheme.accent : Color.white.opacity(0.86))
+                                        if isLocked {
+                                            Image(systemName: "lock.fill")
+                                                .font(.system(size: 8.5, weight: .semibold))
+                                                .foregroundStyle(CameraTheme.muted)
+                                        }
+                                    }
+                                    Text(look.sceneHint)
+                                        .font(.system(size: 8.5, weight: .medium))
+                                        .foregroundStyle(isSelected ? CameraTheme.accent.opacity(0.82) : Color.white.opacity(0.45))
+                                        .lineLimit(1)
+                                }
+                                .frame(width: 72, height: 42)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(isSelected ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.05))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(isSelected ? CameraTheme.accent.opacity(0.55) : Color.white.opacity(0.08), lineWidth: isSelected ? 1.0 : 0.6)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isRecordingVideo)
                         }
-                        .buttonStyle(.plain)
                     }
-
-                    Spacer(minLength: 0)
-
-                    Button(action: onSwitchCamera) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .pocketHUDFont(18, weight: .semibold)
-                            .foregroundStyle(Color.white.opacity(0.92))
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white.opacity(0.08)))
-                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
-                    }
-                    .buttonStyle(.plain)
-
-                    PhotosPicker(selection: $pickedItem, matching: .images) {
-                        HUDIcon(systemName: "photo.on.rectangle", size: 17.5, weight: .semibold)
-                            .foregroundStyle(Color.white.opacity(0.92))
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white.opacity(0.08)))
-                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: onSettings) {
-                        Image(systemName: "ellipsis")
-                            .pocketHUDFont(18, weight: .semibold)
-                            .foregroundStyle(Color.white.opacity(0.92))
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white.opacity(0.08)))
-                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
-                    }
-                    .buttonStyle(.plain)
+                    .padding(.vertical, 6)
                 }
-            }
-            .padding(.leading, 22)
-            .padding(.trailing, 10)
-            .padding(.vertical, 22)
-            .frame(maxHeight: .infinity)
-            .background(Color.black)
+                .opacity(isRecordingVideo ? 0.35 : 1)
 
-            // Full-height unobstructed viewfinder
+                Button {
+                    guard !isRecordingVideo else { return }
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        showExposureSlider = false
+                        isCameraDrawerOpen = true
+                    }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    Text("ALL 22")
+                        .pocketHUDFont(9.5, weight: .bold, design: .monospaced)
+                        .tracking(0.8)
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .frame(width: 72, height: 28)
+                        .background(Capsule().fill(Color.white.opacity(0.08)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.6))
+                }
+                .buttonStyle(.plain)
+                .disabled(isRecordingVideo)
+                .padding(.bottom, 16)
+            }
+            .frame(width: 96)
+            .frame(maxHeight: .infinity)
+            .background(Color(red: 0.045, green: 0.045, blue: 0.05))
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 0.5)
+            }
+
+            // Full-height unobstructed vertical 3:4 viewfinder
             viewfinderSlot
                 .padding(.vertical, 8)
+                .padding(.horizontal, 6)
 
-            // Right-hand tactile camera grip (shutter under right thumb)
+            // Right-hand tactile darkroom console (all controls under right thumb)
             VStack(spacing: 14) {
                 if !isRecordingVideo {
+                    // Mode switcher
                     HStack(spacing: 14) {
                         modeTab("PHOTO", active: !isVideoMode, color: CameraTheme.accent) {
                             withAnimation(.easeOut(duration: 0.16)) { isVideoMode = false }
@@ -166,6 +194,76 @@ struct CameraChrome: View {
                         modeTab("VIDEO", active: isVideoMode, color: CameraTheme.record) {
                             withAnimation(.easeOut(duration: 0.16)) { isVideoMode = true }
                         }
+                    }
+
+                    // 2x2 Utility grid: Flash, Live/Stab, Flip, Settings
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        Button(action: onFlash) {
+                            Image(systemName: flashMode == .on ? "bolt.fill" : (flashMode == .auto ? "bolt.badge.a" : "bolt.slash.fill"))
+                                .pocketHUDFont(16, weight: .semibold)
+                                .foregroundStyle(isFlashAvailable && flashMode != .off ? CameraTheme.accent : Color.white.opacity(0.88))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.07)))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(isFlashAvailable && flashMode != .off ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.10), lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(isFlashAvailable && captureMode == .standard ? 1 : 0.35)
+                        .disabled(!(isFlashAvailable && captureMode == .standard))
+
+                        if isVideoMode {
+                            Button(action: onToggleVideoStabilization) {
+                                Image(systemName: videoStabilizationEnabled ? "figure.walk" : "hand.raised")
+                                    .pocketHUDFont(15.5, weight: .semibold)
+                                    .foregroundStyle(videoStabilizationEnabled ? CameraTheme.accent : Color.white.opacity(0.75))
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(videoStabilizationEnabled ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.07)))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(videoStabilizationEnabled ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.10), lineWidth: 0.6))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Button(action: onToggleFilmLivePhoto) {
+                                Image(systemName: filmLivePhotoEnabled ? "livephoto" : "livephoto.slash")
+                                    .pocketHUDFont(16, weight: .semibold)
+                                    .foregroundStyle(filmLivePhotoEnabled ? CameraTheme.accent : Color.white.opacity(0.75))
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.07)))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(filmLivePhotoEnabled ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.10), lineWidth: 0.6))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Button(action: onSwitchCamera) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .pocketHUDFont(15.5, weight: .semibold)
+                                .foregroundStyle(Color.white.opacity(0.88))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.07)))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: onSettings) {
+                            Image(systemName: "slider.horizontal.3")
+                                .pocketHUDFont(15.5, weight: .semibold)
+                                .foregroundStyle(Color.white.opacity(0.88))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.07)))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // Video quality pill (when in Video mode) or EV / FX pills
+                    if isVideoMode {
+                        Button(action: onToggleVideoQuality) {
+                            Text(videoQuality.label)
+                                .pocketHUDFont(11, weight: .bold, design: .monospaced)
+                                .foregroundStyle(videoQuality == .cinema24 ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .background(Capsule().fill(videoQuality == .cinema24 ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
+                                .overlay(Capsule().stroke(videoQuality == .cinema24 ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     // Compact EV · LENS · FX stack
@@ -191,16 +289,16 @@ struct CameraChrome: View {
                             .buttonStyle(.plain)
                         }
 
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             let evActive = showExposureSlider || abs(exposureBias) > 0.05
                             Button {
                                 withAnimation(.easeOut(duration: 0.16)) { showExposureSlider.toggle() }
                             } label: {
                                 Text(evActive ? String(format: "%+.1f", exposureBias) : "±EV")
-                                    .pocketHUDFont(10.5, weight: .semibold, design: .monospaced)
+                                    .pocketHUDFont(11, weight: .semibold, design: .monospaced)
                                     .foregroundStyle(evActive ? CameraTheme.accent : Color.white.opacity(0.86))
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 30)
+                                    .frame(height: 32)
                                     .background(Capsule().fill(evActive ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
                                     .overlay(Capsule().stroke(evActive ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
                             }
@@ -208,10 +306,10 @@ struct CameraChrome: View {
 
                             Button(action: onOpenRecipeStudio) {
                                 Text("FX")
-                                    .pocketHUDFont(10.5, weight: .semibold, design: .monospaced)
+                                    .pocketHUDFont(11, weight: .semibold, design: .monospaced)
                                     .foregroundStyle(hasActiveFX ? CameraTheme.accent : Color.white.opacity(0.86))
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 30)
+                                    .frame(height: 32)
                                     .background(Capsule().fill(hasActiveFX ? CameraTheme.accent.opacity(0.16) : Color.white.opacity(0.08)))
                                     .overlay(Capsule().stroke(hasActiveFX ? CameraTheme.accent.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 0.6))
                             }
@@ -223,6 +321,13 @@ struct CameraChrome: View {
                         inlineExposureSlider
                             .transition(.opacity)
                     }
+                } else {
+                    Text(formattedDuration(recordingDuration))
+                        .pocketHUDFont(14, weight: .bold, design: .monospaced)
+                        .foregroundStyle(CameraTheme.record)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(CameraTheme.record.opacity(0.16)))
                 }
 
                 Spacer(minLength: 0)
@@ -232,15 +337,15 @@ struct CameraChrome: View {
                     ZStack {
                         Circle()
                             .stroke(Color.white.opacity(0.92), lineWidth: 3.5)
-                            .frame(width: 74, height: 74)
+                            .frame(width: 76, height: 76)
                         if isVideoMode {
                             RoundedRectangle(cornerRadius: isRecordingVideo ? 8 : 30, style: .continuous)
                                 .fill(CameraTheme.record)
-                                .frame(width: isRecordingVideo ? 28 : 58, height: isRecordingVideo ? 28 : 58)
+                                .frame(width: isRecordingVideo ? 28 : 60, height: isRecordingVideo ? 28 : 60)
                         } else {
                             Circle()
                                 .fill(Color(red: 0.96, green: 0.95, blue: 0.92))
-                                .frame(width: 60, height: 60)
+                                .frame(width: 62, height: 62)
                         }
                     }
                 }
@@ -248,8 +353,8 @@ struct CameraChrome: View {
 
                 Spacer(minLength: 0)
 
-                // Roll thumbnail + Camera Body selector
-                HStack(spacing: 12) {
+                // Bottom tactical dock: Roll + Library Import + Full Camera Body selector
+                HStack(spacing: 10) {
                     Button(action: onRoll) {
                         Group {
                             if let lastThumbnail {
@@ -267,6 +372,17 @@ struct CameraChrome: View {
                     }
                     .buttonStyle(.plain)
 
+                    PhotosPicker(selection: $pickedItem, matching: .images) {
+                        HUDIcon(systemName: "photo.on.rectangle", size: 17, weight: .semibold)
+                            .foregroundStyle(Color.white.opacity(0.88))
+                            .frame(width: 44, height: 44)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.08)))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isRecordingVideo ? 0.35 : 1)
+                    .disabled(isRecordingVideo)
+
                     Button {
                         guard !isRecordingVideo else { return }
                         withAnimation(.easeOut(duration: 0.18)) {
@@ -276,17 +392,21 @@ struct CameraChrome: View {
                         UISelectionFeedbackGenerator().selectionChanged()
                     } label: {
                         CameraBodyThumbnail(look: selectedLook)
-                            .frame(width: 54, height: 44)
+                            .frame(width: 56, height: 44)
                     }
                     .buttonStyle(.plain)
+                    .opacity(isRecordingVideo ? 0.35 : 1)
+                    .disabled(isRecordingVideo)
                 }
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 22)
+            .padding(.horizontal, 16)
             .padding(.vertical, 20)
-            .frame(width: 146)
+            .frame(width: 204)
             .frame(maxHeight: .infinity)
-            .background(Color.black)
+            .background(Color(red: 0.045, green: 0.045, blue: 0.05))
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 0.5)
+            }
         }
     }
 

@@ -38,6 +38,7 @@ struct CameraPreview: UIViewRepresentable {
         pipeline.update(focalCrop: focalCrop)
         pipeline.update(flashMode: flashMode)
         pipeline.update(colorAnchor: colorAnchor, consistencyStrength: consistencyStrength)
+        pipeline.attachPreviewLayer(view.previewLayer)
         pipeline.setFrameHandler { [weak view] image, onComplete in
             guard let view else {
                 onComplete(0, 0)

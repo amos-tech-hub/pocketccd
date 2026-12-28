@@ -418,6 +418,8 @@ struct PocketDismissBar: View {
 
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 6)

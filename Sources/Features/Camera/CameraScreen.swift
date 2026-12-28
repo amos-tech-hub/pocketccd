@@ -394,22 +394,10 @@ struct CameraScreen: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             } else {
-                // 35mm darkroom shutter curtain blink with warm crimson-amber light-leak edge breath
-                ZStack {
-                    Color.black.opacity(shutterFlash ? 0.72 : 0)
-                    RadialGradient(
-                        colors: [
-                            Color.clear,
-                            Color(red: 0.94, green: 0.34, blue: 0.16).opacity(shutterFlash ? 0.34 : 0),
-                            Color(red: 0.72, green: 0.12, blue: 0.18).opacity(shutterFlash ? 0.42 : 0),
-                        ],
-                        center: .center,
-                        startRadius: 110,
-                        endRadius: 480
-                    )
-                }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+                // Crisp mechanical 35mm leaf-shutter curtain blink (no distracting red flash)
+                Color.black.opacity(shutterFlash ? 0.72 : 0)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
 
             HardwareShutterView(isEnabled: !camera.isCapturing && captureProgress == nil && countdown == nil) {

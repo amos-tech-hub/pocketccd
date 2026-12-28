@@ -14,6 +14,12 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var aspectRatio = CaptureAspectRatio.fourThree
     private var focalCrop: CGFloat = 1
     private var isFrontCamera = false
+    /// Horizon-level preview rotation angle from `AVCaptureDevice.RotationCoordinator`
+    /// so foldable (iPhone Duo) & iPad orientation changes never show sideways frames.
+    private var previewRotationAngle: CGFloat = 90
+    private weak var previewLayer: AVCaptureVideoPreviewLayer?
+    private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
     private var frameHandler: (@MainActor @Sendable (CIImage, @escaping @Sendable (Int, Int) -> Void) -> Void)?
     /// Double-buffered GPU backpressure: allows up to 2 frames in flight so the
     /// CPU can prepare frame N+1 while the GPU finishes presenting frame N,
@@ -80,6 +86,57 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
         lock.withLock {
             self.device = device
             configurationRevision += 1
+        }
+        refreshRotationCoordinator()
+    }
+
+    func attachPreviewLayer(_ layer: AVCaptureVideoPreviewLayer) {
+        lock.withLock { previewLayer = layer }
+        refreshRotationCoordinator()
+    }
+
+    private func refreshRotationCoordinator() {
+        let (dev, layer) = lock.withLock { (device, previewLayer) }
+        guard let dev else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: dev, previewLayer: layer)
+            let initialAngle = coordinator.videoRotationAngleForHorizonLevelPreview
+            self.lock.withLock {
+                self.rotationObservation?.invalidate()
+                self.rotationCoordinator = coordinator
+                self.previewRotationAngle = initialAngle
+            }
+            let obs = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] coord, _ in
+                let angle = coord.videoRotationAngleForHorizonLevelPreview
+                self?.lock.withLock {
+                    self?.previewRotationAngle = angle
+                }
+            }
+            self.lock.withLock {
+                self.rotationObservation = obs
+            }
+        }
+    }
+
+    private static func cgImageOrientation(angle: CGFloat, isFrontCamera: Bool) -> CGImagePropertyOrientation {
+        let normalized = (Int(angle.rounded()) % 360 + 360) % 360
+        if isFrontCamera {
+            switch normalized {
+            case 0: return .upMirrored
+            case 90: return .leftMirrored
+            case 180: return .downMirrored
+            case 270: return .rightMirrored
+            default: return .leftMirrored
+            }
+        } else {
+            switch normalized {
+            case 0: return .up
+            case 90: return .right
+            case 180: return .down
+            case 270: return .left
+            default: return .right
+            }
         }
     }
 
@@ -272,7 +329,8 @@ final class LivePreviewPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferD
             lastFlashSampleTime = 0
             autoFlashActive = false
         }
-        let orientation: CGImagePropertyOrientation = state.isFrontCamera ? .leftMirrored : .right
+        let rotationAngle = lock.withLock { previewRotationAngle }
+        let orientation = Self.cgImageOrientation(angle: rotationAngle, isFrontCamera: state.isFrontCamera)
         let orientedSource = CIImage(cvPixelBuffer: buffer).oriented(orientation)
         // Match the saved photo's centered crop before applying the look.
         let source = orientedSource.cropped(to: state.aspectRatio.cropRect(in: orientedSource.extent, focalCrop: state.focalCrop))
