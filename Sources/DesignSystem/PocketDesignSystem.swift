@@ -4,7 +4,6 @@ import UIKit
 enum AppUITheme: String, CaseIterable, Identifiable {
     case obsidian
     case matteBlack
-    case graphite
 
     var id: String { rawValue }
 
@@ -12,7 +11,6 @@ enum AppUITheme: String, CaseIterable, Identifiable {
         switch self {
         case .obsidian: "Darkroom"
         case .matteBlack: "Matte Black"
-        case .graphite: "Titanium"
         }
     }
 
@@ -20,7 +18,6 @@ enum AppUITheme: String, CaseIterable, Identifiable {
         switch self {
         case .obsidian: Color(red: 0.085, green: 0.064, blue: 0.072)
         case .matteBlack: Color(red: 0.02, green: 0.02, blue: 0.025)
-        case .graphite: Color(red: 0.14, green: 0.155, blue: 0.18)
         }
     }
 
@@ -28,7 +25,6 @@ enum AppUITheme: String, CaseIterable, Identifiable {
         switch self {
         case .obsidian: Color(red: 0.96, green: 0.46, blue: 0.28)
         case .matteBlack: Color(red: 0.92, green: 0.24, blue: 0.22)
-        case .graphite: Color(red: 0.78, green: 0.84, blue: 0.92)
         }
     }
 }
@@ -46,7 +42,11 @@ final class ThemeStore {
 
     private init() {
         let raw = UserDefaults.standard.string(forKey: Self.storageKey)
-        self.current = raw.flatMap(AppUITheme.init(rawValue:)) ?? .obsidian
+        if raw == "graphite" {
+            self.current = .matteBlack
+        } else {
+            self.current = raw.flatMap(AppUITheme.init(rawValue:)) ?? .obsidian
+        }
     }
 }
 
@@ -57,7 +57,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.97, green: 0.955, blue: 0.94)
         case .matteBlack: Color(white: 0.97)
-        case .graphite: Color(red: 0.95, green: 0.965, blue: 0.98)
         }
     }
 
@@ -65,7 +64,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.68, green: 0.63, blue: 0.62)
         case .matteBlack: Color(white: 0.58)
-        case .graphite: Color(red: 0.60, green: 0.64, blue: 0.70)
         }
     }
 
@@ -73,7 +71,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.105, green: 0.082, blue: 0.088)
         case .matteBlack: Color(red: 0.065, green: 0.065, blue: 0.072)
-        case .graphite: Color(red: 0.135, green: 0.148, blue: 0.172)
         }
     }
 
@@ -81,7 +78,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.065, green: 0.050, blue: 0.056)
         case .matteBlack: Color(red: 0.015, green: 0.015, blue: 0.018)
-        case .graphite: Color(red: 0.085, green: 0.095, blue: 0.115)
         }
     }
 
@@ -89,7 +85,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.145, green: 0.118, blue: 0.125)
         case .matteBlack: Color(red: 0.10, green: 0.10, blue: 0.11)
-        case .graphite: Color(red: 0.18, green: 0.195, blue: 0.225)
         }
     }
 
@@ -97,7 +92,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color.white.opacity(0.13)
         case .matteBlack: Color.white.opacity(0.12)
-        case .graphite: Color(red: 0.80, green: 0.86, blue: 0.95).opacity(0.16)
         }
     }
 
@@ -105,7 +99,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.96, green: 0.46, blue: 0.28)
         case .matteBlack: Color(red: 0.94, green: 0.26, blue: 0.24)
-        case .graphite: Color(red: 0.78, green: 0.84, blue: 0.92)
         }
     }
 
@@ -113,7 +106,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.98, green: 0.68, blue: 0.30)
         case .matteBlack: Color(white: 0.92)
-        case .graphite: Color(red: 0.86, green: 0.82, blue: 0.72)
         }
     }
 
@@ -121,7 +113,6 @@ enum CameraTheme {
         switch active {
         case .obsidian: Color(red: 0.96, green: 0.94, blue: 0.92)
         case .matteBlack: Color(white: 0.96)
-        case .graphite: Color(red: 0.92, green: 0.94, blue: 0.97)
         }
     }
 
@@ -151,15 +142,6 @@ enum CameraTheme {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-        case .graphite:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.84, green: 0.88, blue: 0.94),
-                    Color(red: 0.56, green: 0.64, blue: 0.76),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
         }
     }
 
@@ -178,17 +160,8 @@ enum CameraTheme {
         case .matteBlack:
             LinearGradient(
                 colors: [
-                    Color.white.opacity(0.24),
-                    Color.white.opacity(0.07),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .graphite:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.88, green: 0.92, blue: 0.98).opacity(0.30),
-                    Color.white.opacity(0.08),
+                    Color.white.opacity(0.22),
+                    Color.white.opacity(0.06),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -210,17 +183,8 @@ enum CameraTheme {
         case .matteBlack:
             LinearGradient(
                 colors: [
-                    Color(red: 0.08, green: 0.08, blue: 0.09).opacity(0.90),
-                    Color(red: 0.02, green: 0.02, blue: 0.025).opacity(0.96),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        case .graphite:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.16, green: 0.175, blue: 0.205).opacity(0.90),
-                    Color(red: 0.095, green: 0.105, blue: 0.128).opacity(0.95),
+                    Color(red: 0.075, green: 0.075, blue: 0.082).opacity(0.92),
+                    Color(red: 0.015, green: 0.015, blue: 0.018).opacity(0.98),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -246,16 +210,6 @@ enum CameraTheme {
                     Color.white.opacity(0.95),
                     Color(white: 0.68),
                     Color.white.opacity(0.85),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .graphite:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.90, green: 0.93, blue: 0.98),
-                    Color(red: 0.62, green: 0.68, blue: 0.76),
-                    Color(red: 0.82, green: 0.86, blue: 0.92),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -382,37 +336,49 @@ struct AurelAmbientBackground: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.115, green: 0.068, blue: 0.082),
-                    Color(red: 0.072, green: 0.052, blue: 0.060),
-                    Color(red: 0.055, green: 0.044, blue: 0.050),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            // Soft upper-left 35mm golden-coral light leak bloom
-            RadialGradient(
-                colors: [
-                    Color(red: 0.98, green: 0.56, blue: 0.24).opacity(0.24 * intensity),
-                    Color(red: 0.86, green: 0.24, blue: 0.26).opacity(0.16 * intensity),
-                    Color(red: 0.48, green: 0.08, blue: 0.22).opacity(0.08 * intensity),
-                    Color.clear,
-                ],
-                center: UnitPoint(x: 0.08, y: 0.04),
-                startRadius: 10,
-                endRadius: 420
-            )
-            // Subtle lower-right rose-crimson counterweight glow
-            RadialGradient(
-                colors: [
-                    Color(red: 0.72, green: 0.18, blue: 0.34).opacity(0.14 * intensity),
-                    Color.clear,
-                ],
-                center: UnitPoint(x: 0.92, y: 0.90),
-                startRadius: 20,
-                endRadius: 340
-            )
+            if ThemeStore.shared.current == .matteBlack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.045, green: 0.045, blue: 0.052),
+                        Color(red: 0.018, green: 0.018, blue: 0.022),
+                        Color(red: 0.008, green: 0.008, blue: 0.010),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.115, green: 0.068, blue: 0.082),
+                        Color(red: 0.072, green: 0.052, blue: 0.060),
+                        Color(red: 0.055, green: 0.044, blue: 0.050),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                // Soft upper-left 35mm golden-coral light leak bloom
+                RadialGradient(
+                    colors: [
+                        Color(red: 0.98, green: 0.56, blue: 0.24).opacity(0.24 * intensity),
+                        Color(red: 0.86, green: 0.24, blue: 0.26).opacity(0.16 * intensity),
+                        Color(red: 0.48, green: 0.08, blue: 0.22).opacity(0.08 * intensity),
+                        Color.clear,
+                    ],
+                    center: UnitPoint(x: 0.08, y: 0.04),
+                    startRadius: 10,
+                    endRadius: 420
+                )
+                // Subtle lower-right rose-crimson counterweight glow
+                RadialGradient(
+                    colors: [
+                        Color(red: 0.72, green: 0.18, blue: 0.34).opacity(0.14 * intensity),
+                        Color.clear,
+                    ],
+                    center: UnitPoint(x: 0.92, y: 0.90),
+                    startRadius: 20,
+                    endRadius: 340
+                )
+            }
         }
         .ignoresSafeArea()
     }
