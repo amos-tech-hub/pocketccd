@@ -60515,13 +60515,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "机身主题"
+            "value" : "机身饰面"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ボディカラー"
+            "value" : "ボディ仕上げ"
           }
         }
       }
@@ -60570,6 +60570,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "チタン"
+          }
+        }
+      }
+    },
+    "Safelight" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗房微光"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セーフライト"
+          }
+        }
+      }
+    },
+    "Black Paint" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑漆经典"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラックペイント"
           }
         }
       }

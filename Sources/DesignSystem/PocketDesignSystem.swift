@@ -9,8 +9,8 @@ enum AppUITheme: String, CaseIterable, Identifiable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .obsidian: "Darkroom"
-        case .matteBlack: "Matte Black"
+        case .obsidian: "Safelight"
+        case .matteBlack: "Black Paint"
         }
     }
 
