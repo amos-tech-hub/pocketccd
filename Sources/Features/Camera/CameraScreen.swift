@@ -1115,21 +1115,19 @@ struct CameraScreen: View {
                     photo = try await camera.capture(flashMode: nil)
                 }
 
-                // Capture the Film Live motion clip strictly AFTER the still exposure
-                // finishes so AVCapturePhotoOutput never stalls AVCaptureVideoDataOutput
-                // mid-clip (eliminating the 0.4–0.6s first-second freeze and 420ms shutter lag).
+                // Capture the Film Live motion clip silently in the background AFTER
+                // the still exposure finishes — never triggers video-recording UI,
+                // never reconfigures the camera session, and never stalls frames.
                 var liveVideoURL: URL?
                 let liveStillTimeOffset: TimeInterval = 0.05
                 if wantsFilmLive {
-                    startedLiveClip = await camera.startCCDVideoRecording(
-                        quality: .hd1080,
+                    startedLiveClip = camera.startSilentLiveClip(
                         aspectRatio: ratio,
-                        dateStamp: stamp,
-                        lockFrameRate: false
+                        dateStamp: stamp
                     )
                     if startedLiveClip {
-                        try? await Task.sleep(for: .milliseconds(1300))
-                        liveVideoURL = await camera.stopCCDVideoRecording()
+                        try? await Task.sleep(for: .milliseconds(1200))
+                        liveVideoURL = await camera.stopSilentLiveClip()
                         startedLiveClip = false
                     }
                 }
@@ -1193,7 +1191,7 @@ struct CameraScreen: View {
                     "error_code": String(nsErr.code),
                 ])
                 if startedLiveClip {
-                    if let orphan = await camera.stopCCDVideoRecording() {
+                    if let orphan = await camera.stopSilentLiveClip() {
                         try? FileManager.default.removeItem(at: orphan)
                     }
                 }

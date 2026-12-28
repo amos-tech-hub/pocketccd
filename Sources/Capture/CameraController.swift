@@ -246,6 +246,7 @@ final class CameraController: NSObject {
     @ObservationIgnored private var prepareWaiters: [CheckedContinuation<Void, Never>] = []
     var isCapturing = false
     var isRecordingVideo = false
+    var isCapturingLiveClip = false
     private var isChangingVideoRecording = false
     private var videoStartCancelled = false
     var videoRecordingDuration: TimeInterval = 0
@@ -2050,6 +2051,37 @@ final class CameraController: NSObject {
             await releaseMomentAudioIfNeeded()
             return false
         }
+    }
+
+    /// Silently records a short Live Photo motion clip in the background without
+    /// flipping `isRecordingVideo`, showing any video-recording chrome/timer, or
+    /// reconfiguring the AVCaptureSession (zero viewfinder glitch).
+    func startSilentLiveClip(
+        aspectRatio: CaptureAspectRatio,
+        dateStamp: Bool
+    ) -> Bool {
+        guard !isRecordingVideo, !isCapturingLiveClip, !isChangingVideoRecording else { return false }
+        do {
+            _ = try videoRecorder.start(
+                quality: .hd1080,
+                aspectRatio: aspectRatio,
+                dateStamp: dateStamp,
+                hasAudio: false,
+                hardwareFrameRateLocked: false
+            )
+            previewPipeline.setVideoRecorder(videoRecorder)
+            isCapturingLiveClip = true
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func stopSilentLiveClip() async -> URL? {
+        guard isCapturingLiveClip else { return nil }
+        isCapturingLiveClip = false
+        previewPipeline.setVideoRecorder(nil)
+        return await videoRecorder.stop()
     }
 
     func stopCCDVideoRecording() async -> URL? {
