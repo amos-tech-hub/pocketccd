@@ -296,6 +296,7 @@ struct CameraScreen: View {
                     onRoll: { showRoll = true },
                     onSettings: { showSettings = true },
                     onShutter: beginCapture,
+                    isViewfinderActive: isViewfinderActive,
                     isCameraDrawerOpen: $isCameraDrawerOpen
                 )
             }

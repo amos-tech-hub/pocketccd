@@ -44,6 +44,7 @@ struct CameraChrome: View {
     let onRoll: () -> Void
     let onSettings: () -> Void
     let onShutter: () -> Void
+    let isViewfinderActive: Bool
     @Binding var isCameraDrawerOpen: Bool
     @State private var showLensDrawer = false
     @State private var showExposureSlider = false
@@ -476,7 +477,9 @@ struct CameraChrome: View {
                 .padding(.bottom, 14)
             }
             .overlay {
-                HorizonLevelOverlay()
+                if isViewfinderActive {
+                    HorizonLevelOverlay()
+                }
             }
     }
 
