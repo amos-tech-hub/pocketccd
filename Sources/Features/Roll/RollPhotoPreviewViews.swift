@@ -504,19 +504,25 @@ struct RollPhotoPreview: View {
 
     private func redevelop(_ entry: RollEntry, with look: CCDLook) {
         // Always re-develop from the clean ungraded active-roll negative so we never
-        // double-filter an already-graded JPEG, and preserve original aspect ratio + Display P3.
+        // double-filter an already-graded JPEG, and preserve original aspect ratio,
+        // face skin protection, flash scaling, and Display P3 wide gamut.
         guard !isRedeveloping, let base = store.cleanNegative(for: entry) else { return }
         let ratio = Self.inferredAspectRatio(from: fullImage(for: entry)?.size ?? base.size)
-        let conditions = entry.metadata?.imagingConditions ?? .init()
+        let baseConditions = entry.metadata?.imagingConditions ?? .init()
+        let didFlash = Self.flashFired(inExifData: entry.metadata?.exif)
         isRedeveloping = true
         let entryID = entry.id
         Task.detached(priority: .userInitiated) {
+            let faces = (look.faceSkinProtection > 0 && baseConditions.faceRects.isEmpty)
+                ? FrameAnalyzer.detectNormalizedFaces(in: base, aspectRatio: ratio, focalCrop: 1)
+                : []
             let rendered = look.render(
                 base,
                 dateStamp: false,
                 aspectRatio: ratio,
                 sensor: .current(),
-                conditions: conditions,
+                flash: didFlash ? 1 : 0,
+                conditions: baseConditions.withFaceRects(faces),
                 wideGamut: true
             ) ?? base
             await MainActor.run {
@@ -528,6 +534,15 @@ struct RollPhotoPreview: View {
                 showNote(String(localized: "Re-developed · \(look.badgeCode)"))
             }
         }
+    }
+
+    private static func flashFired(inExifData exifData: Data?) -> Bool {
+        guard let exifData,
+              let dict = try? PropertyListSerialization.propertyList(from: exifData, format: nil) as? [String: Any],
+              let flashValue = dict[kCGImagePropertyExifFlash as String] as? Int else {
+            return false
+        }
+        return (flashValue & 0x1) != 0
     }
 
     private static func inferredAspectRatio(from size: CGSize) -> CaptureAspectRatio {

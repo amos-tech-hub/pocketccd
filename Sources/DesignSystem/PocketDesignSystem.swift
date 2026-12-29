@@ -880,15 +880,27 @@ struct NavigationSwipeBackEnabler: UIViewControllerRepresentable {
         install(on: uiViewController, coordinator: context.coordinator)
     }
 
+    static func dismantleUIViewController(_ uiViewController: UIViewController, coordinator: Coordinator) {
+        if let nav = coordinator.navigationController,
+           nav.interactivePopGestureRecognizer?.delegate === coordinator {
+            nav.interactivePopGestureRecognizer?.delegate = coordinator.previousDelegate
+        }
+    }
+
     private func install(on controller: UIViewController, coordinator: Coordinator) {
-        guard let nav = controller.navigationController else { return }
+        guard let nav = controller.navigationController,
+              nav.viewControllers.count > 1 else { return }
         coordinator.navigationController = nav
+        if nav.interactivePopGestureRecognizer?.delegate !== coordinator {
+            coordinator.previousDelegate = nav.interactivePopGestureRecognizer?.delegate
+            nav.interactivePopGestureRecognizer?.delegate = coordinator
+        }
         nav.interactivePopGestureRecognizer?.isEnabled = true
-        nav.interactivePopGestureRecognizer?.delegate = coordinator
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         weak var navigationController: UINavigationController?
+        weak var previousDelegate: (any UIGestureRecognizerDelegate)?
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             (navigationController?.viewControllers.count ?? 0) > 1

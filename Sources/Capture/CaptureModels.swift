@@ -374,6 +374,7 @@ extension UIImage {
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = scale
         format.opaque = false
+        format.preferredRange = .automatic
         return UIGraphicsImageRenderer(size: points, format: format).image { _ in
             draw(in: CGRect(origin: .zero, size: points))
         }
@@ -388,6 +389,7 @@ extension UIImage {
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = scale
         format.opaque = false
+        format.preferredRange = .automatic
         return UIGraphicsImageRenderer(
             size: CGSize(width: width / scale, height: height / scale), format: format
         ).image { context in

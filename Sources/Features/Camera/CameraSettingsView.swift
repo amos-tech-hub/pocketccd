@@ -52,7 +52,7 @@ struct CameraSettingsView: View {
 
     var body: some View {
         ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Camera Setup")
                             .pocketFont(28, weight: .bold)
@@ -477,7 +477,7 @@ struct CameraSettingsView: View {
         .tint(CameraTheme.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top) { PocketDismissBar() }
-        .pocketSwipeBack()
+        .pocketEdgeSwipeDismiss { dismiss() }
         .pocketPageEntrance()
         .task {
             await purchaseStore.refreshEntitlements()

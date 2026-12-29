@@ -706,30 +706,32 @@ struct CameraScreen: View {
         }) {
             resultCover
         }
-        .navigationDestination(isPresented: $showSettings) {
-            CameraSettingsView(
-                focalLengthRaw: $focalLengthRaw,
-                dateStampFormatRaw: $dateStampFormatRaw,
-                gridEnabled: $gridEnabled,
-                dateStampEnabled: $dateStampEnabled,
-                aspectRatio: $aspectRatio,
-                autoSaveEnabled: $autoSaveEnabled,
-                capturePreviewEnabled: $capturePreviewEnabled,
-                gestureShutterEnabled: $gestureShutterEnabled,
-                delayedRollEnabled: $delayedRollEnabled,
-                rollCapacity: $rollCapacity,
-                shutterSoundEnabled: $shutterSoundEnabled,
-                sensorFingerprintEnabled: $sensorFingerprintEnabled,
-                keepOriginalFrames: $keepOriginalFrames,
-                rollStore: rollStore,
-                pairedCapture: pairedCapture,
-                selectedLook: selectedLook,
-                calibrationStore: calibrationStore,
-                camera: camera,
-                purchaseStore: purchaseStore,
-                onDualMemory: beginDualMemory,
-                onPairedCapture: beginPairedCapture
-            )
+        .fullScreenCover(isPresented: $showSettings) {
+            NavigationStack {
+                CameraSettingsView(
+                    focalLengthRaw: $focalLengthRaw,
+                    dateStampFormatRaw: $dateStampFormatRaw,
+                    gridEnabled: $gridEnabled,
+                    dateStampEnabled: $dateStampEnabled,
+                    aspectRatio: $aspectRatio,
+                    autoSaveEnabled: $autoSaveEnabled,
+                    capturePreviewEnabled: $capturePreviewEnabled,
+                    gestureShutterEnabled: $gestureShutterEnabled,
+                    delayedRollEnabled: $delayedRollEnabled,
+                    rollCapacity: $rollCapacity,
+                    shutterSoundEnabled: $shutterSoundEnabled,
+                    sensorFingerprintEnabled: $sensorFingerprintEnabled,
+                    keepOriginalFrames: $keepOriginalFrames,
+                    rollStore: rollStore,
+                    pairedCapture: pairedCapture,
+                    selectedLook: selectedLook,
+                    calibrationStore: calibrationStore,
+                    camera: camera,
+                    purchaseStore: purchaseStore,
+                    onDualMemory: beginDualMemory,
+                    onPairedCapture: beginPairedCapture
+                )
+            }
         }
         .fullScreenCover(isPresented: $showRoll) {
             NavigationStack {
