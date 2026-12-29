@@ -664,6 +664,13 @@ struct CameraScreen: View {
                 // the camera is still visible. Cancel only on actual backgrounding.
                 if phase == .background {
                     camera.cancelPendingVideoStart()
+                    if camera.isCapturingLiveClip {
+                        Task { @MainActor in
+                            if let orphan = await camera.stopSilentLiveClip() {
+                                try? FileManager.default.removeItem(at: orphan)
+                            }
+                        }
+                    }
                     camera.stop()
                 }
                 endSelfieFillLight()
@@ -1225,6 +1232,7 @@ struct CameraScreen: View {
     }
 
     private func beginDualMemory() {
+        showSettings = false
         guard captureProgress == nil, !camera.isCapturing, !isProcessingCapture else { return }
         guard !blockIfStorageCritical() else { return }
         guard !rollIsFullInsteadOfCapture() else { return }
