@@ -411,7 +411,7 @@ struct CameraScreen: View {
                     .allowsHitTesting(false)
             }
 
-            HardwareShutterView(isEnabled: isViewfinderActive && !camera.isCapturing && captureProgress == nil && countdown == nil) {
+            HardwareShutterView(isEnabled: !camera.isCapturing && captureProgress == nil && countdown == nil) {
                 beginCapture()
             }
             .frame(width: 1, height: 1)
@@ -662,7 +662,10 @@ struct CameraScreen: View {
             case .inactive, .background:
                 // Microphone permission can make the scene inactive while
                 // the camera is still visible. Cancel only on actual backgrounding.
-                if phase == .background { camera.cancelPendingVideoStart() }
+                if phase == .background {
+                    camera.cancelPendingVideoStart()
+                    camera.stop()
+                }
                 endSelfieFillLight()
                 // A timer running while the app is not visible would fire a
                 // stale shutter the moment the user comes back.
@@ -686,7 +689,9 @@ struct CameraScreen: View {
             if camera.isRecordingVideo {
                 finishCCDVideoRecording()
             }
-            camera.stop()
+            if !showSettings && !showRoll && !showRecipeStudio && !showUpgrade && !showResult {
+                camera.stop()
+            }
         }
         .onChange(of: rollStore.entries.last?.id) { _, _ in
             if let entry = rollStore.entries.last {
