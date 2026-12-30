@@ -4470,16 +4470,11 @@ struct V130FeaturesTests {
         #expect(abs(fb - 0.22) < 0.0001)
     }
 
-    @Test("Zero-ISP Bayer RAW decode profile keeps clean daylight shadows without AI sharpening or HDR")
+    @Test("Unified capture pipeline aligns filmic exposure baseline, multi-frame prioritization, and ProRAW decode")
     func bayerRAWDecodeProfileAlignment() {
-        #expect(CameraController.bayerRAWMaxISO <= 1000)
-        let bayer = CameraController.rawDecodeProfile(isBayerRAW: true)
-        #expect(bayer.sharpnessAmount <= 0.10)
-        #expect(bayer.localToneMapAmount == 0.0)
-        #expect((bayer.colorNoiseReductionAmount ?? 0) >= 0.90)
-        #expect((bayer.boostShadowAmount ?? 1) <= 0.12)
-
-        let proRAW = CameraController.rawDecodeProfile(isBayerRAW: false)
+        #expect(CameraController.filmBaselineExposureBias <= -0.40 && CameraController.filmBaselineExposureBias >= -0.75)
+        #expect(CameraController.qualityPrioritization(manualExposure: false, hardwareFlash: false, fastCapture: true) == .balanced)
+        let proRAW = CameraController.rawDecodeProfile()
         #expect(proRAW.localToneMapAmount <= 0.30)
         #expect(proRAW.sharpnessAmount <= 0.10)
     }

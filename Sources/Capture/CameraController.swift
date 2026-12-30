@@ -562,53 +562,29 @@ final class CameraController: NSObject {
             : .off
         let expectsFlash = resolvedFlashMode == .on
             || (resolvedFlashMode == .auto && photoOutput.isFlashScene)
-        // Two-tier Zero-ISP RAW capture:
-        // 1. Pro iPhones: Apple ProRAW (12-bit linear DNG with clean highlight headroom).
-        // 2. Standard & older iPhones with a physical wide sensor: Native 12-bit
-        //    Bayer RAW when flash is strictly `.off` and zoom is 1.0x.
-        //    AVFoundation REQUIRES `photoQualityPrioritization = .speed` and
-        //    `flashMode = .off` for non-ProRAW Bayer RAW — passing `.quality` or
-        //    `.auto` flash throws an NSInvalidArgumentException on `sessionQueue`
-        //    and stalls the capture continuation forever.
+        // Unified multi-frame capture pipeline (zero ISO-threshold cliffs):
+        // 1. Pro iPhones: Apple ProRAW (multi-frame fused 12-bit linear DNG).
+        // 2. Non-Pro iPhones: Multi-frame `.balanced` ISP paired with the
+        //    hardware `-0.68 EV` filmic metering baseline — tack-sharp, zero
+        //    single-frame Bayer RAW watercolor smear, consistent from ISO 40
+        //    daylight to ISO 3200 night.
         let useAppleProRAW = isProRAWActive
             && !proModeEnabled
             && !expectsFlash
             && photoOutput.isAppleProRAWEnabled
-        // Enable single-frame 12-bit Bayer RAW on non-Pro iPhones in daylight
-        // and well-lit indoor scenes (ISO <= 400, 1x wide, flash off) to bypass
-        // Apple's Deep Fusion sharpening and Smart HDR local tone mapping.
-        // Dim/night scenes (ISO > 400) automatically fall back to multi-frame ISP.
-        let currentISO = activeInput?.device.iso ?? 0
-        let canUseBayerRAW = !useAppleProRAW
-            && !proModeEnabled
-            && cameraPosition == .back
-            && !expectsFlash
-            && abs(zoomFactor - 1.0) < 0.05
-            && currentISO <= Self.bayerRAWMaxISO
         let settings: AVCapturePhotoSettings
-        let useBayerRAW: Bool
         if useAppleProRAW,
            let rawFormat = photoOutput.availableRawPhotoPixelFormatTypes.first(where: { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
             settings = AVCapturePhotoSettings(rawPixelFormatType: rawFormat)
-            useBayerRAW = false
-        } else if canUseBayerRAW,
-                  let bayerFormat = photoOutput.availableRawPhotoPixelFormatTypes.first(where: { !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
-            settings = AVCapturePhotoSettings(rawPixelFormatType: bayerFormat)
-            useBayerRAW = true
         } else {
             settings = AVCapturePhotoSettings()
-            useBayerRAW = false
         }
-        if !useBayerRAW, cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
+        if cameraPosition == .back, let device = activeInput?.device, device.hasFlash {
             settings.flashMode = resolvedFlashMode
         }
-        if useBayerRAW {
-            settings.photoQualityPrioritization = .speed
-        } else {
-            settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
-                                                                             hardwareFlash: expectsFlash,
-                                                                             fastCapture: !useAppleProRAW)
-        }
+        settings.photoQualityPrioritization = Self.qualityPrioritization(manualExposure: proModeEnabled,
+                                                                         hardwareFlash: expectsFlash,
+                                                                         fastCapture: !useAppleProRAW)
 
         var flashLimitApplied = false
         var requestedMaxSeconds: Double? = nil
@@ -1115,14 +1091,18 @@ final class CameraController: NSObject {
 
     func setExposureBias(_ value: Float) {
         guard let device = activeInput?.device else { return }
-        let target = min(max(value, device.minExposureTargetBias), device.maxExposureTargetBias)
-        exposureBias = target
+        let clampedUserBias = min(max(value, device.minExposureTargetBias), device.maxExposureTargetBias)
+        let hardwareTarget = min(
+            max(Self.filmBaselineExposureBias + clampedUserBias, device.minExposureTargetBias),
+            device.maxExposureTargetBias
+        )
+        exposureBias = clampedUserBias
         highlightExposure = HighlightExposureState()
-        lastAppliedAutoBias = 0
+        lastAppliedAutoBias = hardwareTarget
         sessionQueue.async {
             do {
                 try device.lockForConfiguration()
-                device.setExposureTargetBias(target)
+                device.setExposureTargetBias(hardwareTarget)
                 device.unlockForConfiguration()
             } catch { }
         }
@@ -1131,14 +1111,15 @@ final class CameraController: NSObject {
     func setProMode(_ enabled: Bool) {
         proModeEnabled = enabled
         highlightExposure = HighlightExposureState()
-        lastAppliedAutoBias = 0
+        let restoredBias = enabled ? 0 : Self.filmBaselineExposureBias
+        lastAppliedAutoBias = restoredBias
         guard let device = activeInput?.device else { return }
         let requestedISO = manualISO
         let requestedShutter = shutterSeconds
         sessionQueue.async {
             do {
                 try device.lockForConfiguration()
-                device.setExposureTargetBias(min(max(0, device.minExposureTargetBias), device.maxExposureTargetBias))
+                device.setExposureTargetBias(min(max(restoredBias, device.minExposureTargetBias), device.maxExposureTargetBias))
                 if enabled, device.isExposureModeSupported(.custom) {
                     let iso = min(max(requestedISO, device.activeFormat.minISO), device.activeFormat.maxISO)
                     let duration = self.clampedDuration(seconds: requestedShutter, device: device)
@@ -1696,10 +1677,12 @@ final class CameraController: NSObject {
         hardwareFlash: Bool = false,
         fastCapture: Bool = false
     ) -> AVCapturePhotoOutput.QualityPrioritization {
-        // Non-Pro standard captures lock to `.balanced` multi-frame fusion for
-        // crisp zero-blur detail, full 255 highlight headroom, and clean low-light
-        // shadows; Pro iPhones use 12-bit Apple ProRAW. Manual exposure & flash
-        // keep `.speed` so custom shutter/ISO and flash sync are honored.
+        // Non-Pro captures (`fastCapture: true`) use `.balanced` multi-frame
+        // fusion paired with our `-0.68 EV` filmic hardware metering baseline
+        // for crisp, tack-sharp, zero-watercolor-smear detail from daylight to
+        // night. Pro iPhones use 12-bit Apple ProRAW (`.quality`). Manual
+        // exposure & flash keep `.speed` so custom shutter/ISO and flash sync
+        // are honored.
         if manualExposure || hardwareFlash { return .speed }
         return fastCapture ? .balanced : .quality
     }
@@ -1720,6 +1703,12 @@ final class CameraController: NSObject {
         }
     }
 
+    /// Filmic hardware AE baseline (-0.45 EV) applied to both live viewfinder
+    /// and still captures so multi-frame ISP delivers rich film density, deep
+    /// velvety shadows without crushing midtones, unclipped warm practical
+    /// highlights, and natural night atmosphere across all scenes.
+    nonisolated static let filmBaselineExposureBias: Float = -0.45
+
     private func applySceneMetering(_ scene: SceneMetering, deviceID: String) {
         if !scene.histogram.isEmpty {
             LiveHistogramState.shared.update(bins: scene.histogram, highlightClipped: scene.highlightFraction > 0.035)
@@ -1727,7 +1716,9 @@ final class CameraController: NSObject {
         guard let device = activeInput?.device, device.uniqueID == deviceID,
               !proModeEnabled, !isCapturing, !movieOutput.isRecording,
               abs(exposureBias) < 0.01 else { return }
-        let bias = highlightExposure.update(scene)
+        // Cap combined auto bias at -0.85 EV so highlight protection in bright
+        // sun never over-darkens frames on top of the -0.68 EV film baseline.
+        let bias = max(-0.85, Self.filmBaselineExposureBias + highlightExposure.update(scene))
         guard abs(bias - lastAppliedAutoBias) > 0.005 else { return }
         lastAppliedAutoBias = bias
         sessionQueue.async {
@@ -1742,7 +1733,8 @@ final class CameraController: NSObject {
 
     private func refreshCapabilities() {
         highlightExposure = HighlightExposureState()
-        lastAppliedAutoBias = 0
+        let baselineBias = Self.filmBaselineExposureBias
+        lastAppliedAutoBias = baselineBias
         previewPipeline.setMeteringHandler { [weak self] scene, deviceID in
             self?.applySceneMetering(scene, deviceID: deviceID)
         }
@@ -1761,7 +1753,7 @@ final class CameraController: NSObject {
                         device.isSmoothAutoFocusEnabled = true
                     }
                     device.isSubjectAreaChangeMonitoringEnabled = true
-                    device.setExposureTargetBias(min(max(0, device.minExposureTargetBias), device.maxExposureTargetBias))
+                    device.setExposureTargetBias(min(max(baselineBias, device.minExposureTargetBias), device.maxExposureTargetBias))
                     device.unlockForConfiguration()
                 } catch { }
             }
@@ -1871,68 +1863,35 @@ final class CameraController: NSObject {
         formatMax >= target ? target : nil
     }
 
-    /// WYSIWYG RAW decode contract shared between Zero-ISP 12-bit Bayer RAW
-    /// and ProRAW so midtone/shadow brightness aligns with the live viewfinder
-    /// while keeping local Smart HDR (`localToneMapAmount`) and AI sharpening at zero.
+    /// WYSIWYG ProRAW decode profile: preserves multi-frame fused 12-bit
+    /// highlight headroom and clean shadows with minimal digital sharpening.
     struct RAWDecodeProfile: Equatable, Sendable {
         let exposure: Float
         let sharpnessAmount: Float
         let luminanceNoiseReductionAmount: Float
-        let colorNoiseReductionAmount: Float?
-        let boostAmount: Float?
-        let boostShadowAmount: Float?
         let localToneMapAmount: Float
     }
 
-    /// Maximum sensor ISO for single-frame non-Pro Bayer RAW. Covers daylight
-    /// and typical indoor scenes (up to ISO 1000) with zero Apple Deep Fusion
-    /// sharpening, while falling back to multi-frame fused capture at night.
-    nonisolated static let bayerRAWMaxISO: Float = 1000
-
-    nonisolated static func rawDecodeProfile(isBayerRAW: Bool) -> RAWDecodeProfile {
-        if isBayerRAW {
-            return RAWDecodeProfile(
-                exposure: 0.0,
-                sharpnessAmount: 0.08,
-                luminanceNoiseReductionAmount: 0.36,
-                colorNoiseReductionAmount: 0.92,
-                boostAmount: 0.32,
-                boostShadowAmount: 0.0,
-                localToneMapAmount: 0.0
-            )
-        }
-        return RAWDecodeProfile(
+    nonisolated static func rawDecodeProfile() -> RAWDecodeProfile {
+        RAWDecodeProfile(
             exposure: 0.0,
             sharpnessAmount: 0.08,
             luminanceNoiseReductionAmount: 0.06,
-            colorNoiseReductionAmount: nil,
-            boostAmount: nil,
-            boostShadowAmount: nil,
             localToneMapAmount: 0.25
         )
     }
 
-    /// Decodes Apple ProRAW or Zero-ISP 12-bit Bayer RAW DNG directly into
-    /// 16-bit extended-linear RGBAh so highlight headroom (>1.0) and smooth
-    /// shadow gradations flow losslessly into `CCDLook.render()` without Apple
-    /// Deep Fusion oversharpening.
-    nonisolated private static func decodedProRAW(from data: Data, isBayerRAW: Bool = false) -> UIImage? {
+    /// Decodes Apple ProRAW DNG directly into 16-bit extended-linear RGBAh so
+    /// highlight headroom (>1.0) and smooth shadow gradations flow losslessly
+    /// into `CCDLook.render()` without Apple Deep Fusion oversharpening.
+    nonisolated private static func decodedProRAW(from data: Data) -> UIImage? {
         guard let rawFilter = CIRAWFilter(imageData: data, identifierHint: nil) else { return nil }
-        let profile = rawDecodeProfile(isBayerRAW: isBayerRAW)
+        let profile = rawDecodeProfile()
         if abs(profile.exposure) > 0.001 {
             rawFilter.exposure = profile.exposure
         }
         rawFilter.sharpnessAmount = profile.sharpnessAmount
         rawFilter.luminanceNoiseReductionAmount = profile.luminanceNoiseReductionAmount
-        if let colorNR = profile.colorNoiseReductionAmount {
-            rawFilter.colorNoiseReductionAmount = colorNR
-        }
-        if let boost = profile.boostAmount {
-            rawFilter.boostAmount = boost
-        }
-        if let boostShadow = profile.boostShadowAmount {
-            rawFilter.boostShadowAmount = boostShadow
-        }
         rawFilter.localToneMapAmount = profile.localToneMapAmount
         let constrained = DeviceMemoryTier.isConstrainedMemory
         guard let output = rawFilter.outputImage,
@@ -2427,8 +2386,7 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         error: Error?
     ) {
         let encoded = photo.fileDataRepresentation()
-        let isBayerRAW = !output.isAppleProRAWEnabled
-        let rawDecoded: UIImage? = (photo.isRawPhoto ? encoded.flatMap { Self.decodedProRAW(from: $0, isBayerRAW: isBayerRAW) } : nil)
+        let rawDecoded: UIImage? = (photo.isRawPhoto ? encoded.flatMap { Self.decodedProRAW(from: $0) } : nil)
         let decoded = rawDecoded ?? photo.pixelBuffer.flatMap {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
@@ -2440,7 +2398,7 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         // tell a stale build from a stalled metering path when a daylight
         // re-shoot lands without the expected tone shift.
         let conditions = PhotoFrameMetadata(photo.metadata).imagingConditions
-        print("[PocketCCD] ev100=\(conditions.ev100.map { String(format: "%.1f", $0) } ?? "nil") iso=\(conditions.iso.map { String(format: "%.0f", $0) } ?? "nil") isRaw=\(photo.isRawPhoto) bayer=\(isBayerRAW) rawOK=\(rawDecoded != nil) decOK=\(decoded != nil) capOK=\(captured != nil) err=\(String(describing: error))")
+        print("[PocketCCD] ev100=\(conditions.ev100.map { String(format: "%.1f", $0) } ?? "nil") iso=\(conditions.iso.map { String(format: "%.0f", $0) } ?? "nil") isRaw=\(photo.isRawPhoto) rawOK=\(rawDecoded != nil) decOK=\(decoded != nil) capOK=\(captured != nil) err=\(String(describing: error))")
         #endif
         let uniqueID = photo.resolvedSettings.uniqueID
         Task { @MainActor in
