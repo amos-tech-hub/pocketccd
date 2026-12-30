@@ -8,20 +8,15 @@ extension CCDLook {
         /// Optional eased strength when hardware flash fires so heavy contrast/mood
         /// LUTs never overcook flash-lit skin.
         let flashStrength: Float?
-        /// Per-body target white-point ceiling so matte/vintage stocks keep their
-        /// creamy photographic paper roll-off while crisp modern bodies reach 0.996.
-        let whiteCeiling: Float
 
         init(
             resourceName: String,
             strength: Float,
-            flashStrength: Float? = nil,
-            whiteCeiling: Float = 0.996
+            flashStrength: Float? = nil
         ) {
             self.resourceName = resourceName
             self.strength = strength
             self.flashStrength = flashStrength
-            self.whiteCeiling = whiteCeiling
         }
 
         func effectiveStrength(flashed: Bool) -> Float {
@@ -65,31 +60,31 @@ extension CCDLook {
     }
 
     var bundledLUT: BundledLUTSpec? {
-        // Calibrated 0.78–0.88 LUT strength gives 35mm film stocks unmistakable
-        // analog color character while preserving luminous 248–251 highlights
-        // via whiteCeiling lift and keeping documentary/medium-format bodies clean.
+        // Pure 100% 3D LUT playback (no identity dilution, no whiteLift override)
+        // so each film stock speaks with its authentic calibrated tonal curve and palette.
+        // Flash captures dial back slightly to 0.85 to preserve natural flash skin tones.
         switch self {
-        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.996)
-        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.984)
-        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.992)
-        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.996)
-        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.986)
-        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.996)
-        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.88, flashStrength: 0.78, whiteCeiling: 0.915)
-        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.994)
-        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.962)
-        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.85, flashStrength: 0.75, whiteCeiling: 0.994)
-        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 0.88, flashStrength: 0.76, whiteCeiling: 0.976)
-        case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 1.0, flashStrength: 0.94, whiteCeiling: 0.994)
-        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.986)
-        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 0.82, flashStrength: 0.72, whiteCeiling: 0.994)
-        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 0.86, flashStrength: 0.74, whiteCeiling: 0.982)
-        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.986)
-        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.990)
-        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.992)
-        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 0.82, flashStrength: 0.74, whiteCeiling: 0.996)
-        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 0.88, flashStrength: 0.76, whiteCeiling: 0.988)
-        case .pocket4: BundledLUTSpec(resourceName: "V4_pocket4", strength: 0.80, flashStrength: 0.72, whiteCeiling: 0.994)
+        case .medium: BundledLUTSpec(resourceName: "H1_medium", strength: 1.0, flashStrength: 0.85)
+        case .compact: BundledLUTSpec(resourceName: "G1_compact", strength: 1.0, flashStrength: 0.85)
+        case .portrait: BundledLUTSpec(resourceName: "D2_portrait", strength: 1.0, flashStrength: 0.85)
+        case .street: BundledLUTSpec(resourceName: "R1_street", strength: 1.0, flashStrength: 0.85)
+        case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 1.0, flashStrength: 0.85)
+        case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 1.0, flashStrength: 0.85)
+        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 1.0, flashStrength: 0.85)
+        case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 1.0, flashStrength: 0.85)
+        case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 1.0, flashStrength: 0.85)
+        case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 1.0, flashStrength: 0.85)
+        case .nostalgic: BundledLUTSpec(resourceName: "F3_nostalgic", strength: 1.0, flashStrength: 0.85)
+        case .mono: BundledLUTSpec(resourceName: "M1_mono", strength: 1.0, flashStrength: 0.94)
+        case .negative: BundledLUTSpec(resourceName: "N1_negative", strength: 1.0, flashStrength: 0.85)
+        case .chrome: BundledLUTSpec(resourceName: "C1_chrome", strength: 1.0, flashStrength: 0.85)
+        case .glow: BundledLUTSpec(resourceName: "P3_glow", strength: 1.0, flashStrength: 0.85)
+        case .amber: BundledLUTSpec(resourceName: "A7_amber", strength: 1.0, flashStrength: 0.85)
+        case .party: BundledLUTSpec(resourceName: "A8_party", strength: 1.0, flashStrength: 0.85)
+        case .night: BundledLUTSpec(resourceName: "N2_night", strength: 1.0, flashStrength: 0.85)
+        case .leica: BundledLUTSpec(resourceName: "L1_leica", strength: 1.0, flashStrength: 0.85)
+        case .kodakGold: BundledLUTSpec(resourceName: "K3_kodakGold", strength: 1.0, flashStrength: 0.85)
+        case .pocket4: BundledLUTSpec(resourceName: "V4_pocket4", strength: 1.0, flashStrength: 0.85)
         case .seagull: nil
         }
     }
@@ -108,7 +103,7 @@ extension CCDLook {
     /// pin tens of megabytes in memory.
     static func bundledLUTCube(for spec: BundledLUTSpec, flashed: Bool = false) -> (dimension: Int, data: Data)? {
         let effectiveStrength = spec.effectiveStrength(flashed: flashed)
-        let cacheKey = "\(spec.resourceName)_\(Int((effectiveStrength * 1000).rounded()))"
+        let cacheKey = "\(spec.resourceName)_\(Int((effectiveStrength * 1000).rounded()))_pure1"
         bundledLUTLock.lock()
         if let cached = bundledLUTCubes[cacheKey] {
             if let existingIndex = bundledLUTCubeOrder.firstIndex(of: cacheKey) {
@@ -146,15 +141,6 @@ extension CCDLook {
         raw.withUnsafeBytes { rawBuf in
             guard let rawBase = rawBuf.baseAddress else { return }
             let base = rawBase.advanced(by: 8)
-            // Preserve each body's calibrated white-point ceiling instead of
-            // forcing all 20 bodies to an identical 0.996 white point.
-            let whiteOff = (count - 1) * 6
-            let wr = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff, as: UInt16.self))) * inv65535
-            let wg = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff + 2, as: UInt16.self))) * inv65535
-            let wb = Float(UInt16(littleEndian: base.loadUnaligned(fromByteOffset: whiteOff + 4, as: UInt16.self))) * inv65535
-            let whiteCornerLuma = wr * 0.2126 + wg * 0.7152 + wb * 0.0722
-            let targetCeiling = spec.whiteCeiling
-            let whiteLift = whiteCornerLuma < (targetCeiling - 0.004) ? (targetCeiling - whiteCornerLuma) : 0.0
             rgba.withUnsafeMutableBufferPointer { dst in
                 var idx = 0
                 for bIdx in 0..<dim {
@@ -167,19 +153,9 @@ extension CCDLook {
                             let rU16 = UInt16(littleEndian: base.loadUnaligned(fromByteOffset: srcOffset, as: UInt16.self))
                             let gU16 = UInt16(littleEndian: base.loadUnaligned(fromByteOffset: srcOffset + 2, as: UInt16.self))
                             let bU16 = UInt16(littleEndian: base.loadUnaligned(fromByteOffset: srcOffset + 4, as: UInt16.self))
-                            var rLut = Float(rU16) * inv65535
-                            var gLut = Float(gU16) * inv65535
-                            var bLut = Float(bU16) * inv65535
-                            if whiteLift > 0.002 {
-                                let idLuma = rId * 0.2126 + gId * 0.7152 + bId * 0.0722
-                                if idLuma > 0.76 {
-                                    let t = min(1.0, (idLuma - 0.76) / 0.24)
-                                    let boost = whiteLift * (t * t)
-                                    rLut = min(1.0, rLut + boost)
-                                    gLut = min(1.0, gLut + boost)
-                                    bLut = min(1.0, bLut + boost)
-                                }
-                            }
+                            let rLut = Float(rU16) * inv65535
+                            let gLut = Float(gU16) * inv65535
+                            let bLut = Float(bU16) * inv65535
                             let outBase = idx * 4
                             dst[outBase]     = rId * invStrength + rLut * strength
                             dst[outBase + 1] = gId * invStrength + gLut * strength

@@ -981,9 +981,33 @@ struct PocketRollView: View {
 
     private func shareSelectedPhotos() {
         let targets = entries.filter { selectedIDs.contains($0.id) }
-        let urls = targets
-            .map { store.thumbnailURL(for: $0) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        let fm = FileManager.default
+        let shareDir = fm.temporaryDirectory.appendingPathComponent("AurelShare", isDirectory: true)
+        try? fm.createDirectory(at: shareDir, withIntermediateDirectories: true)
+        var usedNames = Set<String>()
+        var urls: [URL] = []
+        for entry in targets {
+            let sourceURL = store.thumbnailURL(for: entry)
+            guard fm.fileExists(atPath: sourceURL.path) else { continue }
+            let look = CCDLook(rawValue: entry.cameraRawValue)
+            var name = PhotoExportNaming.filename(date: entry.createdAt, look: look, fileExtension: "jpg")
+            if usedNames.contains(name) {
+                var idx = 2
+                let base = (name as NSString).deletingPathExtension
+                repeat {
+                    name = "\(base)_\(idx).jpg"
+                    idx += 1
+                } while usedNames.contains(name)
+            }
+            usedNames.insert(name)
+            let destURL = shareDir.appendingPathComponent(name)
+            try? fm.removeItem(at: destURL)
+            if (try? fm.copyItem(at: sourceURL, to: destURL)) != nil {
+                urls.append(destURL)
+            } else {
+                urls.append(sourceURL)
+            }
+        }
         guard !urls.isEmpty else { return }
         sharePayload = RollSharePayload(items: urls)
     }

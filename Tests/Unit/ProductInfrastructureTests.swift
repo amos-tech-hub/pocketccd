@@ -4472,15 +4472,16 @@ struct V130FeaturesTests {
 
     @Test("Zero-ISP Bayer RAW decode profile keeps clean daylight shadows without AI sharpening or HDR")
     func bayerRAWDecodeProfileAlignment() {
-        #expect(CameraController.bayerRAWMaxISO <= 300)
+        #expect(CameraController.bayerRAWMaxISO <= 1000)
         let bayer = CameraController.rawDecodeProfile(isBayerRAW: true)
-        #expect(bayer.sharpnessAmount == 0.0)
+        #expect(bayer.sharpnessAmount <= 0.10)
         #expect(bayer.localToneMapAmount == 0.0)
         #expect((bayer.colorNoiseReductionAmount ?? 0) >= 0.90)
         #expect((bayer.boostShadowAmount ?? 1) <= 0.12)
 
         let proRAW = CameraController.rawDecodeProfile(isBayerRAW: false)
-        #expect(proRAW.localToneMapAmount <= 0.60)
+        #expect(proRAW.localToneMapAmount <= 0.30)
+        #expect(proRAW.sharpnessAmount <= 0.10)
     }
 
     @Test("7 hero camera bodies render valid wide-gamut Display P3 output with protected skin & highlight rolloff")

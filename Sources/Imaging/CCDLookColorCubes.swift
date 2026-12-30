@@ -489,15 +489,15 @@ extension CCDLook {
                 _ = bundledLUTCube(for: spec, flashed: false)
             } else {
                 _ = cameraCharacterCube(for: look, daylight: false)
+                let shoulderConfig = look.finishingShoulderConfig
+                _ = shoulderCube(
+                    white: look.whiteClamp,
+                    chromaRolloff: look.highlightChromaRolloff,
+                    skinProtection: look.skinToneProtection,
+                    shadowToeFloor: shoulderConfig.shadowToeFloor,
+                    aesthetic: shoulderConfig.aesthetic
+                )
             }
-            let shoulderConfig = look.finishingShoulderConfig
-            _ = shoulderCube(
-                white: look.whiteClamp,
-                chromaRolloff: look.highlightChromaRolloff,
-                skinProtection: look.skinToneProtection,
-                shadowToeFloor: shoulderConfig.shadowToeFloor,
-                aesthetic: shoulderConfig.aesthetic
-            )
         }
         _ = skinCleanseCube
     }

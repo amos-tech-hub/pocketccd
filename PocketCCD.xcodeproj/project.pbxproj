@@ -53,8 +53,8 @@
 		A00000000000000000000193 /* CCDVideoRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000293 /* CCDVideoRecorder.swift */; };
 		A00000000000000000000194 /* RecipeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000294 /* RecipeStudioView.swift */; };
 		B00000000000000000000101 /* AurelWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000201 /* AurelWidgets.swift */; };
+		B00000000000000000000102 /* AurelWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B00000000000000000000020 /* AurelWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B00000000000000000000103 /* WidgetAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000203 /* WidgetAssets.xcassets */; };
-		B00000000000000000000102 /* AurelWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B00000000000000000000020 /* AurelWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +80,7 @@
 			remoteInfo = AurelWidgets;
 		};
 /* End PBXContainerItemProxy section */
+
 /* Begin PBXCopyFilesBuildPhase section */
 		B00000000000000000000015 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
@@ -93,7 +94,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
-
 
 /* Begin PBXFileReference section */
 		A00000000000000000000020 /* PocketCCD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PocketCCD.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -146,8 +146,8 @@
 		A00000000000000000000294 /* RecipeStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecipeStudioView.swift; path = Sources/Features/Studio/RecipeStudioView.swift; sourceTree = SOURCE_ROOT; };
 		B00000000000000000000020 /* AurelWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AurelWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00000000000000000000201 /* AurelWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AurelWidgets.swift; path = Widgets/AurelWidgets.swift; sourceTree = SOURCE_ROOT; };
-		B00000000000000000000203 /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = WidgetAssets.xcassets; path = Widgets/WidgetAssets.xcassets; sourceTree = SOURCE_ROOT; };
 		B00000000000000000000202 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Widgets/Info.plist; sourceTree = SOURCE_ROOT; };
+		B00000000000000000000203 /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = WidgetAssets.xcassets; path = Widgets/WidgetAssets.xcassets; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -627,7 +627,7 @@
 				CODE_SIGN_ENTITLEMENTS = PocketCCD.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -658,7 +658,7 @@
 				CODE_SIGN_ENTITLEMENTS = PocketCCD.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
@@ -756,7 +756,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widgets/Info.plist;
@@ -786,7 +786,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = N2NZ284F4J;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widgets/Info.plist;

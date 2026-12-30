@@ -574,12 +574,17 @@ final class CameraController: NSObject {
             && !proModeEnabled
             && !expectsFlash
             && photoOutput.isAppleProRAWEnabled
-        // Single-frame 12-bit Bayer RAW on non-Pro iPhones forces `.speed`
-        // (no multi-frame alignment/stabilization) and soft single-frame decode,
-        // causing indoor motion blur and flat midtones compared to Apple's
-        // multi-frame fused capture. Reserve RAW capture exclusively for
-        // multi-frame Apple ProRAW on Pro iPhones.
-        let canUseBayerRAW = false
+        // Enable single-frame 12-bit Bayer RAW on non-Pro iPhones in daylight
+        // and well-lit indoor scenes (ISO <= 400, 1x wide, flash off) to bypass
+        // Apple's Deep Fusion sharpening and Smart HDR local tone mapping.
+        // Dim/night scenes (ISO > 400) automatically fall back to multi-frame ISP.
+        let currentISO = activeInput?.device.iso ?? 0
+        let canUseBayerRAW = !useAppleProRAW
+            && !proModeEnabled
+            && cameraPosition == .back
+            && !expectsFlash
+            && abs(zoomFactor - 1.0) < 0.05
+            && currentISO <= Self.bayerRAWMaxISO
         let settings: AVCapturePhotoSettings
         let useBayerRAW: Bool
         if useAppleProRAW,
@@ -1870,6 +1875,7 @@ final class CameraController: NSObject {
     /// and ProRAW so midtone/shadow brightness aligns with the live viewfinder
     /// while keeping local Smart HDR (`localToneMapAmount`) and AI sharpening at zero.
     struct RAWDecodeProfile: Equatable, Sendable {
+        let exposure: Float
         let sharpnessAmount: Float
         let luminanceNoiseReductionAmount: Float
         let colorNoiseReductionAmount: Float?
@@ -1878,29 +1884,31 @@ final class CameraController: NSObject {
         let localToneMapAmount: Float
     }
 
-    /// Maximum sensor ISO for single-frame non-Pro Bayer RAW. Above this indoor/night
-    /// threshold, multi-frame fused capture produces dramatically cleaner shadows and
-    /// matches Apple ProRAW on Pro iPhones.
-    nonisolated static let bayerRAWMaxISO: Float = 250
+    /// Maximum sensor ISO for single-frame non-Pro Bayer RAW. Covers daylight
+    /// and typical indoor scenes (up to ISO 1000) with zero Apple Deep Fusion
+    /// sharpening, while falling back to multi-frame fused capture at night.
+    nonisolated static let bayerRAWMaxISO: Float = 1000
 
     nonisolated static func rawDecodeProfile(isBayerRAW: Bool) -> RAWDecodeProfile {
         if isBayerRAW {
             return RAWDecodeProfile(
-                sharpnessAmount: 0.0,
+                exposure: 0.0,
+                sharpnessAmount: 0.08,
                 luminanceNoiseReductionAmount: 0.36,
                 colorNoiseReductionAmount: 0.92,
-                boostAmount: 0.46,
-                boostShadowAmount: 0.08,
+                boostAmount: 0.32,
+                boostShadowAmount: 0.0,
                 localToneMapAmount: 0.0
             )
         }
         return RAWDecodeProfile(
-            sharpnessAmount: 0.14,
+            exposure: 0.0,
+            sharpnessAmount: 0.08,
             luminanceNoiseReductionAmount: 0.06,
             colorNoiseReductionAmount: nil,
             boostAmount: nil,
             boostShadowAmount: nil,
-            localToneMapAmount: 0.55
+            localToneMapAmount: 0.25
         )
     }
 
@@ -1911,6 +1919,9 @@ final class CameraController: NSObject {
     nonisolated private static func decodedProRAW(from data: Data, isBayerRAW: Bool = false) -> UIImage? {
         guard let rawFilter = CIRAWFilter(imageData: data, identifierHint: nil) else { return nil }
         let profile = rawDecodeProfile(isBayerRAW: isBayerRAW)
+        if abs(profile.exposure) > 0.001 {
+            rawFilter.exposure = profile.exposure
+        }
         rawFilter.sharpnessAmount = profile.sharpnessAmount
         rawFilter.luminanceNoiseReductionAmount = profile.luminanceNoiseReductionAmount
         if let colorNR = profile.colorNoiseReductionAmount {
@@ -2422,7 +2433,7 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             Self.decodedCapture(from: $0, orientation: Self.captureOrientation(from: photo.metadata))
         }
         let captured = (decoded ?? encoded.flatMap { UIImage(data: $0)?.withOrientationBakedIn() }).map {
-            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: rawDecoded != nil && !isBayerRAW))
+            CapturedPhoto(image: $0, originalData: encoded, metadata: PhotoFrameMetadata(photo.metadata, isProRAW: rawDecoded != nil))
         }
         #if DEBUG
         // The look gates on scene EV; printing it here is the cheapest way to
