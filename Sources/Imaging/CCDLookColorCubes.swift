@@ -455,7 +455,9 @@ extension CCDLook {
             filmToeFloor = 0.044
         case .fujiNeg, .negative:
             filmToeFloor = 0.034
-        case .filmLook, .compact, .night, .amber, .party:
+        case .filmLook:
+            filmToeFloor = 0.042
+        case .compact, .night, .amber, .party:
             filmToeFloor = 0.026
         case .cinema:
             filmToeFloor = 0.022

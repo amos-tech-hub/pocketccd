@@ -75,7 +75,7 @@ extension CCDLook {
         case .street: BundledLUTSpec(resourceName: "R1_street", strength: 0.84, flashStrength: 0.74, whiteCeiling: 0.996)
         case .fujiNeg: BundledLUTSpec(resourceName: "F1_fujiNeg", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.986)
         case .fujiReala: BundledLUTSpec(resourceName: "F2_fujiReala", strength: 0.78, flashStrength: 0.70, whiteCeiling: 0.996)
-        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.996)
+        case .filmLook: BundledLUTSpec(resourceName: "S1_filmLook", strength: 0.88, flashStrength: 0.78, whiteCeiling: 0.915)
         case .cinema: BundledLUTSpec(resourceName: "K1_cinema", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.994)
         case .instant: BundledLUTSpec(resourceName: "I1_instant", strength: 0.86, flashStrength: 0.76, whiteCeiling: 0.962)
         case .kodak645: BundledLUTSpec(resourceName: "K2_kodak645", strength: 0.85, flashStrength: 0.75, whiteCeiling: 0.994)

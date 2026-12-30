@@ -456,6 +456,8 @@ enum CCDRescueRenderer {
 
 enum CaptureAspectRatio: String, CaseIterable, Identifiable, Sendable {
     case fourThree = "4:3"
+    /// Classic 35mm film native frame (3:2 landscape / 2:3 portrait).
+    case threeTwo = "3:2"
     case square = "1:1"
     /// Instagram feed portrait. The familiar name is 4:5 (width:height), so the
     /// landscape value below is its reciprocal.
@@ -467,6 +469,7 @@ enum CaptureAspectRatio: String, CaseIterable, Identifiable, Sendable {
     var value: CGFloat {
         switch self {
         case .fourThree: 4 / 3
+        case .threeTwo: 3 / 2
         case .square: 1
         case .fourFive: 5 / 4
         case .sixteenNine: 16 / 9

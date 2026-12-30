@@ -431,6 +431,26 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 kCIInputRadiusKey: max(1.0, 2.2 * pitch),
                 kCIInputIntensityKey: 0.18 * conditions.sharpeningScale
             ]).cropped(to: extent)
+        } else if effects.contains(.denoise), !conditions.isProRAW, emulsionSoftness > 0.01 {
+            // Ultra-narrow 0.65px optical micro-softening on non-Pro 35mm film bodies:
+            // blends 24–28% of a sub-pixel Gaussian over the ISP frame to melt harsh 1px
+            // Deep Fusion oversharpening spikes while preserving 2px+ architectural,
+            // foliage, and portrait detail.
+            let microRadius = max(0.55, 0.65 * pitch)
+            let softPass = denoised
+                .clampedToExtent()
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: microRadius])
+                .cropped(to: extent)
+            let w = emulsionSoftness
+            let weightedSoft = softPass.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: w, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: w, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: w, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: w)
+            ])
+            sharpened = weightedSoft
+                .applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: denoised])
+                .cropped(to: extent)
         } else {
             sharpened = denoised
         }
@@ -514,17 +534,23 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
                 ])
                 .cropped(to: extent)
-            // Shadow-to-midtone analog grain curve: preserves rich tactile grain
-            // in matte shadows (0.56) and midtones (1.0), tapering smoothly to
-            // 0.16 in bright skies/highlights so highlights stay clean & luminous.
+            // Shadow-to-highlight analog silver-halide grain curve: preserves tactile
+            // grain across matte shadows, midtones, AND bright overcast skies/walls
+            // (0.36 highlight floor on 35mm/mono emulsions) so skies read as fine
+            // film paper without overpowering clean light walls.
+            let isFilmStock = isColorFilmEmulsion || self == .mono
+            let polyCoeffs: CIVector = isFilmStock
+                ? CIVector(x: 0.58, y: 1.55, z: -1.78, w: 0)
+                : CIVector(x: 0.54, y: 1.75, z: -2.05, w: 0)
+            let highlightFloor: CGFloat = isFilmStock ? 0.36 : 0.20
             let lumaMask = Self.neutralGrainSource(srgbBase)
                 .applyingFilter("CIColorPolynomial", parameters: [
-                    "inputRedCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0),
-                    "inputGreenCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0),
-                    "inputBlueCoefficients": CIVector(x: 0.56, y: 1.85, z: -2.25, w: 0)
+                    "inputRedCoefficients": polyCoeffs,
+                    "inputGreenCoefficients": polyCoeffs,
+                    "inputBlueCoefficients": polyCoeffs
                 ])
                 .applyingFilter("CIColorClamp", parameters: [
-                    "inputMinComponents": CIVector(x: 0.16, y: 0.16, z: 0.16, w: 1),
+                    "inputMinComponents": CIVector(x: highlightFloor, y: highlightFloor, z: highlightFloor, w: 1),
                     "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
                 ])
                 .cropped(to: extent)
@@ -603,13 +629,26 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
     /// so skylights, lightboxes, and lamps stay luminous & translucent.
     private func applyFilmicDensityPreCurve(_ image: CIImage) -> CIImage {
         let srgb = image.applyingFilter("CILinearToSRGBToneCurve")
-        let curved = srgb.applyingFilter("CIToneCurve", parameters: [
-            "inputPoint0": CIVector(x: 0.00, y: 0.00),
-            "inputPoint1": CIVector(x: 0.22, y: 0.14),
-            "inputPoint2": CIVector(x: 0.50, y: 0.46),
-            "inputPoint3": CIVector(x: 0.76, y: 0.78),
-            "inputPoint4": CIVector(x: 1.00, y: 0.985)
-        ])
+        let curved: CIImage
+        if self == .filmLook {
+            // S9 Cine (Moody · Cool Film): slightly deeper midtone density and
+            // restrained overcast sky ceiling for atmospheric film-scan mood.
+            curved = srgb.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0.00, y: 0.00),
+                "inputPoint1": CIVector(x: 0.22, y: 0.13),
+                "inputPoint2": CIVector(x: 0.50, y: 0.42),
+                "inputPoint3": CIVector(x: 0.76, y: 0.72),
+                "inputPoint4": CIVector(x: 1.00, y: 0.92)
+            ])
+        } else {
+            curved = srgb.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0.00, y: 0.00),
+                "inputPoint1": CIVector(x: 0.22, y: 0.14),
+                "inputPoint2": CIVector(x: 0.50, y: 0.46),
+                "inputPoint3": CIVector(x: 0.76, y: 0.78),
+                "inputPoint4": CIVector(x: 1.00, y: 0.985)
+            ])
+        }
         return curved.applyingFilter("CISRGBToneCurveToLinear")
     }
 
@@ -922,14 +961,19 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    /// Subtle 35mm/TLR optical emulsion micro-softness (pixel-pitch multiplier).
-    /// Melts 1-px clinical digital razor sharpness on analog film bodies while
-    /// keeping modern flagship digital optics (M11, X2D, GR3, 645D, Pocket 4) at 0.0.
-    /// Never apply whole-frame Gaussian blur to 35mm film bodies: real film optics
-    /// soften specular highlights (via halation & 1/8 Black-Mist breath) while keeping
-    /// midtone edges and 3D micro-contrast crisp and luminous.
+    /// Subtle 35mm/TLR optical emulsion micro-softening blend weight (0.0–0.28)
+    /// applied ONLY on non-ProRAW smartphone captures with a 0.65px radius to melt
+    /// clinical 1px Deep Fusion oversharpening spikes without blurring real detail.
+    /// Modern flagship digital/medium-format optics stay strictly at 0.0.
     var emulsionSoftness: CGFloat {
-        0.0
+        switch self {
+        case .medium, .leica, .fujiReala, .street, .kodak645, .pocket4, .mono, .portrait, .chrome:
+            0.0
+        case .filmLook, .glow, .instant:
+            0.28
+        default:
+            0.24
+        }
     }
 
     private var noiseReductionSharpness: Double {
@@ -1247,7 +1291,7 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         case .street: 0.030
         case .fujiNeg: 0.032
         case .fujiReala: 0.022
-        case .filmLook: 0.026
+        case .filmLook: 0.036
         case .cinema: 0.032
         case .instant: 0.034
         case .kodak645: 0.012
@@ -1264,10 +1308,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         0.0
     }
 
-    /// Preserve full highlight brilliance so bright clouds, sunlit stone, and
-    /// specular glints keep their luminous 35mm sparkle instead of flat grey clipping.
+    /// Preserve full highlight brilliance on luminous bodies while letting S9
+    /// hold a moody, film-scan overcast ceiling.
     var whiteClamp: CGFloat {
-        1.0
+        self == .filmLook ? 0.935 : 1.0
     }
 
     /// Airy film exposure offsets: balanced bright midtones without bleaching

@@ -76,6 +76,7 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         switch aspectRatio {
         case .square: height = Self.even(shortEdge)
         case .fourFive: height = Self.even(Int(round(Double(shortEdge) * 5.0 / 4.0)))
+        case .threeTwo: height = Self.even(Int(round(Double(shortEdge) * 3.0 / 2.0)))
         case .sixteenNine: height = Self.even(Int(round(Double(shortEdge) * 16.0 / 9.0)))
         case .fourThree: height = Self.even(Int(round(Double(shortEdge) * 4.0 / 3.0)))
         }

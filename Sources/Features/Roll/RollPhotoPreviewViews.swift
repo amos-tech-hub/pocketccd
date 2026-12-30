@@ -552,6 +552,7 @@ struct RollPhotoPreview: View {
             (.square, 1.0),
             (.fourFive, 1.25),
             (.fourThree, 4.0 / 3.0),
+            (.threeTwo, 1.5),
             (.sixteenNine, 16.0 / 9.0),
         ]
         return candidates.min { abs($0.1 - normalized) < abs($1.1 - normalized) }?.0 ?? .fourThree
