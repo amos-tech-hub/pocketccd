@@ -1877,7 +1877,7 @@ final class CameraController: NSObject {
             exposure: 0.0,
             sharpnessAmount: 0.08,
             luminanceNoiseReductionAmount: 0.06,
-            localToneMapAmount: 0.25
+            localToneMapAmount: 0.62
         )
     }
 

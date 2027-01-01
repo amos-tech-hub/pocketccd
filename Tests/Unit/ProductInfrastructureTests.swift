@@ -4475,7 +4475,7 @@ struct V130FeaturesTests {
         #expect(CameraController.filmBaselineExposureBias <= -0.40 && CameraController.filmBaselineExposureBias >= -0.75)
         #expect(CameraController.qualityPrioritization(manualExposure: false, hardwareFlash: false, fastCapture: true) == .balanced)
         let proRAW = CameraController.rawDecodeProfile()
-        #expect(proRAW.localToneMapAmount <= 0.30)
+        #expect(proRAW.localToneMapAmount >= 0.55 && proRAW.localToneMapAmount <= 0.70)
         #expect(proRAW.sharpnessAmount <= 0.10)
     }
 
