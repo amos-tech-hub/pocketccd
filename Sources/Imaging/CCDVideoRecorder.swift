@@ -88,22 +88,32 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         let fps = quality.targetFrameRate
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
-        let videoSettings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoColorPropertiesKey: [
-                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-            ],
-            AVVideoCompressionPropertiesKey: [
+        let useWideGamutCinema = quality.appliesCinema35mm
+        let colorPrimaries = useWideGamutCinema ? AVVideoColorPrimaries_P3_D65 : AVVideoColorPrimaries_ITU_R_709_2
+        let compressionProps: [String: Any] = useWideGamutCinema
+            ? [
+                AVVideoAverageBitRateKey: quality.averageBitRate,
+                AVVideoExpectedSourceFrameRateKey: fps,
+                AVVideoMaxKeyFrameIntervalKey: fps,
+                AVVideoAllowFrameReorderingKey: false,
+            ]
+            : [
                 AVVideoAverageBitRateKey: quality.averageBitRate,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
                 AVVideoExpectedSourceFrameRateKey: fps,
                 AVVideoMaxKeyFrameIntervalKey: fps,
                 AVVideoAllowFrameReorderingKey: false,
+            ]
+        let videoSettings: [String: Any] = [
+            AVVideoCodecKey: useWideGamutCinema ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: colorPrimaries,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ],
+            AVVideoCompressionPropertiesKey: compressionProps,
         ]
         let vInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
         vInput.expectsMediaDataInRealTime = true
@@ -246,11 +256,13 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
                 frame = overlay.composited(over: frame)
             }
 
-            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+            let primaries = state.5 ? kCVImageBufferColorPrimaries_P3_D65 : kCVImageBufferColorPrimaries_ITU_R_709_2
+            let renderSpace = state.5 ? ImagingColorPipeline.displayP3 : Self.rec709ColorSpace
+            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, primaries, .shouldPropagate)
             CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
             CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
 
-            self.ciContext.render(frame, to: buffer, bounds: bounds, colorSpace: Self.rec709ColorSpace)
+            self.ciContext.render(frame, to: buffer, bounds: bounds, colorSpace: renderSpace)
             adaptor.append(buffer, withPresentationTime: timestamp)
         }
     }

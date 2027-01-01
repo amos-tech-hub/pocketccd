@@ -4479,6 +4479,33 @@ struct V130FeaturesTests {
         #expect(proRAW.sharpnessAmount <= 0.10)
     }
 
+    @Test("v1.4.0 OpticalLens mount is enabled and pure-neutral cinema CMY density preserves greys while deepening saturated chroma")
+    func v140OpticalAndCinemaColorScience() {
+        #expect(OpticalLens.isReleaseEnabled == true)
+        #expect(OpticalLens.allCases.count == 6)
+
+        let cubeData = CCDLook.cinemaDensityCube(cmyDensity: 0.13, highlightChromaRolloff: 0.22)
+        let floats = cubeData.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        let dim = 32
+        func sample(r: Int, g: Int, b: Int) -> (Float, Float, Float) {
+            let idx = ((b * dim + g) * dim + r) * 4
+            return (floats[idx], floats[idx + 1], floats[idx + 2])
+        }
+        // 1. Neutral midtone grey (16, 16, 16) stays 100% neutral & untouched
+        let (nr, ng, nb) = sample(r: 16, g: 16, b: 16)
+        let expectedGrey = Float(16) / Float(dim - 1)
+        #expect(abs(nr - expectedGrey) < 0.001)
+        #expect(abs(ng - expectedGrey) < 0.001)
+        #expect(abs(nb - expectedGrey) < 0.001)
+        // 2. Saturated red midtone (28, 6, 8) deepens subtly via subtractive CMY density
+        let (sr, _, _) = sample(r: 28, g: 6, b: 8)
+        let rawR = Float(28) / Float(dim - 1)
+        #expect(sr < rawR && sr > rawR * 0.88)
+        // 3. Extreme bright highlight chroma (31, 24, 24) rolls off cleanly toward white
+        let (hr, hg, _) = sample(r: 31, g: 24, b: 24)
+        #expect((hr - hg) < (Float(31 - 24) / Float(dim - 1)))
+    }
+
     @Test("7 hero camera bodies render valid wide-gamut Display P3 output with protected skin & highlight rolloff")
     func sevenHeroBodiesImagingContract() {
         let heroes: [CCDLook] = [.kodakGold, .fujiNeg, .street, .leica, .medium, .party, .cinema]

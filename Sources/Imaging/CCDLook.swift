@@ -541,9 +541,10 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             .applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: withNoise])
             .cropped(to: extent) ?? withNoise
 
-        // Only procedural bodies without a bundled .plut (.seagull) run the
-        // secondary finishing shoulderCube; all .plut bodies pass straight
-        // through without secondary split-toning, hue-pulling, or shadow lifting.
+        // Finishing stage: procedural bodies without a bundled `.plut` (.seagull)
+        // run the full `shoulderCube`; `.plut` bodies run the pure-neutral
+        // `cinemaDensityCube` (subtractive CMY dye density + chromatic highlight
+        // rolloff, zero secondary hue tint or shadow crushing).
         let shouldered: CIImage
         if effects.contains(.shoulder), bundledLUT == nil {
             let shoulderConfig = finishingShoulderConfig
@@ -555,6 +556,20 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                     skinProtection: skinToneProtection,
                     shadowToeFloor: shoulderConfig.shadowToeFloor,
                     aesthetic: shoulderConfig.aesthetic
+                ),
+                "inputColorSpace": ImagingColorPipeline.displayP3
+            ])
+        } else if effects.contains(.shoulder), self != .mono {
+            let cmyDensity: Float = switch opticalTier {
+            case .classicFilm, .dreamyMist: 0.13
+            case .cinemaStreet: 0.11
+            case .pureOptical: 0.06
+            }
+            shouldered = composited.applyingFilter("CIColorCubeWithColorSpace", parameters: [
+                "inputCubeDimension": 32,
+                "inputCubeData": Self.cinemaDensityCube(
+                    cmyDensity: cmyDensity,
+                    highlightChromaRolloff: 0.22
                 ),
                 "inputColorSpace": ImagingColorPipeline.displayP3
             ])
@@ -776,23 +791,60 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
                 .cropped(to: extent)
         }
 
-        // Vintage radial optical edge softness for classic TLR & early compact lenses:
-        // center stays crisp while outer corners breathe gently like vintage glass.
+        // Vintage & 35mm radial optical edge softness + whisper-subtle outer
+        // lateral chromatic aberration (CA): center stays 100% tack-sharp while
+        // the extreme outer 15% corners breathe like real optical glass.
+        // Medium-format & modern documentary lenses (X2D/645D/M11/RA/W1/PK4)
+        // stay 0.0 razor-sharp corner to corner.
         let edgeSoftness = vintageEdgeSoftness
         if edgeSoftness > 0.01, max(extent.width, extent.height) >= 1200 {
             let shortSide = min(extent.width, extent.height)
             let pitch = max(shortSide / 3024, 0.02)
             let blurred = output.clampedToExtent()
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.0, 2.6 * pitch * edgeSoftness)])
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(0.85, 2.4 * pitch * edgeSoftness)])
+                .cropped(to: extent)
+            // Subtle radial lateral CA (~0.25%–0.40% R/B magnification offset
+            // strictly in the outer corners) for authentic vintage glass character.
+            let caShift = 0.0022 * edgeSoftness
+            let cx = extent.midX, cy = extent.midY
+            let rScale = CGAffineTransform(translationX: cx, y: cy)
+                .scaledBy(x: 1.0 + caShift, y: 1.0 + caShift)
+                .translatedBy(x: -cx, y: -cy)
+            let bScale = CGAffineTransform(translationX: cx, y: cy)
+                .scaledBy(x: 1.0 - caShift, y: 1.0 - caShift)
+                .translatedBy(x: -cx, y: -cy)
+            let rOnly = blurred.clampedToExtent().transformed(by: rScale).cropped(to: extent)
+                .applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+                ])
+            let gOnly = blurred.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+            ])
+            let bOnly = blurred.clampedToExtent().transformed(by: bScale).cropped(to: extent)
+                .applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+                ])
+            let opticalCorner = rOnly
+                .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: gOnly])
+                .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: bOnly])
                 .cropped(to: extent)
             if let mask = CIFilter(name: "CIRadialGradient", parameters: [
-                "inputCenter": CIVector(x: extent.midX, y: extent.midY),
-                "inputRadius0": shortSide * 0.44,
-                "inputRadius1": shortSide * 0.78,
+                "inputCenter": CIVector(x: cx, y: cy),
+                "inputRadius0": shortSide * 0.48,
+                "inputRadius1": shortSide * 0.84,
                 "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
                 "inputColor1": CIColor(red: edgeSoftness, green: edgeSoftness, blue: edgeSoftness, alpha: 1)
             ])?.outputImage?.cropped(to: extent) {
-                output = blurred.applyingFilter("CIBlendWithMask", parameters: [
+                output = opticalCorner.applyingFilter("CIBlendWithMask", parameters: [
                     kCIInputBackgroundImageKey: output,
                     kCIInputMaskImageKey: mask
                 ]).cropped(to: extent)
@@ -815,12 +867,16 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    /// Radial outer-corner optical softness mimicking classic TLR and early compact lenses.
+    /// Radial outer-corner optical softness & micro-CA mimicking classic TLR,
+    /// early compact, and 35mm film glass (center stays 100% tack-sharp).
+    /// Medium-format & modern documentary optics (X2D/645D/M11/RA/W1/PK4) stay 0.0.
     private var vintageEdgeSoftness: Double {
         switch self {
         case .seagull: 0.85
         case .instant: 0.65
         case .amber, .party: 0.45
+        case .glow, .night: 0.34
+        case .kodakGold, .negative, .fujiNeg, .nostalgic, .filmLook, .cinema: 0.26
         default: 0.0
         }
     }

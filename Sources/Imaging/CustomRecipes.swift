@@ -894,8 +894,8 @@ enum StylizedFrameRenderer {
 /// Mountable optical lenses & iconic film formats that pair with any of the
 /// 22 calibrated camera bodies in both 60fps live preview and full-res capture.
 enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
-    /// Held for v1.4.0 — flip to `true` to expose the 6-lens optical mount UI & pipeline.
-    static let isReleaseEnabled = false
+    /// Enabled in v1.4.0 — exposes the 6-lens optical mount UI & pipeline.
+    static let isReleaseEnabled = true
 
     case standard
     case xpan

@@ -1426,4 +1426,79 @@ extension CCDLook {
         return data
     }
 
+    /// Pure-neutral cinema finishing cube for `.plut` bodies: applies physically
+    /// accurate subtractive CMY dye density (deepening high-chroma primaries
+    /// without altering neutral greys or skin highlights) plus smooth chromatic
+    /// highlight rolloff (> 0.80 luma) with zero secondary tint or shadow lift.
+    static func cinemaDensityCube(
+        cmyDensity: Float,
+        highlightChromaRolloff: Float
+    ) -> Data {
+        let key = String(format: "cinema-cmy-%.3f-hi-%.3f-v1", Double(cmyDensity), Double(highlightChromaRolloff))
+        shoulderLock.lock()
+        defer { shoulderLock.unlock() }
+        if let cached = shoulderCubes[key] {
+            if let existing = shoulderCubeOrder.firstIndex(of: key) {
+                shoulderCubeOrder.remove(at: existing)
+                shoulderCubeOrder.append(key)
+            }
+            return cached
+        }
+
+        let dimension = 32
+        var values = [Float]()
+        values.reserveCapacity(dimension * dimension * dimension * 4)
+        for blueIndex in 0..<dimension {
+            for greenIndex in 0..<dimension {
+                for redIndex in 0..<dimension {
+                    var r = Float(redIndex) / Float(dimension - 1)
+                    var g = Float(greenIndex) / Float(dimension - 1)
+                    var b = Float(blueIndex) / Float(dimension - 1)
+
+                    let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    let mx = max(r, max(g, b))
+                    let mn = min(r, min(g, b))
+                    let chroma = mx - mn
+
+                    // 1. Subtractive CMY film dye density: scales quadratically
+                    //    with chroma and smoothly with midtone bell so neutrals
+                    //    and light skin stay 100% pure while saturated colors gain
+                    //    velvety 35mm print richness.
+                    if cmyDensity > 0.001, chroma > 0.01 {
+                        let midBell = 4.0 * luma * (1.0 - luma)
+                        let densityScale = max(0.84, 1.0 - cmyDensity * chroma * chroma * midBell)
+                        r *= densityScale
+                        g *= densityScale
+                        b *= densityScale
+                    }
+
+                    // 2. Chromatic highlight rolloff: smoothly desaturates
+                    //    extreme highlights (> 0.80) toward clean film white so
+                    //    sunlit skies, lamps, and skin speculars never clip neon.
+                    if highlightChromaRolloff > 0.001, luma > 0.80 {
+                        let hiT = min(max((luma - 0.80) / 0.20, 0), 1)
+                        let roll = hiT * hiT * highlightChromaRolloff
+                        let newLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                        r = r * (1.0 - roll) + newLuma * roll
+                        g = g * (1.0 - roll) + newLuma * roll
+                        b = b * (1.0 - roll) + newLuma * roll
+                    }
+
+                    values.append(min(max(r, 0), 1))
+                    values.append(min(max(g, 0), 1))
+                    values.append(min(max(b, 0), 1))
+                    values.append(1)
+                }
+            }
+        }
+        let data = values.withUnsafeBytes { Data($0) }
+        shoulderCubes[key] = data
+        shoulderCubeOrder.append(key)
+        while shoulderCubes.count > maxCachedShoulderCubes, !shoulderCubeOrder.isEmpty {
+            let evicted = shoulderCubeOrder.removeFirst()
+            shoulderCubes.removeValue(forKey: evicted)
+        }
+        return data
+    }
+
 }
