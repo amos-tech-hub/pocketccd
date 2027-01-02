@@ -47,6 +47,7 @@ struct CameraChrome: View {
     let isViewfinderActive: Bool
     @Binding var isCameraDrawerOpen: Bool
     @State private var showLensDrawer = false
+    @State private var showInlineLensStrip = false
     @State private var showExposureSlider = false
     @State private var activeFilmToast: CCDLook? = nil
     @State private var filmToastTask: Task<Void, Never>? = nil
@@ -269,7 +270,7 @@ struct CameraChrome: View {
 
                     // Compact EV · LENS · FX stack
                     VStack(spacing: 8) {
-                        if OpticalLens.isReleaseEnabled {
+                        if OpticalLens.isReleaseEnabled && !isVideoMode {
                             Button {
                                 showExposureSlider = false
                                 showLensDrawer = true
@@ -524,12 +525,21 @@ struct CameraChrome: View {
                         .transition(.opacity)
                 }
 
+                // Optional inline Optical Lens strip — 1-tap switching without blocking viewfinder
+                if showInlineLensStrip && !isRecordingVideo && !isVideoMode && OpticalLens.isReleaseEnabled {
+                    inlineOpticalLensStrip
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                        .transition(.opacity)
+                }
+
                 // Row 1: Clean utility bar above shutter — EV (left) · Optical Lens (center) · FX (right)
                 if !isRecordingVideo {
                     ZStack {
                         HStack {
                             Button {
                                 withAnimation(.easeOut(duration: 0.16)) {
+                                    showInlineLensStrip = false
                                     showExposureSlider.toggle()
                                 }
                             } label: {
@@ -589,28 +599,31 @@ struct CameraChrome: View {
                             .accessibilityLabel("Film Recipes & FX")
                         }
 
-                        if OpticalLens.isReleaseEnabled {
+                        if OpticalLens.isReleaseEnabled && !isVideoMode {
                             Button {
-                                showExposureSlider = false
-                                showLensDrawer = true
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    showExposureSlider = false
+                                    showInlineLensStrip.toggle()
+                                }
                                 UISelectionFeedbackGenerator().selectionChanged()
                             } label: {
+                                let lensHighlighted = opticalLens.isActive || showInlineLensStrip
                                 HStack(spacing: 5) {
                                     Image(systemName: opticalLens.symbolName)
                                         .pocketHUDFont(11.5, weight: .semibold)
-                                    Text(opticalLens.badgeCode)
+                                    Text(opticalLens.isActive ? opticalLens.badgeCode : String(localized: "LENS"))
                                         .pocketHUDFont(11.5, weight: .bold, design: .monospaced)
                                         .tracking(0.8)
                                 }
-                                .foregroundStyle(opticalLens.isActive ? CameraTheme.accent : Color.white.opacity(0.86))
+                                .foregroundStyle(lensHighlighted ? CameraTheme.accent : Color.white.opacity(0.86))
                                 .padding(.horizontal, 13)
                                 .frame(height: 32)
                                 .background(
                                     Capsule()
-                                        .fill(opticalLens.isActive ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.08))
+                                        .fill(lensHighlighted ? CameraTheme.accent.opacity(0.18) : Color.white.opacity(0.08))
                                         .overlay(
                                             Capsule().stroke(
-                                                opticalLens.isActive ? CameraTheme.accent.opacity(0.50) : Color.white.opacity(0.12),
+                                                lensHighlighted ? CameraTheme.accent.opacity(0.50) : Color.white.opacity(0.12),
                                                 lineWidth: 0.6
                                             )
                                         )
@@ -864,6 +877,48 @@ struct CameraChrome: View {
             Text("+2")
                 .pocketHUDFont(8, weight: .bold, design: .monospaced)
                 .foregroundStyle(CameraTheme.muted)
+        }
+    }
+
+    private var inlineOpticalLensStrip: some View {
+        let orderedLenses: [OpticalLens] = [.standard, .bokeh, .swirly, .xpan, .anamorphic, .halfFrame, .fisheye]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(orderedLenses) { lens in
+                    let isSelected = lens == opticalLens
+                    Button {
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            opticalLens = lens
+                        }
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: lens.symbolName)
+                                .pocketHUDFont(10.5, weight: .semibold)
+                            Text(lens.badgeCode)
+                                .pocketHUDFont(10.5, weight: .bold, design: .monospaced)
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.84))
+                        .padding(.horizontal, 11)
+                        .frame(height: 30)
+                        .background(
+                            Capsule()
+                                .fill(isSelected ? CameraTheme.accent : Color.white.opacity(0.09))
+                                .overlay(
+                                    Capsule().stroke(
+                                        isSelected ? CameraTheme.accent : Color.white.opacity(0.14),
+                                        lineWidth: 0.6
+                                    )
+                                )
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(lens.title)
+                }
+            }
+            .padding(.horizontal, 20)
         }
     }
 
@@ -1898,13 +1953,14 @@ private struct OpticalLensDrawer: View {
                 }
                 .padding(.top, 20)
 
-                LazyVGrid(columns: columns, spacing: 11) {
-                    ForEach(OpticalLens.allCases) { lens in
-                        lensCard(lens)
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: columns, spacing: 11) {
+                        ForEach(OpticalLens.allCases) { lens in
+                            lensCard(lens)
+                        }
                     }
+                    .padding(.bottom, 12)
                 }
-
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
@@ -2122,6 +2178,26 @@ private struct OpticalLensGlyph: View {
                     .trim(from: 0.56, to: 0.78)
                     .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                     .frame(width: 26, height: 26)
+            }
+
+        case .bokeh:
+            // f/1.4 shallow optical aperture — crisp center + dreamy bokeh orbs
+            ZStack {
+                Circle()
+                    .stroke(strokeColor.opacity(0.32), lineWidth: 1.2)
+                    .frame(width: 38, height: 38)
+                Circle()
+                    .fill((isSelected ? CameraTheme.accent : strokeColor).opacity(0.28))
+                    .frame(width: 12, height: 12)
+                    .offset(x: -10, y: -8)
+                Circle()
+                    .fill((isSelected ? CameraTheme.accent : strokeColor).opacity(0.20))
+                    .frame(width: 9, height: 9)
+                    .offset(x: 11, y: 9)
+                Circle()
+                    .fill(isSelected ? CameraTheme.accent : strokeColor)
+                    .frame(width: 8, height: 8)
+                    .shadow(color: (isSelected ? CameraTheme.accent : .white).opacity(0.55), radius: 3)
             }
 
         case .swirly:

@@ -423,8 +423,15 @@ struct RecipeStudioSheet: View {
                                 onUpgrade()
                                 return
                             }
-                            store.activeRecipeID = recipe.id
-                            load(recipe)
+                            if isSelected {
+                                // Tap active recipe again to toggle back to pure stock body
+                                store.activeRecipeID = nil
+                                editingID = nil
+                                resetDraft()
+                            } else {
+                                store.activeRecipeID = recipe.id
+                                load(recipe)
+                            }
                             refreshPreview()
                         },
                         onDelete: store.recipes.count > 1 ? { store.delete(recipe) } : nil

@@ -107,9 +107,8 @@ struct PhotoResultView: View {
                                 .scaledToFill()
                         }
                     } else {
-                        let displayed = (isComparingOriginal ? selectedFrame.originalImage : nil) ?? previewImage
                         ZoomableImage(
-                            image: displayed,
+                            image: displayedCompareOrPreviewImage,
                             onSwipeDownDismiss: { dismiss() },
                             onComparePressChanged: selectedFrame.originalImage == nil ? nil : { pressing in
                                 if pressing != isComparingOriginal {
@@ -802,6 +801,44 @@ struct PhotoResultView: View {
     }
 
     private var previewImage: UIImage { rescuedImage ?? selectedFrame.image }
+
+    private var displayedCompareOrPreviewImage: UIImage {
+        let preview = previewImage
+        guard isComparingOriginal, let orig = selectedFrame.originalImage else { return preview }
+        guard !result.hasBakedFrame else { return orig }
+        return Self.aspectAlignedOriginal(orig, matching: preview.size)
+    }
+
+    /// Center-crops the ungraded full-sensor original strictly for hold-to-compare
+    /// when an optical lens (e.g. XPan 65:24, Anamorphic 2.39:1, Fisheye 1:1)
+    /// changed the output aspect ratio, preventing jarring aspect jumps while
+    /// keeping the stored roll negative full-frame.
+    private static func aspectAlignedOriginal(_ original: UIImage, matching targetSize: CGSize) -> UIImage {
+        guard targetSize.width > 8, targetSize.height > 8,
+              original.size.width > 8, original.size.height > 8 else { return original }
+        let targetAspect = targetSize.width / targetSize.height
+        let origAspect = original.size.width / original.size.height
+        guard abs(targetAspect - origAspect) > 0.08 else { return original }
+
+        let cropW: CGFloat
+        let cropH: CGFloat
+        if origAspect < targetAspect {
+            cropW = original.size.width
+            cropH = original.size.width / targetAspect
+        } else {
+            cropH = original.size.height
+            cropW = original.size.height * targetAspect
+        }
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = true
+        fmt.preferredRange = .extended
+        return UIGraphicsImageRenderer(size: CGSize(width: round(cropW), height: round(cropH)), format: fmt).image { _ in
+            let dx = (cropW - original.size.width) * 0.5
+            let dy = (cropH - original.size.height) * 0.5
+            original.draw(in: CGRect(x: dx, y: dy, width: original.size.width, height: original.size.height))
+        }
+    }
 
 }
 

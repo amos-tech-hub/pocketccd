@@ -336,21 +336,26 @@ final class CCDVideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         max(2, value - (value % 2))
     }
 
-    /// Clean, ultra-fast quarter-res warm specular halation for 24P CINE.
-    /// Zero frozen synthetic noise so H.264 output stays crisp and filmic.
+    /// Clean, ultra-fast quarter-res spectral film-base halation for 24P CINE.
+    /// Per-channel thresholds match `CCDLook.spectralHighlightSignal` (red neon &
+    /// warm lamps scatter crimson-amber while cool skies stay clean) at zero extra GPU passes.
     private static func applyCleanCinemaHalation(_ image: CIImage, bounds: CGRect) -> CIImage {
-        let threshold: CGFloat = 0.84
-        let inv = 1.0 / (1.0 - threshold)
+        let rT: CGFloat = 0.74
+        let gT: CGFloat = 0.84
+        let bT: CGFloat = 0.92
+        let rInv = 1.0 / (1.0 - rT)
+        let gInv = 1.0 / (1.0 - gT)
+        let bInv = 1.0 / (1.0 - bT)
         let quarter = image
             .transformed(by: CGAffineTransform(scaleX: 0.25, y: 0.25))
             .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: inv * 0.28, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: inv * 0.14, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: inv * 0.05, w: 0),
+                "inputRVector": CIVector(x: rInv * 0.30, y: rInv * 0.04, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: gInv * 0.13, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: bInv * 0.03, w: 0),
                 "inputBiasVector": CIVector(
-                    x: -threshold * inv * 0.28,
-                    y: -threshold * inv * 0.14,
-                    z: -threshold * inv * 0.05,
+                    x: -rT * rInv * 0.34,
+                    y: -gT * gInv * 0.13,
+                    z: -bT * bInv * 0.03,
                     w: 0
                 ),
             ])

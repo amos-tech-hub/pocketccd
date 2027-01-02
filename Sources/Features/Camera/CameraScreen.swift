@@ -460,7 +460,7 @@ struct CameraScreen: View {
             camera.previewPipeline.update(focalCrop: CGFloat(focalLengthRaw) / 35.0)
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
-            camera.previewPipeline.update(opticalLens: opticalLens)
+            camera.previewPipeline.update(opticalLens: isVideoMode ? .standard : opticalLens)
             pairedCapture.onRemoteShutter = { beginPairedCapture() }
             scheduleCaptureGuideIfReady()
             handleShortcutLaunchIfNeeded()
@@ -493,7 +493,15 @@ struct CameraScreen: View {
             triggerFilmWhisper()
         }
         .onChange(of: isVideoMode) { _, video in
+            if video { pendingHalfFrame = nil }
+            camera.previewPipeline.update(opticalLens: video ? .standard : opticalLens)
             camera.setVideoMode(video, stabilizationEnabled: videoStabilizationEnabled)
+        }
+        .onChange(of: filmLivePhotoEnabled) { _, live in
+            if live { pendingHalfFrame = nil }
+        }
+        .onChange(of: captureMode) { _, mode in
+            if mode != .standard { pendingHalfFrame = nil }
         }
         .onChange(of: videoStabilizationEnabled) { _, enabled in
             camera.setVideoMode(isVideoMode, stabilizationEnabled: enabled)
@@ -516,10 +524,10 @@ struct CameraScreen: View {
             camera.previewPipeline.update(focalCrop: CGFloat(focal) / 35.0)
         }
         .onChange(of: recipeStore.activeRecipeID) { _, _ in
+            // Recipes layer freely on top of whichever camera body the user chose
+            // instead of hijacking `selectedLook` (consistent whether user picks
+            // camera→recipe or recipe→camera).
             camera.previewPipeline.update(recipe: entitledRecipe)
-            if let base = entitledRecipe?.baseLook {
-                selectedLook = base
-            }
         }
         .onChange(of: lightLeakEnabled) { _, _ in
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
@@ -532,7 +540,7 @@ struct CameraScreen: View {
         .onChange(of: opticalLensRaw) { oldValue, newValue in
             let oldLens = OpticalLens(rawValue: oldValue) ?? .standard
             let newLens = OpticalLens(rawValue: newValue) ?? .standard
-            camera.previewPipeline.update(opticalLens: newLens)
+            camera.previewPipeline.update(opticalLens: isVideoMode ? .standard : newLens)
             if oldLens != newLens {
                 TelemetryService.send("lensSelected", parameters: [
                     "lens": newLens.badgeCode,
@@ -593,7 +601,7 @@ struct CameraScreen: View {
             // a paid camera may still be selected; fall back to a free camera.
             camera.previewPipeline.update(recipe: entitledRecipe)
             camera.previewPipeline.update(lightLeak: entitledLightLeak, starburst: entitledStarburst)
-            camera.previewPipeline.update(opticalLens: opticalLens)
+            camera.previewPipeline.update(opticalLens: isVideoMode ? .standard : opticalLens)
             if !unlocked && !selectedLook.isFree { selectedLook = ShootingIdentity.defaultLook }
         }
         .onChange(of: selectedLook) { previous, look in
@@ -2047,13 +2055,15 @@ struct CameraScreen: View {
         let result = presentation.result
         // Encoding yields off the main actor, but callers await the receipt.
         let frames = result.mode == .moment ? [result.suggestedFrame] : result.frames
+        let activeLensRaw = (opticalLens != .standard && opticalLens != .halfFrame) ? opticalLens.rawValue : nil
         let receipt = await rollStore.addFrames(
             frames,
             camera: result.camera,
             mode: result.mode,
             createdAt: result.createdAt,
             liveVideoURL: result.isFilmLivePhoto ? result.momentVideoURL : nil,
-            livePhotoStillTime: result.isFilmLivePhoto ? result.livePhotoStillTime : nil
+            livePhotoStillTime: result.isFilmLivePhoto ? result.livePhotoStillTime : nil,
+            opticalLensRaw: activeLensRaw
         )
         presentation.entryIDs.merge(receipt.entryIDs) { _, new in new }
         presentation.rollSaveFailed = !receipt.isComplete

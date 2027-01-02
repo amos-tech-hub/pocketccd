@@ -14,6 +14,7 @@ struct RollEntry: Identifiable, Codable, Equatable {
     let metadata: PhotoFrameMetadata?
     let liveVideoFileName: String?
     let livePhotoStillTime: TimeInterval?
+    let opticalLensRaw: String?
 
     init(
         id: UUID,
@@ -25,7 +26,8 @@ struct RollEntry: Identifiable, Codable, Equatable {
         note: String? = nil,
         metadata: PhotoFrameMetadata? = nil,
         liveVideoFileName: String? = nil,
-        livePhotoStillTime: TimeInterval? = nil
+        livePhotoStillTime: TimeInterval? = nil,
+        opticalLensRaw: String? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -37,6 +39,7 @@ struct RollEntry: Identifiable, Codable, Equatable {
         self.metadata = metadata
         self.liveVideoFileName = liveVideoFileName
         self.livePhotoStillTime = livePhotoStillTime
+        self.opticalLensRaw = opticalLensRaw
     }
 }
 
@@ -248,7 +251,8 @@ final class RollStore {
         metadata: PhotoFrameMetadata? = nil,
         liveVideoURL: URL? = nil,
         livePhotoStillTime: TimeInterval? = nil,
-        originalImage: UIImage? = nil
+        originalImage: UIImage? = nil,
+        opticalLensRaw: String? = nil
     ) async -> UUID? {
         guard !isFull else { return nil }
         // Writing a 3–6 MB JPEG into a nearly full volume fails after the
@@ -309,7 +313,8 @@ final class RollStore {
             qualityScore: qualityScore,
             metadata: metadata,
             liveVideoFileName: copiedLive ? liveFileName : nil,
-            livePhotoStillTime: copiedLive ? livePhotoStillTime : nil
+            livePhotoStillTime: copiedLive ? livePhotoStillTime : nil,
+            opticalLensRaw: opticalLensRaw
         ))
         persist()
         return id
@@ -319,7 +324,8 @@ final class RollStore {
     /// An image retained for recovery is not an indexed, successful roll save.
     func addFrames(_ frames: [CapturedFrame], camera: CCDLook, mode: CaptureMode,
                    createdAt: Date, liveVideoURL: URL? = nil,
-                   livePhotoStillTime: TimeInterval? = nil) async -> RollWriteReceipt {
+                   livePhotoStillTime: TimeInterval? = nil,
+                   opticalLensRaw: String? = nil) async -> RollWriteReceipt {
         var ids: [UUID: UUID] = [:]
         var failure: RollWriteReceipt.Failure?
         for (index, frame) in frames.enumerated() {
@@ -327,7 +333,8 @@ final class RollStore {
             if let id = await add(frame.image, camera: camera, mode: mode, createdAt: createdAt,
                                   qualityScore: frame.qualityScore, metadata: frame.metadata,
                                   liveVideoURL: videoForFrame, livePhotoStillTime: livePhotoStillTime,
-                                  originalImage: frame.originalImage) {
+                                  originalImage: frame.originalImage,
+                                  opticalLensRaw: opticalLensRaw) {
                 ids[frame.id] = id
             } else if failure == nil {
                 failure = blockedByStorage ? .storage : (isFull ? .full : .write)

@@ -3,6 +3,7 @@ import CoreImage.CIFilterBuiltins
 import Observation
 import SwiftUI
 import UIKit
+import Vision
 
 /// Four iconic screen-fill hues for night-out front-camera selfies.
 enum SelfieFillColor: String, CaseIterable, Identifiable, Sendable {
@@ -898,6 +899,7 @@ enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
     static let isReleaseEnabled = true
 
     case standard
+    case bokeh
     case xpan
     case anamorphic
     case halfFrame
@@ -910,6 +912,7 @@ enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
     var badgeCode: String {
         switch self {
         case .standard:   "35MM"
+        case .bokeh:      "F1.4"
         case .xpan:       "XPAN"
         case .anamorphic: "ANAM"
         case .halfFrame:  "HALF"
@@ -921,6 +924,7 @@ enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
     var title: LocalizedStringResource {
         switch self {
         case .standard:   "35mm Standard"
+        case .bokeh:      "f/1.4 Bokeh"
         case .xpan:       "XPan 65:24"
         case .anamorphic: "Anamorphic 1.33×"
         case .halfFrame:  "Half-Frame 17mm"
@@ -932,6 +936,7 @@ enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
     var subtitle: LocalizedStringResource {
         switch self {
         case .standard:   "Native full-frame optics"
+        case .bokeh:      "Creamy optical shallow depth"
         case .xpan:       "2.7:1 cinematic panoramic"
         case .anamorphic: "2.39:1 widescreen · blue flare"
         case .halfFrame:  "2-shot 35mm diptych story"
@@ -943,6 +948,7 @@ enum OpticalLens: String, CaseIterable, Identifiable, Sendable {
     var symbolName: String {
         switch self {
         case .standard:   "camera.aperture"
+        case .bokeh:      "f.cursive.circle"
         case .xpan:       "pano"
         case .anamorphic: "sparkles.tv"
         case .halfFrame:  "rectangle.split.2x1"
@@ -961,6 +967,8 @@ enum OpticalLensRenderer {
         switch lens {
         case .standard, .halfFrame:
             return image
+        case .bokeh:
+            return applyFastAperturePreview(image)
         case .xpan:
             return applyLetterboxMask(image, targetAspect: 65.0 / 24.0)
         case .anamorphic:
@@ -981,14 +989,19 @@ enum OpticalLensRenderer {
         context: CIContext
     ) -> UIImage {
         guard lens != .standard, lens != .halfFrame else { return image }
+        let sourceCSName = image.cgImage?.colorSpace?.name
+        let isWideGamut = sourceCSName == CGColorSpace.displayP3
+            || sourceCSName == CGColorSpace.extendedDisplayP3
+            || sourceCSName == CGColorSpace.extendedSRGB
         let upright = uprightImage(image)
-        let isWideGamut = upright.cgImage?.colorSpace?.name == CGColorSpace.displayP3
         guard let ci = CIImage(image: upright) else { return upright }
 
         let output: CIImage
         switch lens {
         case .standard, .halfFrame:
             return upright
+        case .bokeh:
+            output = applyOpticalDepthBokeh(ci, sourceCGImage: upright.cgImage, swirl: false)
         case .xpan:
             output = cropToAspect(ci, targetAspect: 65.0 / 24.0)
         case .anamorphic:
@@ -996,7 +1009,7 @@ enum OpticalLensRenderer {
         case .fisheye:
             output = cropToAspect(applyFisheye(ci), targetAspect: 1.0)
         case .swirly:
-            output = applySwirlyBokeh(ci)
+            output = applyOpticalDepthBokeh(ci, sourceCGImage: upright.cgImage, swirl: true)
         }
         guard let cg = ImagingColorPipeline.displayImage(output, using: context, wideGamut: isWideGamut) else {
             return upright
@@ -1157,7 +1170,7 @@ enum OpticalLensRenderer {
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: blurRadius])
             .applyingFilter("CIBloom", parameters: [
                 kCIInputRadiusKey: bloomRadius,
-                kCIInputIntensityKey: 0.45
+                kCIInputIntensityKey: 0.16
             ])
             .applyingFilter("CITwirlDistortion", parameters: [
                 kCIInputCenterKey: center,
@@ -1191,6 +1204,224 @@ enum OpticalLensRenderer {
                 "inputFalloff": 0.65
             ])
             .cropped(to: extent)
+    }
+
+    /// Lightweight 60fps viewfinder preview for `f/1.4 Bokeh` (gentle wide-aperture
+    /// radial falloff + optical spotlight without blocking the 60fps render budget).
+    private nonisolated static func applyFastAperturePreview(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        let minSide = min(extent.width, extent.height)
+        guard minSide > 8 else { return image }
+        let center = CIVector(x: extent.midX, y: extent.midY)
+        let blurred = image.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.6, minSide * 0.0042)])
+            .cropped(to: extent)
+        guard let mask = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            "inputRadius0": minSide * 0.32,
+            "inputRadius1": minSide * 0.72,
+            "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
+            "inputColor1": CIColor(red: 0.78, green: 0.78, blue: 0.78, alpha: 1)
+        ])?.outputImage?.cropped(to: extent) else { return image }
+        return blurred
+            .applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: image,
+                kCIInputMaskImageKey: mask
+            ])
+            .applyingFilter("CIVignetteEffect", parameters: [
+                kCIInputCenterKey: center,
+                kCIInputRadiusKey: minSide * 0.78,
+                kCIInputIntensityKey: 0.16,
+                "inputFalloff": 0.72
+            ])
+            .cropped(to: extent)
+    }
+
+    /// All-iPhone (Pro & Non-Pro, ProRAW & Multi-frame ISP, Front & Back)
+    /// subject-guided optical depth bokeh using Vision's Neural foreground
+    /// instance mask + `CIMaskedVariableBlur` progressive optical aperture blur
+    /// + soft highlight bokeh-disc bloom (with optional vintage Helios swirl).
+    private nonisolated static func applyOpticalDepthBokeh(
+        _ image: CIImage,
+        sourceCGImage: CGImage?,
+        swirl: Bool
+    ) -> CIImage {
+        let extent = image.extent
+        let minSide = min(extent.width, extent.height)
+        guard minSide > 16 else { return image }
+
+        // Extract foreground subject mask on Apple Neural Engine (works for
+        // people, flowers, pets, coffee cups, and everyday objects on iOS 17+).
+        guard let cg = sourceCGImage,
+              let subjectMask = generateForegroundMask(from: cg, targetExtent: extent) else {
+            return swirl ? applySwirlyBokeh(image) : applyFastAperturePreview(image)
+        }
+
+        let center = CIVector(x: extent.midX, y: extent.midY)
+        let edgeBlurRadius = max(1.8, minSide * 0.0024)
+        // Outward-only edge feathering: remap blurred subject mask so 100% of
+        // the foreground interior clamps to 1.0 (0.0 background blur — hair,
+        // ears, glasses, and subject contours stay tack-sharp) while feathering
+        // smoothly strictly across the outer 1–6 px boundary.
+        let blurredSubject = subjectMask.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: edgeBlurRadius])
+            .cropped(to: extent)
+        let outwardSubject = blurredSubject
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 2.05, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 2.05, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 2.05, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: -0.06, y: -0.06, z: -0.06, w: 0)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+        let featheredBg = outwardSubject
+            .applyingFilter("CIColorInvert")
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+            .cropped(to: extent)
+
+        // Progressive optical depth ramp: background blur strengthens organically
+        // toward the outer frame while keeping the immediate focus plane gentle.
+        let depthRamp = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            "inputRadius0": minSide * 0.18,
+            "inputRadius1": minSide * 0.78,
+            "inputColor0": CIColor(red: 0.62, green: 0.62, blue: 0.62, alpha: 1),
+            "inputColor1": CIColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1)
+        ])?.outputImage?.cropped(to: extent)
+
+        let opticalMask = depthRamp.map { ramp in
+            featheredBg.applyingFilter("CIMultiplyCompositing", parameters: [
+                kCIInputBackgroundImageKey: ramp
+            ]).cropped(to: extent)
+        } ?? featheredBg
+
+        // Halo-free background pre-fill (normalized convolution via 4x self-over
+        // alpha doubling): extrudes pure background color ~25 px inside the subject
+        // silhouette so dark jackets or bright fruit NEVER bleed ghost halos into
+        // the blurred background wall.
+        let maxBlurRadius = max(4.0, minSide * (swirl ? 0.0085 : 0.0115))
+        let clearCanvas = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: extent)
+        var bgPremul = image
+            .applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: clearCanvas,
+                kCIInputMaskImageKey: featheredBg
+            ])
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: maxBlurRadius * 1.25])
+            .cropped(to: extent)
+        for _ in 0..<4 {
+            bgPremul = bgPremul.composited(over: bgPremul)
+        }
+        let extrudedBg = bgPremul.composited(over: image).cropped(to: extent)
+        let haloFreeBase = extrudedBg.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: image,
+            kCIInputMaskImageKey: outwardSubject
+        ]).cropped(to: extent)
+
+        // 1. Progressive variable-radius optical bokeh blur (CIMaskedVariableBlur)
+        var bgBokeh = haloFreeBase.clampedToExtent()
+            .applyingFilter("CIMaskedVariableBlur", parameters: [
+                "inputMask": opticalMask,
+                kCIInputRadiusKey: maxBlurRadius
+            ])
+            .cropped(to: extent)
+
+        // 2. Specular-only bokeh highlight orbs (strictly > 0.78 luminance so
+        //    white paper and light walls stay crisp and haze-free while real
+        //    lamps, glass glints, and sunlit speculars softly bloom).
+        let specGain: CGFloat = 4.5
+        let specBias: CGFloat = -0.78 * specGain
+        let orbWeight: CGFloat = swirl ? 0.24 : 0.18
+        let specularOrbs = bgBokeh
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: specGain, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: specGain, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: specGain, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: specBias, y: specBias, z: specBias, w: 0)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(6.0, minSide * 0.010)])
+            .cropped(to: extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: orbWeight, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: orbWeight, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: orbWeight, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        let maskedOrbs = specularOrbs.applyingFilter("CIMultiplyCompositing", parameters: [
+            kCIInputBackgroundImageKey: opticalMask
+        ]).cropped(to: extent)
+        bgBokeh = maskedOrbs.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: bgBokeh
+        ]).cropped(to: extent)
+
+        // 3. Optional vintage Helios 44-2 tangential swirl strictly on out-of-focus background
+        if swirl {
+            let swirledBg = bgBokeh.clampedToExtent()
+                .applyingFilter("CITwirlDistortion", parameters: [
+                    kCIInputCenterKey: center,
+                    kCIInputRadiusKey: minSide * 0.66,
+                    kCIInputAngleKey: 0.24
+                ])
+                .cropped(to: extent)
+            bgBokeh = swirledBg.applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: bgBokeh,
+                kCIInputMaskImageKey: opticalMask
+            ]).cropped(to: extent)
+        }
+
+        // Composite 100% tack-sharp foreground back over creamy optical bokeh
+        let composited = bgBokeh.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: image,
+            kCIInputMaskImageKey: featheredBg
+        ]).cropped(to: extent)
+
+        return composited
+            .applyingFilter("CIVignetteEffect", parameters: [
+                kCIInputCenterKey: center,
+                kCIInputRadiusKey: minSide * 0.80,
+                kCIInputIntensityKey: swirl ? 0.22 : 0.14,
+                "inputFalloff": 0.72
+            ])
+            .cropped(to: extent)
+    }
+
+    private nonisolated static func generateForegroundMask(
+        from cgImage: CGImage,
+        targetExtent: CGRect
+    ) -> CIImage? {
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        do {
+            try handler.perform([request])
+            guard let observation = request.results?.first,
+                  !observation.allInstances.isEmpty else { return nil }
+            let maskBuffer = try observation.generateScaledMaskForImage(
+                forInstances: observation.allInstances,
+                from: handler
+            )
+            let rawMask = CIImage(cvPixelBuffer: maskBuffer)
+            let sx = targetExtent.width / max(1, rawMask.extent.width)
+            let sy = targetExtent.height / max(1, rawMask.extent.height)
+            return rawMask
+                .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+                .transformed(by: CGAffineTransform(translationX: targetExtent.minX, y: targetExtent.minY))
+                .cropped(to: targetExtent)
+        } catch {
+            return nil
+        }
     }
 
     private nonisolated static func applyLetterboxMask(_ image: CIImage, targetAspect: CGFloat) -> CIImage {

@@ -345,6 +345,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             }
         }
 
+        // Capture pre-LUT linear scene light so physical film-base halation
+        // reads true 1.0 specular emitters (lamps, neon, sun glints) instead of
+        // getting starved by low-white-point vintage film LUTs (~0.84 sRGB).
+        let preLUTLinear = graded
+
         // STAGE 2: Single Calibrated 3D Film / Camera LUT (100% pure sRGB
         // evaluation, zero linear-space saturation boost).
         if effects.contains(.toneCurve) {
@@ -378,7 +383,9 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         // STAGE 3: Per-Body & Scene-Adaptive Optical Highlight Bloom — MUST run
         // BEFORE vignette so off-center lamps and sunlit highlights radiate soft
         // optical airiness instead of getting darkened by corner falloff.
-        var optical = effects.contains(.halation) ? halationGlow(graded, pitch: pitch) : graded
+        var optical = effects.contains(.halation)
+            ? halationGlow(graded, highlightSource: preLUTLinear, pitch: pitch)
+            : graded
         if effects.contains(.diffusion), opticalTier.usesAiryDiffusion, diffusionStrength > 0.005 {
             optical = diffusionGlow(optical, pitch: pitch, ev100: conditions.ev100)
         }
@@ -561,15 +568,15 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             ])
         } else if effects.contains(.shoulder), self != .mono {
             let cmyDensity: Float = switch opticalTier {
-            case .classicFilm, .dreamyMist: 0.13
-            case .cinemaStreet: 0.11
-            case .pureOptical: 0.06
+            case .classicFilm, .dreamyMist: 0.28
+            case .cinemaStreet: 0.24
+            case .pureOptical: 0.16
             }
             shouldered = composited.applyingFilter("CIColorCubeWithColorSpace", parameters: [
                 "inputCubeDimension": 32,
                 "inputCubeData": Self.cinemaDensityCube(
                     cmyDensity: cmyDensity,
-                    highlightChromaRolloff: 0.22
+                    highlightChromaRolloff: 0.36
                 ),
                 "inputColorSpace": ImagingColorPipeline.displayP3
             ])
@@ -612,7 +619,55 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             .cropped(to: image.extent)
     }
 
-    /// Two-stage physical 35mm film halation: specular highlights (> 0.74) scatter
+    /// Per-channel physical 35mm emulsion spectral highlight energy in linear
+    /// working space (`extendedLinearSRGB` / `RGBAh`).
+    ///
+    /// Unlike greyscale `highlightSignal` (used for neutral optical mist filters),
+    /// real 35mm color negative film scatters light per emulsion layer:
+    /// - Long-wave Red penetrates deepest to the film base and reflects back
+    ///   strongly (`redThreshold = 0.56` linear), letting red neon signs &
+    ///   taillights bloom even when their Rec.709 luma is low (~0.28).
+    /// - Mid-wave Green scatters tightly around hot filaments (`greenThreshold = 0.66`)
+    ///   to form a warm golden-amber inner core on white speculars.
+    /// - Short-wave Blue is absorbed by top layers & yellow filter (`blueThreshold = 0.82`),
+    ///   preventing cool skies or bright walls from blooming into pink/purple haze.
+    static func spectralHighlightSignal(
+        _ image: CIImage,
+        redThreshold: CGFloat = 0.72,
+        greenThreshold: CGFloat = 0.80,
+        blueThreshold: CGFloat = 0.90
+    ) -> CIImage {
+        let rT = min(max(redThreshold, 0.05), 0.98)
+        let gT = min(max(greenThreshold, 0.05), 0.98)
+        let bT = min(max(blueThreshold, 0.05), 0.98)
+        let rGain = 1.0 / (1.0 - rT)
+        let gGain = 1.0 / (1.0 - gT)
+        let bGain = 1.0 / (1.0 - bT)
+        return image
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: rGain * 0.88, y: rGain * 0.12, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: gGain, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: bGain, w: 0),
+                "inputBiasVector": CIVector(
+                    x: -rT * rGain,
+                    y: -gT * gGain,
+                    z: -bT * bGain,
+                    w: 0
+                )
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+            .applyingFilter("CIColorPolynomial", parameters: [
+                "inputRedCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2),
+                "inputGreenCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2),
+                "inputBlueCoefficients": CIVector(x: 0, y: 0, z: 3, w: -2)
+            ])
+            .cropped(to: image.extent)
+    }
+
+    /// Two-stage physical 35mm film halation: per-channel spectral highlights scatter
     /// through the film base into a tight warm-orange inner core (6 px) plus a wide
     /// crimson outer halo (20 px) composited via Screen blend so bright lamps & neon
     /// Pure medium-format glass (X2D / 645D / PK4) renders clean, grain-free tonal transitions.
@@ -682,39 +737,44 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    private func halationGlow(_ image: CIImage, pitch: CGFloat) -> CIImage {
+    private func halationGlow(_ image: CIImage, highlightSource: CIImage, pitch: CGFloat) -> CIImage {
         // Drive highlight halation directly from each body's calibrated
         // `halationIntensity` (capped at 0.62 even at HalationLevel.maximum) so
         // crisp modern bodies (X2D/M11/5D/645D) stay clean while 35mm cinema &
         // film stocks (5219/G200/T3/GFX) radiate authentic optical highlight aura.
         let bloomW = min(0.62, halationIntensity * 1.18 * Self.halationScale)
         guard bloomW > 0.01 else { return image }
-        // Threshold 0.54 linear (≈ 0.76 sRGB) ensures station lightboxes,
-        // sunlit skylights, and lamps truly glow with soft optical airiness.
-        let highlights = Self.highlightSignal(image, threshold: 0.54)
+        // Physical per-channel spectral extraction from pre-LUT linear scene light:
+        // true light emitters (0.86–1.0 sRGB) radiate warm-amber inner core + deep
+        // crimson film-base outer aura while normal white walls/skin (<0.85 sRGB)
+        // stay 100% clean.
+        let highlights = Self.spectralHighlightSignal(highlightSource)
         let tint = halationTintColor
         let isFullRes = max(image.extent.width, image.extent.height) >= 1200
-        let tightRadius = max(3.5, (isFullRes ? 15.0 : 9.0) * pitch)
-        let wideRadius = max(11.0, (isFullRes ? 52.0 : 28.0) * pitch)
+        let tightRadius = max(3.5, (isFullRes ? 14.0 : 8.5) * pitch)
+        let wideRadius = max(11.0, (isFullRes ? 48.0 : 26.0) * pitch)
         let rScale: CGFloat = 1.0
         let gScale = min(0.88, max(0.58, tint.g + 0.35))
-        let bScale = min(0.72, max(0.42, tint.b + 0.32))
+        let bScale = min(0.62, max(0.32, tint.b + 0.24))
+        // Tight inner core: luminous warm-ivory core hugging bright emitters
         let tight = highlights.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: tightRadius])
             .cropped(to: image.extent)
             .applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: bloomW * 0.78 * rScale, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: bloomW * 0.74 * gScale, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: bloomW * 0.66 * bScale, w: 0),
+                "inputGVector": CIVector(x: 0, y: bloomW * 0.68 * gScale, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: bloomW * 0.30 * bScale, w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0)
             ])
+        // Wide film-base reflection: dominated by deep red bottom-emulsion scatter,
+        // warm amber transition, near-zero blue so outer halo is true crimson-amber
         let wide = highlights.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: wideRadius])
             .cropped(to: image.extent)
             .applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: bloomW * 0.72 * rScale, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: bloomW * 0.66 * gScale, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: bloomW * 0.54 * bScale, w: 0),
+                "inputGVector": CIVector(x: bloomW * 0.14 * gScale, y: bloomW * 0.16 * gScale, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: bloomW * 0.04 * bScale, w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
             ])
         let combinedGlow = tight.applyingFilter("CIAdditionCompositing", parameters: [
@@ -801,11 +861,11 @@ enum CCDLook: String, CaseIterable, Identifiable, Equatable {
             let shortSide = min(extent.width, extent.height)
             let pitch = max(shortSide / 3024, 0.02)
             let blurred = output.clampedToExtent()
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(0.85, 2.4 * pitch * edgeSoftness)])
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.2, 5.5 * pitch * edgeSoftness)])
                 .cropped(to: extent)
-            // Subtle radial lateral CA (~0.25%–0.40% R/B magnification offset
+            // Subtle radial lateral CA (~0.35%–0.55% R/B magnification offset
             // strictly in the outer corners) for authentic vintage glass character.
-            let caShift = 0.0022 * edgeSoftness
+            let caShift = 0.0038 * edgeSoftness
             let cx = extent.midX, cy = extent.midY
             let rScale = CGAffineTransform(translationX: cx, y: cy)
                 .scaledBy(x: 1.0 + caShift, y: 1.0 + caShift)

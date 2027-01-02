@@ -505,9 +505,15 @@ struct RollPhotoPreview: View {
     private func redevelop(_ entry: RollEntry, with look: CCDLook) {
         // Always re-develop from the clean ungraded active-roll negative so we never
         // double-filter an already-graded JPEG, and preserve original aspect ratio,
+        // optical lens (XPan / Anamorphic / f/1.4 Bokeh / Helios 58mm / Fisheye),
         // face skin protection, flash scaling, and Display P3 wide gamut.
         guard !isRedeveloping, let base = store.cleanNegative(for: entry) else { return }
-        let ratio = Self.inferredAspectRatio(from: fullImage(for: entry)?.size ?? base.size)
+        let existingSize = fullImage(for: entry)?.size ?? base.size
+        let entryLens = entry.opticalLensRaw.flatMap(OpticalLens.init(rawValue:))
+            ?? Self.inferredPanoramicLens(from: existingSize)
+        let ratio = (entryLens != .standard && entryLens != .halfFrame)
+            ? Self.inferredAspectRatio(from: base.size)
+            : Self.inferredAspectRatio(from: existingSize)
         let baseConditions = entry.metadata?.imagingConditions ?? .init()
         let didFlash = Self.flashFired(inExifData: entry.metadata?.exif)
         isRedeveloping = true
@@ -516,7 +522,7 @@ struct RollPhotoPreview: View {
             let faces = (look.faceSkinProtection > 0 && baseConditions.faceRects.isEmpty)
                 ? FrameAnalyzer.detectNormalizedFaces(in: base, aspectRatio: ratio, focalCrop: 1)
                 : []
-            let rendered = look.render(
+            let baseRendered = look.render(
                 base,
                 dateStamp: false,
                 aspectRatio: ratio,
@@ -525,6 +531,9 @@ struct RollPhotoPreview: View {
                 conditions: baseConditions.withFaceRects(faces),
                 wideGamut: true
             ) ?? base
+            let rendered = (entryLens != .standard && entryLens != .halfFrame)
+                ? OpticalLensRenderer.applyCapture(to: baseRendered, lens: entryLens, context: CCDLook.sharedRenderContext)
+                : baseRendered
             await MainActor.run {
                 withAnimation(.easeOut(duration: 0.18)) {
                     redevelopedByID[entryID] = (look, rendered)
@@ -534,6 +543,14 @@ struct RollPhotoPreview: View {
                 showNote(String(localized: "Re-developed · \(look.badgeCode)"))
             }
         }
+    }
+
+    private static func inferredPanoramicLens(from size: CGSize) -> OpticalLens {
+        guard size.width > 0, size.height > 0 else { return .standard }
+        let aspect = size.width / size.height
+        if abs(aspect - (65.0 / 24.0)) < 0.12 { return .xpan }
+        if abs(aspect - 2.39) < 0.12 { return .anamorphic }
+        return .standard
     }
 
     private static func flashFired(inExifData exifData: Data?) -> Bool {

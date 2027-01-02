@@ -1460,28 +1460,30 @@ extension CCDLook {
                     let mn = min(r, min(g, b))
                     let chroma = mx - mn
 
-                    // 1. Subtractive CMY film dye density: scales quadratically
-                    //    with chroma and smoothly with midtone bell so neutrals
-                    //    and light skin stay 100% pure while saturated colors gain
-                    //    velvety 35mm print richness.
+                    // 1. Subtractive CMY film dye density (Kodak 2383 / Fuji 3513 model):
+                    //    Neutrals (chroma == 0) stay 100% untouched. Saturated colors
+                    //    gain authentic 35mm print dye depth (richer, denser, more
+                    //    velvety instead of bright digital RGB) via a smooth linear +
+                    //    quadratic chroma response weighted by the midtone bell.
                     if cmyDensity > 0.001, chroma > 0.01 {
                         let midBell = 4.0 * luma * (1.0 - luma)
-                        let densityScale = max(0.84, 1.0 - cmyDensity * chroma * chroma * midBell)
+                        let chromaResponse = 0.55 * chroma + 0.45 * chroma * chroma
+                        let densityScale = max(0.82, 1.0 - cmyDensity * chromaResponse * midBell)
                         r *= densityScale
                         g *= densityScale
                         b *= densityScale
                     }
 
-                    // 2. Chromatic highlight rolloff: smoothly desaturates
-                    //    extreme highlights (> 0.80) toward clean film white so
-                    //    sunlit skies, lamps, and skin speculars never clip neon.
-                    if highlightChromaRolloff > 0.001, luma > 0.80 {
-                        let hiT = min(max((luma - 0.80) / 0.20, 0), 1)
+                    // 2. Cinema chromatic highlight rolloff (starts at 0.66):
+                    //    Smoothly desaturates bright indoor lamps, window light, and
+                    //    sunlit speculars toward clean luminous film white without
+                    //    crushing specular emitters into dull grey discs.
+                    if highlightChromaRolloff > 0.001, luma > 0.66 {
+                        let hiT = min(max((luma - 0.66) / 0.34, 0), 1)
                         let roll = hiT * hiT * highlightChromaRolloff
-                        let newLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                        r = r * (1.0 - roll) + newLuma * roll
-                        g = g * (1.0 - roll) + newLuma * roll
-                        b = b * (1.0 - roll) + newLuma * roll
+                        r = r * (1.0 - roll) + luma * roll
+                        g = g * (1.0 - roll) + luma * roll
+                        b = b * (1.0 - roll) + luma * roll
                     }
 
                     values.append(min(max(r, 0), 1))

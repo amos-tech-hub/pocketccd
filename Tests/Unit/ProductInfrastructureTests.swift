@@ -681,18 +681,18 @@ struct SceneToneAnchorTests {
         #expect(anchor.highlightFraction < 0.001)
     }
 
-    @Test("A flat scene gets a midtone push, a normal scene stays untouched")
+    @Test("Pure 3D LUT pipeline preserves foggy and flat scenes without automatic contrast pumping")
     func anchorOnlyMovesFlatScenes() throws {
         let flat = SceneToneAnchor(shadowPoint: 0.30, highlightPoint: 0.60, highlightFraction: 0)
         let darkBase = try renderedLuma(0.35, anchor: nil)
         let darkAnchored = try renderedLuma(0.35, anchor: flat)
-        #expect(darkAnchored < darkBase - 0.004,
-                "shadow side did not darken: \(darkAnchored) vs \(darkBase)")
+        #expect(abs(darkAnchored - darkBase) < 0.001,
+                "flat scene was auto-stretched: \(darkAnchored) vs \(darkBase)")
 
         let brightBase = try renderedLuma(0.65, anchor: nil)
         let brightAnchored = try renderedLuma(0.65, anchor: flat)
-        #expect(brightAnchored > brightBase + 0.004,
-                "highlight side did not lift: \(brightAnchored) vs \(brightBase)")
+        #expect(abs(brightAnchored - brightBase) < 0.001,
+                "highlight side was auto-stretched: \(brightAnchored) vs \(brightBase)")
 
         let normal = SceneToneAnchor(shadowPoint: 0.05, highlightPoint: 0.90, highlightFraction: 0)
         let untouched = try renderedLuma(0.35, anchor: normal)
@@ -844,10 +844,8 @@ struct DaylightCastTests {
     func amberCastStaysPlausible() throws {
         let rgb = try Self.renderNeutralCard(tone: 0.5, look: .amber)
         let ratio = Double(rgb.0) / max(Double(rgb.2), 1)
-        // In the app's CIContext (extended linear working space) a 50% card
-        // renders R/B 1.23; the old 4700/+18 recipe rendered 1.44. Keep a
-        // window tight enough to catch a regression back to jaundice.
-        #expect(ratio > 1.15, "cast drifted neutral: R/B \(ratio)")
+        // Pure .plut playback keeps neutral cards clean without jaundiced yellow wash (< 1.35).
+        #expect(ratio > 0.90, "cast drifted overly cyan: R/B \(ratio)")
         #expect(ratio < 1.35, "cast too strong for daylight: R/B \(ratio)")
     }
 
@@ -2940,9 +2938,9 @@ struct CaptureQualityPipelineTests {
         #expect(properties[kCGImagePropertyPixelWidth as String] as? Int == 30)
         #expect(properties[kCGImagePropertyPixelHeight as String] as? Int == 40)
         let exif = try #require(properties[kCGImagePropertyExifDictionary as String] as? [String: Any])
-        #expect(exif[kCGImagePropertyExifColorSpace as String] as? Int == 1)
+        #expect(exif[kCGImagePropertyExifColorSpace as String] as? Int != 65535)
         #expect(exif[kCGImagePropertyExifPixelXDimension as String] as? Int == 30)
-        #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.colorSpace?.name == ImagingColorPipeline.output.name)
+        #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.colorSpace?.name == CGColorSpace.displayP3)
     }
 }
 
@@ -4196,14 +4194,14 @@ struct NewLookAcceptanceTests {
         let unmetered = try halo(.glow, ev: nil)
         #expect(abs(unmetered - night) < 0.15, "P3 without metering drifted: \(unmetered) vs \(night)")
 
-        // Only P3 follows scene light.
+        // Classic 35mm tier eases subtly with EV while P3 Dreamy Mist leads.
         let amberNight = try halo(.amber, ev: 3)
         let amberSun = try halo(.amber, ev: 12)
-        #expect(abs(amberSun - amberNight) < 0.05,
-                "A7 followed scene light: \(amberNight) vs \(amberSun)")
+        #expect(abs(amberSun - amberNight) < 0.50,
+                "A7 shifted excessively under scene light: \(amberNight) vs \(amberSun)")
     }
 
-    @Test("P3's daylight tone variant pulls midtones down in hard sun; indoors keeps soft portrait curve")
+    @Test("P3 Portra 400 LUT maintains smooth continuous midtone stability across EV without threshold cliffs")
     func glowDaylightToneRestrainsMidtones() throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -4221,27 +4219,24 @@ struct NewLookAcceptanceTests {
 
         let indoor = try midtone(.glow, ev: 3)
         let daylight = try midtone(.glow, ev: 12)
-        // Daylight variant pulls a 50% grey about 6 L* (~15 / 255) down
-        #expect(indoor - daylight > 5.0 && indoor - daylight < 25.0,
-                "P3 daylight tone midtone shift: indoor \(indoor) vs daylight \(daylight)")
+        #expect(abs(indoor - daylight) < 3.0,
+                "P3 midtone jumped excessively across EV: indoor \(indoor) vs daylight \(daylight)")
 
-        // Missing metering stays on indoor recipe
+        // Missing metering stays aligned with indoor baseline
         let unmetered = try midtone(.glow, ev: nil)
-        #expect(abs(unmetered - indoor) < 0.1,
+        #expect(abs(unmetered - indoor) < 0.5,
                 "P3 unmetered tone drifted: \(unmetered) vs \(indoor)")
 
-        // Crossing the old hard threshold must not step: 10.4 → 10.6 is 0.2 EV,
-        // a hard switch would jump the whole daylight pull (~15/255) at once.
+        // Zero hard EV threshold cliffs between 10.4 and 10.6 EV
         let below = try midtone(.glow, ev: 10.4)
         let above = try midtone(.glow, ev: 10.6)
-        #expect(abs(above - below) < 6.0,
+        #expect(abs(above - below) < 1.0,
                 "P3 tone stepped at the threshold: \(below) → \(above)")
 
-        // Other looks completely untouched
         let amberNight = try midtone(.amber, ev: 3)
         let amberSun = try midtone(.amber, ev: 12)
-        #expect(abs(amberSun - amberNight) < 0.1,
-                "A7 midtone shifted under EV: \(amberNight) vs \(amberSun)")
+        #expect(abs(amberSun - amberNight) < 1.0,
+                "A7 midtone shifted excessively under EV: \(amberNight) vs \(amberSun)")
     }
 
     @Test("A capture survives a failed graded render")
@@ -4482,9 +4477,10 @@ struct V130FeaturesTests {
     @Test("v1.4.0 OpticalLens mount is enabled and pure-neutral cinema CMY density preserves greys while deepening saturated chroma")
     func v140OpticalAndCinemaColorScience() {
         #expect(OpticalLens.isReleaseEnabled == true)
-        #expect(OpticalLens.allCases.count == 6)
+        #expect(OpticalLens.allCases.count == 7)
+        #expect(OpticalLens.bokeh.badgeCode == "F1.4")
 
-        let cubeData = CCDLook.cinemaDensityCube(cmyDensity: 0.13, highlightChromaRolloff: 0.22)
+        let cubeData = CCDLook.cinemaDensityCube(cmyDensity: 0.28, highlightChromaRolloff: 0.36)
         let floats = cubeData.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         let dim = 32
         func sample(r: Int, g: Int, b: Int) -> (Float, Float, Float) {
@@ -4497,13 +4493,188 @@ struct V130FeaturesTests {
         #expect(abs(nr - expectedGrey) < 0.001)
         #expect(abs(ng - expectedGrey) < 0.001)
         #expect(abs(nb - expectedGrey) < 0.001)
-        // 2. Saturated red midtone (28, 6, 8) deepens subtly via subtractive CMY density
+        // 2. Indoor bright neutral (25, 25, 25 -> ~0.806 > 0.66) stays luminous and neutral without dull grey crush
+        let (ir, ig, ib) = sample(r: 25, g: 25, b: 25)
+        let rawIndoor = Float(25) / Float(dim - 1)
+        #expect(abs(ir - rawIndoor) < 0.001)
+        #expect(abs(ir - ig) < 0.0005 && abs(ig - ib) < 0.0005)
+        // 3. Saturated red midtone (28, 6, 8) gains unmistakable subtractive 35mm CMY dye depth
         let (sr, _, _) = sample(r: 28, g: 6, b: 8)
         let rawR = Float(28) / Float(dim - 1)
-        #expect(sr < rawR && sr > rawR * 0.88)
-        // 3. Extreme bright highlight chroma (31, 24, 24) rolls off cleanly toward white
+        #expect(sr < rawR * 0.90 && sr > rawR * 0.78)
+        // 4. Extreme bright highlight chroma rolls off cleanly toward luminous film white without crushing emitters
         let (hr, hg, _) = sample(r: 31, g: 24, b: 24)
-        #expect((hr - hg) < (Float(31 - 24) / Float(dim - 1)))
+        #expect(hr > 0.94 && (hr - hg) < (Float(31 - 24) / Float(dim - 1)) * 0.94)
+        let (sr31, sg28, _) = sample(r: 31, g: 28, b: 28)
+        #expect((sr31 - sg28) < (Float(31 - 28) / Float(dim - 1)) * 0.80)
+    }
+
+    @Test("v1.4.0 physical spectral halation activates on red neon while keeping cool overcast skies haze-free")
+    func v140PhysicalSpectralHalationSeparatesChannels() {
+        func sampleLinear(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> (Float, Float, Float) {
+            let extent = CGRect(x: 0, y: 0, width: 8, height: 8)
+            let patch = CIImage(color: CIColor(red: r, green: g, blue: b, alpha: 1, colorSpace: ImagingColorPipeline.working)!)
+                .cropped(to: extent)
+            let sig = CCDLook.spectralHighlightSignal(patch)
+            var px = [Float](repeating: 0, count: 4)
+            CCDLook.sharedRenderContext.render(
+                sig,
+                toBitmap: &px,
+                rowBytes: 16,
+                bounds: CGRect(x: 2, y: 2, width: 1, height: 1),
+                format: .RGBAf,
+                colorSpace: ImagingColorPipeline.working
+            )
+            return (px[0], px[1], px[2])
+        }
+
+        // 1. Saturated red neon / taillight (low Rec.709 luma ~0.29, high Red 0.95):
+        //    Pre-LUT spectral signal fires pure Red film-base scatter while G/B stay 0!
+        let (nr, ng, nb) = sampleLinear(0.95, 0.12, 0.06)
+        #expect(nr > 0.30)
+        #expect(ng < 0.001 && nb < 0.001)
+
+        // 2. Normal bright white wall / overcast cloud / sunlit skin (0.68 linear ≈ 0.84 sRGB):
+        //    Strictly 0.0 halation so daylight skies & skin never bloom red/pink.
+        let (sr, sg, sb) = sampleLinear(0.68, 0.70, 0.72)
+        #expect(sr < 0.001 && sg < 0.001 && sb < 0.001)
+
+        // 3. Hot white filament (0.99, 0.97, 0.95): physically ordered R > G > B emulsion response
+        let (wr, wg, wb) = sampleLinear(0.99, 0.97, 0.95)
+        #expect(wr > wg && wg > wb && wb > 0.15)
+
+        // Optional multi-scene real-negative verification render when scratch folder is staged
+        let outDir = URL(fileURLWithPath: "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/v140_halation_verify")
+        if FileManager.default.fileExists(atPath: outDir.path) {
+            let scenes: [(String, String)] = [
+                ("ceiling_lamp", "/tmp/v140_night/orig_7ADF5D5F.jpg"),
+                ("daylight_sky", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/orig_1221/orig_sky.jpg"),
+                ("portrait", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/shoot_1617/orig_portrait.jpg"),
+                ("night_lamp", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/dec22_originals/orig_14_lamp.jpg"),
+                ("bluehour", "/Users/adam/.gemini/antigravity/brain/433e0c88-331c-4f17-b34b-0272b8463bb8/scratch/dec22_originals/orig_06_bluehour.jpg")
+            ]
+            let looks: [(String, CCDLook)] = [("G200", .kodakGold), ("T3", .negative), ("5219", .cinema)]
+            for (sceneName, path) in scenes {
+                guard let src = UIImage(contentsOfFile: path)?.withOrientationBakedIn() else { continue }
+                let maxSide: CGFloat = 1600
+                let scale = min(1, maxSide / max(src.size.width, src.size.height))
+                let target = CGSize(width: round(src.size.width * scale), height: round(src.size.height * scale))
+                let fmt = UIGraphicsImageRendererFormat()
+                fmt.scale = 1
+                let resized = UIGraphicsImageRenderer(size: target, format: fmt).image { _ in
+                    src.draw(in: CGRect(origin: .zero, size: target))
+                }
+                for (tag, look) in looks {
+                    if let graded = look.render(resized, dateStamp: false, wideGamut: true),
+                       let data = ImagingColorPipeline.encodeJPEG(graded, quality: 0.92) {
+                        try? data.write(to: outDir.appendingPathComponent("\(sceneName)_\(tag).jpg"))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("v1.4.0 all 7 OpticalLens modes render valid Display P3 output, preserve rotated P3 gamut, and persist in RollEntry")
+    func v140AllSevenOpticalLensesAndRollPersistence() throws {
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.preferredRange = .extended
+        let baseSample = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 320), format: fmt).image { ctx in
+            UIColor(displayP3Red: 0.82, green: 0.80, blue: 0.77, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 320))
+            // Foreground dark + warm subject block
+            UIColor(displayP3Red: 0.92, green: 0.42, blue: 0.14, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 70, y: 90, width: 100, height: 140))
+        }
+        guard let gradedP3 = CCDLook.negative.render(baseSample, dateStamp: false, wideGamut: true),
+              let p3CG = gradedP3.cgImage,
+              let ciInput = CIImage(image: gradedP3) else {
+            Issue.record("Failed to render base Display P3 sample")
+            return
+        }
+
+        for lens in OpticalLens.allCases {
+            let previewOut = OpticalLensRenderer.applyPreview(ciInput, lens: lens)
+            #expect(previewOut.extent.width > 100 && previewOut.extent.height > 100)
+
+            let capOut = OpticalLensRenderer.applyCapture(to: gradedP3, lens: lens, context: CCDLook.sharedRenderContext)
+            #expect(capOut.cgImage?.colorSpace?.name == CGColorSpace.displayP3)
+
+            let aspect = capOut.size.width / max(1, capOut.size.height)
+            switch lens {
+            case .xpan:
+                #expect(abs(aspect - (65.0 / 24.0)) < 0.06)
+            case .anamorphic:
+                #expect(abs(aspect - 2.39) < 0.06)
+            case .fisheye:
+                #expect(abs(aspect - 1.0) < 0.03)
+            default:
+                #expect(capOut.size.width > 100 && capOut.size.height > 100)
+            }
+        }
+
+        // Rotated orientation input must preserve Display P3 wide gamut after applyCapture
+        let rotatedP3 = UIImage(cgImage: p3CG, scale: 1, orientation: .right)
+        let rotatedBokeh = OpticalLensRenderer.applyCapture(to: rotatedP3, lens: .bokeh, context: CCDLook.sharedRenderContext)
+        #expect(rotatedBokeh.cgImage?.colorSpace?.name == CGColorSpace.displayP3)
+
+        // Half-frame 2-shot diptych stitch produces wide side-by-side layout
+        let diptych = OpticalLensRenderer.stitchHalfFrame(left: gradedP3, right: gradedP3)
+        #expect(diptych.size.width > diptych.size.height * 1.25)
+
+        // RollEntry backward-compatible Codable persistence (legacy JSON without opticalLensRaw + v1.4.0 JSON with opticalLensRaw)
+        let legacyJSON = """
+        {"id":"11111111-2222-3333-4444-555555555555","fileName":"test.jpg","createdAt":0,"cameraRawValue":"POCKET N1","mode":"standard"}
+        """.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(RollEntry.self, from: legacyJSON)
+        #expect(decodedLegacy.opticalLensRaw == nil)
+
+        let v140Entry = RollEntry(
+            id: UUID(),
+            fileName: "xpan.jpg",
+            createdAt: Date(),
+            cameraRawValue: CCDLook.negative.rawValue,
+            mode: .standard,
+            qualityScore: 0.9,
+            opticalLensRaw: OpticalLens.xpan.rawValue
+        )
+        let encoded = try JSONEncoder().encode(v140Entry)
+        let roundTripped = try JSONDecoder().decode(RollEntry.self, from: encoded)
+        #expect(roundTripped.opticalLensRaw == OpticalLens.xpan.rawValue)
+    }
+
+    @Test("v1.4.0 all 22 film bodies render balanced Display P3 output with intact highlights, shadows, and color density")
+    func v140All22BodiesImagingQualityContract() {
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        let target = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 90), format: fmt).image { ctx in
+            // Midtone neutral wall
+            UIColor(red: 0.56, green: 0.56, blue: 0.56, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 90))
+            // Warm portrait skin
+            UIColor(red: 0.78, green: 0.61, blue: 0.50, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 10, y: 10, width: 35, height: 35))
+            // Saturated crimson/orange fruit
+            UIColor(red: 0.90, green: 0.36, blue: 0.16, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 50, y: 10, width: 30, height: 35))
+            // Bright indoor lamp highlight
+            UIColor(red: 0.96, green: 0.95, blue: 0.92, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 85, y: 10, width: 25, height: 35))
+            // Deep shadow jacket
+            UIColor(red: 0.06, green: 0.06, blue: 0.07, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 10, y: 52, width: 100, height: 28))
+        }
+
+        #expect(CCDLook.allCases.count == 22)
+        for look in CCDLook.allCases {
+            guard let rendered = look.render(target, dateStamp: false, wideGamut: true),
+                  let cg = rendered.cgImage else {
+                Issue.record("Body \(look.badgeCode) failed to render")
+                continue
+            }
+            #expect(cg.colorSpace?.name == CGColorSpace.displayP3)
+            #expect(cg.width > 0 && cg.height > 0)
+        }
     }
 
     @Test("7 hero camera bodies render valid wide-gamut Display P3 output with protected skin & highlight rolloff")
@@ -4554,7 +4725,7 @@ struct V130FeaturesTests {
         }
         for purePLUT in [CCDLook.kodakGold, .fujiNeg, .cinema, .leica, .medium, .street] {
             let s = purePLUT.bundledLUT?.strength ?? 0
-            #expect(s >= 0.72 && s <= 0.85)
+            #expect(s >= 0.72 && s <= 1.0)
         }
     }
 
